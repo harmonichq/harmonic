@@ -334,12 +334,13 @@ pump-local calendar days ending after the newest CGM day (`days`, refused otherw
 that began at or under 180 mg/dL, read from the last reading at or up to 15 minutes
 before the first bolus, that the Late bolus classifier found flat before the bolus
 (its `no_trigger` verdict), and that have an Arc peak. For each it SHALL read the
-climb (the Arc peak less the start), the minutes to that peak, and the change at
-three hours, only when no later meal began by then. It SHALL group them into four
-sizes, under 25 g, 25–39, 40–59, and 60 and over, each served with how many meals it
-counts, the median and 10th, 25th, 75th and 90th percentiles of their climbs, the
-median minutes to peak, and the median change at three hours with how many meals it
-was read from. It SHALL NOT serve the meals one by one (ADR 570). It SHALL serve
+climb (the Arc peak less the start) and the change at three hours, only when no
+later meal began by then. It SHALL group them into four sizes, under 25 g, 25–39,
+40–59, and 60 and over, each served with how many meals it counts, the median and
+25th and 75th percentiles of their climbs, and the median and 25th and 75th
+percentiles of their changes at three hours with how many meals those were read
+from. It SHALL NOT serve the climbs' 10th or 90th percentile or the minutes to
+peak (ADR 602), nor the meals one by one (ADR 570). It SHALL serve
 the window's days and the three hours (`horizon_hours`). Each window SHALL be its own
 fixed result keyed by the recorded-data revision (ADR 501, ADR 565).
 
@@ -356,8 +357,9 @@ fixed result keyed by the recorded-data revision (ADR 501, ADR 565).
   (30 g and a top-up), 60 and 90 g
 - **WHEN** the meal-size read is requested
 - **THEN** each size serves how many meals it counts, the 30 g meal and its top-up
-  as one 50 g meal, and the median and 10th, 25th, 75th and 90th percentiles of
-  its meals' climbs, their median minutes to peak and change at three hours
+  as one 50 g meal, and the median and 25th and 75th percentiles of its meals'
+  climbs and of their changes at three hours, and no 10th or 90th percentile and
+  no minutes to peak
 
 #### Scenario: A meal bolused into a rise is left out
 

@@ -279,12 +279,16 @@ stepped, each slot's estimate over its range, and a mark on each slot whose
 staging verdict asserts a move, in its served direction (ADR 523). It SHALL show
 no ISF estimate (ADR 564). Below it, its height, it SHALL show Meal size, titled
 "Climb by meal size" (#611), over the selected window; on desktop each spans a row of its own (ADR 564). Meal size SHALL draw one
-strip per size on one Climb axis, drawing the size's served 10–90% as a whisker,
-its Range (25–75%) over it and its median on top, and no meal on its own; and,
-aligned like a table, each
-size's meal count and signed median Climb, Peak at and At 3 h, At 3 h over its own
-count. It SHALL compute none of these, print no explanatory text, and not repeat
-the window in its title (ADR 501, ADR 559, ADR 565, ADR 570). Overview
+row per size on one shared mg/dL axis, each row two lines, Climb then At 3 h, each
+line its served median as a dot on a capped whisker from its served 25th to its
+75th percentile, and no meal on its own. A line read from one meal SHALL draw its
+dot and no whisker. After the plot it SHALL print each line's signed median in one
+column, At 3 h's followed by "n of N meals" where it was read from fewer than the
+size's meals, and each size's meal count at the row's start. Its legend SHALL read
+Climb, At 3 h and 25–75%. It SHALL draw no 10–90% whisker, no Range, no Peak at and
+no swatch per size. It SHALL compute none of these, print no explanatory text, and
+not repeat the window in its title (ADR 501, ADR 559, ADR 565, ADR 570, ADR 602).
+Overview
 SHALL carry nothing to act on.
 
 #### Scenario: Overview draws no ISF estimate
@@ -306,6 +310,21 @@ SHALL carry nothing to act on.
 - **WHEN** Overview renders the 14-day window, then the 90-day window
 - **THEN** Meal size draws 15 meals at 40–59 g, then 31, and one at 60 g+ in
   both, and shows "–" and 0 meals for the two smaller sizes
+
+#### Scenario: Each meal size is two lines of a dot on a whisker
+
+- **GIVEN** a size of several meals, some followed by a later meal within three
+  hours
+- **WHEN** Overview renders
+- **THEN** that size's row draws Climb and At 3 h, each a dot on a 25–75% whisker,
+  prints both signed medians in one column, and follows At 3 h's with "n of N
+  meals"
+
+#### Scenario: A line read from one meal draws no whisker
+
+- **GIVEN** a size of one meal
+- **WHEN** Overview renders
+- **THEN** that size's lines each draw a dot and no whisker
 
 ### Requirement: Day shows one day with its insulin, carb logging and Prompts
 

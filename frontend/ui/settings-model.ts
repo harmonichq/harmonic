@@ -42,13 +42,18 @@ export type TandemSourceData = {
   account: { configured: boolean; email: string | null; region: string | null };
 };
 
-type Status = { last_attempt_at: string | null; last_error: string | null };
+type Status = { last_attempt_at: string | null; last_error: string | null; signed_in?: boolean };
 
 /** Whether a sync status says its last attempt failed; null before any attempt. */
 const lastFailed = (served: Status) => (served.last_attempt_at ? served.last_error !== null : null);
 
 /** The last sync failed: the Settings alert on every screen's NavBar (§1.1). */
 export const syncFailed = () => lastFailed(answers.status.ok) === true;
+
+/** The status read said a sign-in session admitted this browser (§2.5, 2026-11-28 #534): Settings
+ *  shows Sign out in the Token field's place. Only `signed_in: true` says so; absent, it is not. */
+export const signedIn = (sync: SyncState | null) =>
+  (sync ? answers.settings.status[sync] as Status : answers.status.ok as Status).signed_in === true;
 
 export function tandemSource(sync: SyncState | null, account: AccountState): TandemSourceData {
   const status = sync ? `settings.status.${sync}` : 'status.ok';

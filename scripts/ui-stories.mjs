@@ -736,6 +736,7 @@ if (mode === 'check') {
           changes: { ...variants.changes, ...FIXTURES.changes },
           queue: { ...variants.queue, ...FIXTURES.queue },
           day: { ...FIXTURES.day, days: { ...variants.days, ...FIXTURES.day.days }, months },
+          settings: { ...FIXTURES.settings, status: { ...variants.status, ...FIXTURES.settings.status } },
         } : FIXTURES;
         const problems = precheckProblems(await page.evaluate(inspect, SCROLL_EXEMPT.map(({ selector }) => selector)), { fixtures, allowed: ALLOWED });
         // A gate probe names the rules it probes and what the walk must find there.

@@ -21,6 +21,8 @@
 // - A day with no Control-IQ boluses: the latest day's timeline with
 //   `insulin_totals.control_iq_bolus` served as 0 and its `total` the served
 //   sum of the other three, as the engine adds them (timeline.insulin_totals).
+// - The synced status as a sign-in session's browser is served it, `signed_in`
+//   true (§2.5, 2026-11-28 #534), ahead of the engine serving the field.
 import { createElement, useEffect, useState, type ReactNode } from 'react';
 import { answers } from './answers';
 import { fixtures } from './fixtures';
@@ -40,9 +42,11 @@ function trialAs(from: 'wearer', parameter: string): Json {
 
 /** Every store this module adds, by section: the story check (scripts/ui-stories.mjs)
  *  reads them beside the generated answers, at their own keys only. */
-const added: Record<'changes' | 'queue' | 'days', Record<string, unknown>> = { changes: {}, queue: {}, days: {} };
-function add(section: 'changes' | 'queue' | 'days', name: string, store: unknown) {
-  const into = (section === 'days' ? fixtures.day.days : fixtures[section]) as Record<string, unknown>;
+type Section = 'changes' | 'queue' | 'days' | 'status';
+const added: Record<Section, Record<string, unknown>> = { changes: {}, queue: {}, days: {}, status: {} };
+function add(section: Section, name: string, store: unknown) {
+  const into = (section === 'days' ? fixtures.day.days : section === 'status' ? fixtures.settings.status
+    : fixtures[section]) as Record<string, unknown>;
   if (name in into) throw new Error(`${section}.${name} is a generated store`);
   added[section][name] = store;
   into[name] = store;
@@ -50,6 +54,11 @@ function add(section: 'changes' | 'queue' | 'days', name: string, store: unknown
 (globalThis as { __uiVariants?: typeof added }).__uiVariants = added;
 
 add('changes', 'wearer-unnamed', trialAs('wearer', 'reservoir_volume'));
+
+/** The synced status as served to a browser a sign-in session admitted (§2.5, 2026-11-28 #534):
+ *  `signed_in` true, every sync field as generated. */
+add('status', 'synced-signed-in', { ...clone(fixtures.settings.status.synced), signed_in: true });
+export const STATUS_SIGNED_IN = 'synced-signed-in' as keyof typeof fixtures.settings.status;
 
 /** The wearer's Queue with every Setting candidate queued, one queued Pattern
  *  the findings serve no row for, one queued habit no case file is served for,

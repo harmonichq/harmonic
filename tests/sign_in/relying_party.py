@@ -102,7 +102,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args(argv)
     settings = json.loads(args.settings.read_text())
-    uvicorn.run(create_app(settings), host="127.0.0.1", port=args.port)
+    # No access log: a callback's query string carries the authorization code.
+    uvicorn.run(create_app(settings), host="127.0.0.1", port=args.port, access_log=False)
     return 0
 
 

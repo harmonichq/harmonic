@@ -415,9 +415,13 @@ jobs:
           start && ready
           uv run --frozen --extra api python -m tests.sign_in.proof "$PROOF/proof.json" subject \
             --against "$PROOF/subject" --label "after its storage was wiped"
-      - name: Show the relying party's and Authelia's logs
+      # Stopping the relying party releases its uv run's hold on the uv cache,
+      # which setup-uv's post-job prune otherwise waits on until it times out.
+      - name: Stop the relying party, and show its and Authelia's logs
         if: always() && steps.scope.outputs.run == 'true'
         run: |
+          pkill -f tests.sign_in.relying_party || true
+          for _ in $(seq 30); do pgrep -f tests.sign_in.relying_party >/dev/null || break; sleep 1; done
           cat "$PROOF/relying-party.log" || true
           cat "$PROOF/authelia-first.log" 2>/dev/null || true
           docker logs authelia || true

@@ -86,7 +86,7 @@ end-session endpoint when the provider's discovery document lists one.
 #### Scenario: A return address on another site is not followed
 
 - **WHEN** sign-in is started asking to return to an absolute address, to `//x`, to
-  `/\\x`, or to a path that is not a named page
+  `/\x`, or to a path that is not a named page
 - **THEN** the person lands on `/` after signing in
 
 #### Scenario: A partial configuration refuses to start

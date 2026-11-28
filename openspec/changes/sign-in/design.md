@@ -109,17 +109,17 @@ every write, for the same protection.
 ## ADR 534 — After sign-in the person returns only to a named page
 
 **Context.** The risk contract forbids a redirect after sign-in to another site.
-A check that a target merely starts with `/` passes `//host` and `/\\host`, which
+A check that a target merely starts with `/` passes `//host` and `/\host`, which
 browsers read as another site.
 
 **Decision.** The `next` value is honoured only when its path is exactly one of
 the server's named page paths, the same closed set the shell is served at; its
-query is kept. Anything else, an absolute address, `//host`, `/\\host`, an API
+query is kept. Anything else, an absolute address, `//host`, `/\host`, an API
 path, an unknown path, becomes `/`. The rule is membership in that set, never a
 test of the string's shape.
 
 **Consequences.** The route tests name three refused targets: an absolute URL,
-`//x` and `/\\x`.
+`//x` and `/\x`.
 
 ## ADR 534 — The app follows a refusal to sign in
 

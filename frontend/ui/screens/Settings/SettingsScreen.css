@@ -9,8 +9,10 @@
 .ui-settings__unit { text-transform: none; }
 /* Loading: the root list's three rows. */
 .ui-settings__skeleton { height: 144px; }
-/* The Token field under the root list, set apart by space alone. */
-.ui-settings__token { display: flex; flex-direction: column; margin-top: 32px; }
+/* The Token field under the root list, set apart by space alone; Sign out in
+   its place is set apart and aligned as the field's Save is (§2.5, 2026-11-28 #534). */
+.ui-settings__token,
+.ui-settings__sign-out { display: flex; flex-direction: column; margin-top: 32px; }
 /* A row's value not yet read: a short block where the name will be. */
 .ui-settings__skeleton-value { width: 96px; height: 18px; }
 

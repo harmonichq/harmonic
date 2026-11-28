@@ -3,6 +3,7 @@ import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/tes
 import { TOKEN_KEY } from '../../../data.js';
 import { failsOnce } from '../../flaky';
 import { historyRouter } from '../../history-router';
+import { STATUS_SIGNED_IN } from '../../served-variants';
 import { pumpProfile } from '../../settings-model';
 import { expectTabBarEnds } from '../../tabbar-check';
 import { PHONES, expectClearsInset, expectTappable, homeIndicator, tapCentre } from '../../tap-check';
@@ -21,6 +22,9 @@ import { SettingsScreen, type SettingsDrillDown, type SettingsScreenProps } from
 // - Glossary: §1.5's terms with their definitions.
 // - Token: the field and Save under the root list, and in Unavailable, the
 //   screen a browser without the token gets when every read is refused (401).
+// - Signed in (§2.5, 2026-11-28 #534): Sign out in the Token field's place,
+//   for the status served with `signed_in` (a served variant), on the root and
+//   in Loading, Unavailable and Stale drawn from that held status.
 // Plays per size: each root row drills down under "‹ Settings" and back;
 // Update → email and password → Save sets the account; Escape closes the form
 // unsaved; Token → Save keeps the token where the client reads it. The
@@ -444,3 +448,42 @@ const tokenEnterPlay: Story['play'] = async ({ canvasElement, args }) => {
 };
 export const TokenEnterPhone: Story = { ...story('phone', { ...SYNCED, onToken: fn() }), play: tokenEnterPlay };
 export const TokenEnterDesktop: Story = { ...story('desktop', { ...SYNCED, onToken: fn() }), play: tokenEnterPlay };
+
+// Signed in (§2.5, 2026-11-28 #534): the status read says a sign-in session
+// admitted this browser, so the Token field's place holds Sign out alone, a
+// secondary button, and the root has no primary. Tab reaches it; Enter and
+// Space each send the page to the sign-out route through `go`, which the play
+// observes instead of leaving the story.
+const SIGNED_IN = { sync: STATUS_SIGNED_IN, account: 'set' } as const;
+const expectSignOutAlone = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  await expect(canvas.queryByLabelText('Token')).toBeNull();
+  await expect(canvas.queryByRole('button', { name: 'Save' })).toBeNull();
+  await expect(canvasElement.querySelector('[data-role="primary"]')).toBeNull();
+  const signOut = canvas.getByRole('button', { name: 'Sign out' });
+  await expect(signOut).toHaveAttribute('data-role', 'secondary');
+  return signOut;
+};
+const signOutPlay: Story['play'] = async ({ canvasElement, args }) => {
+  const signOut = await expectSignOutAlone(canvasElement);
+  for (let i = 0; i < 16 && document.activeElement !== signOut; i += 1) await userEvent.tab();
+  await expect(signOut).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
+  await expect(args.go).toHaveBeenCalledOnce();
+  await expect(args.go).toHaveBeenLastCalledWith('/auth/sign-out');
+  await userEvent.keyboard(' ');
+  await expect(args.go).toHaveBeenCalledTimes(2);
+  await expect(args.go).toHaveBeenLastCalledWith('/auth/sign-out');
+};
+export const SignedInPhone: Story = { ...story('phone', { ...SIGNED_IN, go: fn() }), play: signOutPlay };
+export const SignedInDesktop: Story = { ...story('desktop', { ...SIGNED_IN, go: fn() }), play: signOutPlay };
+// Before the engine answers again, the status the app holds decides: a held
+// signed-in answer draws Sign out, never the Token field, in Loading,
+// Unavailable and Stale alike.
+const heldPlay: Story['play'] = async ({ canvasElement }) => { await expectSignOutAlone(canvasElement); };
+export const SignedInLoadingPhone: Story = {
+  ...story('phone', { ...SIGNED_IN, state: 'loading', go: fn() }), play: heldPlay };
+export const SignedInUnavailableDesktop: Story = {
+  ...story('desktop', { ...SIGNED_IN, state: 'unavailable', go: fn() }), play: heldPlay };
+export const SignedInStalePhone: Story = {
+  ...story('phone', { ...SIGNED_IN, state: 'stale', go: fn() }), play: heldPlay };

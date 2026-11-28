@@ -1,6 +1,6 @@
 // The Settings screen (§1.1, §1.2, §1.3), composed only from the library's
 // components: Tandem Source (sync and account), the Pump profile and the
-// Glossary, and the Token field. No preferences the engine doesn't have.
+// Glossary, and the Token field or Sign out. No preferences the engine doesn't have.
 //
 // The root is one grouped list: Tandem Source with its sync state inline
 // ("⚠ Failed" when the last sync failed, else OK), the Pump profile with its
@@ -34,6 +34,13 @@
 // shows in Loading and Unavailable too: a browser without the token reads
 // nothing, and this is where it is entered.
 //
+// Sign out (§2.5, 2026-11-28 #534): when the status read says a sign-in
+// session admitted this browser (`signed_in`), the Token field's place holds
+// one secondary button, Sign out, and the root has no primary. It sends the
+// whole page to the server's sign-out route (`go`). Loading and Unavailable
+// read the status the app already holds, so a signed-in browser never sees the
+// Token field flash; with nothing held, the Token field shows.
+//
 // Loading draws progressively. Until the sync status lands, the screen is its
 // title over a skeleton of the root list; when it cannot be read, its title,
 // Unavailable and Retry (§2.5, 2026-10-13), as on every other screen. Once it
@@ -57,7 +64,7 @@ import { useDialogFocus } from '../../dialog';
 import { useMotionGate, usePresence } from '../../motion';
 import { Num } from '../../Num';
 import {
-  glossary, pumpProfile, tandemSource, PARAMETER_NAMES, PARAMETER_UNITS, type AccountState, type SyncState, type When,
+  glossary, pumpProfile, signedIn, tandemSource, PARAMETER_NAMES, PARAMETER_UNITS, type AccountState, type SyncState, type When,
 } from '../../settings-model';
 import { Button } from '../../components/Button/Button';
 import { ListGroup, ListRow, ListRowDense } from '../../components/ListRow/ListRow';
@@ -103,6 +110,8 @@ export type SettingsScreenProps = {
   onRetry?: () => void;
   /** After the Token field's Save has kept the token: read the app again. */
   onToken?: () => void;
+  /** Send the whole page to `path`, Sign out's route; the browser's own navigation when absent. */
+  go?: (path: string) => void;
 };
 
 /** A form's fields and its Save: Enter in a field saves, when Save is enabled (#664). */
@@ -138,11 +147,29 @@ function TokenField({ onToken }: { onToken?: () => void }) {
   );
 }
 
+/** The server's sign-out route, which ends Harmonic's session (#534). */
+const SIGN_OUT = '/auth/sign-out';
+
+/** Sign out, in the Token field's place, aligned as its Save is. */
+function SignOut({ go = (path) => globalThis.location.assign(path) }: { go?: (path: string) => void }) {
+  return (
+    <div className="ui-settings__sign-out">
+      <Button kind="secondary" label="Sign out" onClick={() => go(SIGN_OUT)} />
+    </div>
+  );
+}
+
+/** Under the root list: Sign out when the status read says a sign-in session admitted this browser, else the Token field. */
+function Access({ sync, onToken, go }: { sync: SyncState | null; onToken?: () => void; go?: (path: string) => void }) {
+  return signedIn(sync) ? <SignOut go={go} /> : <TokenField onToken={onToken} />;
+}
+
 /** Loading (a skeleton of the root list) or Unavailable (the title, the label
- *  and Retry): nothing read from the answers. */
-function Frame({ layout, state, nav, onRetry, onToken }: {
+ *  and Retry): nothing read from the answers but the status the app already
+ *  holds, which says whether Sign out takes the Token field's place. */
+function Frame({ layout, state, nav, onRetry, onToken, sync, go }: {
   layout: Layout; state: 'loading' | 'unavailable'; nav?: Pick<NavHooks, 'onSelect'>; onRetry?: () => void;
-  onToken?: () => void;
+  onToken?: () => void; sync: SyncState | null; go?: (path: string) => void;
 }) {
   const header = state === 'unavailable'
     ? <ScreenHeader title="Settings" trailing="unavailable" layout={layout} onRetry={onRetry} />
@@ -150,7 +177,7 @@ function Frame({ layout, state, nav, onRetry, onToken }: {
   const body = (
     <>
       {state === 'loading' && <span className="ui-skeleton ui-settings__skeleton" aria-hidden="true" />}
-      <TokenField onToken={onToken} />
+      <Access sync={sync} onToken={onToken} go={go} />
     </>
   );
   if (layout === 'phone') {
@@ -175,7 +202,8 @@ function Frame({ layout, state, nav, onRetry, onToken }: {
 
 export function SettingsScreen(props: SettingsScreenProps) {
   if (props.state === 'loading' || props.state === 'unavailable') {
-    return <Frame layout={props.layout} state={props.state} nav={props.nav} onRetry={props.onRetry} onToken={props.onToken} />;
+    return <Frame layout={props.layout} state={props.state} nav={props.nav} onRetry={props.onRetry} onToken={props.onToken}
+      sync={props.sync} go={props.go} />;
   }
   return <Settings {...props} />;
 }
@@ -200,8 +228,9 @@ const Pending = ({ rows }: { rows: number }) => (
   <span className="ui-skeleton" style={{ height: rows * 48 }} aria-hidden="true" />
 );
 
-function Root({ sync, pump, read, onOpen, onToken }: {
+function Root({ sync, pump, read, onOpen, onToken, go }: {
   sync: SyncState | null; pump: PumpStore; read: Read; onOpen: (view: SettingsView) => void; onToken?: () => void;
+  go?: (path: string) => void;
 }) {
   const source = tandemSource(sync, 'set');
   // Stale keeps the answers it read (§2.5, 2026-10-14).
@@ -215,7 +244,7 @@ function Root({ sync, pump, read, onOpen, onToken }: {
         <ListRow label="Pump profile" value={name} onOpen={() => onOpen('profile')} />
         <ListRow label="Glossary" onOpen={() => onOpen('glossary')} />
       </ListGroup>
-      <TokenField onToken={onToken} />
+      <Access sync={sync} onToken={onToken} go={go} />
     </>
   );
 }
@@ -310,7 +339,7 @@ function AccountForm({ saving, onSave }: { saving: boolean; onSave: (email: stri
 }
 
 function Settings({
-  layout, sync, account, pump = 'wearer', view: initialView = 'root', returnTo, updating = false, writes, nav, onToken,
+  layout, sync, account, pump = 'wearer', view: initialView = 'root', returnTo, updating = false, writes, nav, onToken, go,
   parts = { account: 'ready', pump: 'ready', onRetry: () => undefined }, state, onRetry,
 }: SettingsScreenProps) {
   const [view, setView] = useState<SettingsView>(returnTo?.view ?? initialView);
@@ -397,7 +426,7 @@ function Settings({
   );
 
   const content = {
-    root: <Root sync={sync} pump={pump} read={parts.pump} onOpen={open} onToken={onToken} />,
+    root: <Root sync={sync} pump={pump} read={parts.pump} onOpen={open} onToken={onToken} go={go} />,
     tandem: <TandemSource sync={sync} account={shownAccount} read={parts.account} form={popover}
       formOpen={formOpen} onUpdate={() => setForm('open')} />,
     profile: <PumpProfile pump={pump} read={parts.pump} />,

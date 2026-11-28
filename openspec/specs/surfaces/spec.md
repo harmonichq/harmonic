@@ -4303,10 +4303,14 @@ Focus pill.
 ### Requirement: The Focus button shows only where the engine would start one
 
 Every Focus button on the Queue and the drill-down SHALL render only while
-`GET /api/focus` serves `admission.focus_pin.available` as true, and a cause
-card's only while its served cause is `pinnable`. The card of the active
-Focus SHALL show its pill. Nothing SHALL explain an absent button, and a cause
-card's head SHALL keep the button's height in every state.
+`GET /api/focus` serves `admission.focus_pin.available` as true. A Pattern
+card's SHALL render only while the same answer lists that Pattern among its
+`pinnable_patterns`, and a cause card's only while that Pattern's listed
+`levers` include the cause (ADR 666): the list is the pin's own admission, so a
+button is drawn exactly where a Focus would start. A habit card's SHALL render
+as before. The card of the active Focus SHALL show its pill. Nothing SHALL
+explain an absent button, and a cause card's head SHALL keep the button's
+height in every state.
 
 #### Scenario: No button while a change is watched
 
@@ -4317,11 +4321,19 @@ card's head SHALL keep the button's height in every state.
   other card shows its chart and, on the Queue, Snooze (on the phone, the
   card's swipe; on desktop, its text action)
 
-#### Scenario: A cause the engine will not focus has no button
+#### Scenario: A Pattern that is not ready offers no Focus
 
 - **GIVEN** the `pattern-correction-collapse` QA case, whose Lows after
-  correcting highs serves Correction on active insulin as `pinnable` and
-  Correction stacking as not
+  correcting highs is withheld, so the Focus list names no Pattern
+- **WHEN** its Queue card and its drill-down render
+- **THEN** neither the card nor any cause card offers Focus, and each cause
+  card's head keeps the button's height
+
+#### Scenario: A cause the engine will not focus has no button
+
+- **GIVEN** a ready Lows after correcting highs whose Focus list names
+  Correction on active insulin and not Correction stacking, whose one stacked
+  pair is too few for the habit
 - **WHEN** its drill-down renders
 - **THEN** Correction on active insulin's card offers Focus and Correction
   stacking's card offers none, with its head at the same height
@@ -4420,16 +4432,20 @@ as refused. While any refused write is held, the transient bar SHALL read "Not
 saved" with Retry, outranking every other bar the Queue shows. Retry SHALL send
 every held refused write again, in order, each on a fresh guidance read. A held
 refusal SHALL be dropped when its write saves, or when the engine answers that
-its subject is no longer served (404). A refused write SHALL NOT be held
-when the person made its own Undo on its subject after it: a Restore for a
-Snooze and a Snooze for a Restore, an Undo for a Done and a Done for an Undo.
-A Done made after its refused Undo SHALL NOT be sent. Any other later write
-SHALL leave a refusal held. A Retry's re-send SHALL NOT count as a later write. A Restore, or an
-Undo of a Done, whose subject's earlier Snooze or Done was refused SHALL NOT be
-sent, since there is nothing left to undo. The writes in flight and the
-refused ones SHALL be kept by the live adapter, not the screen, so an item
-whose write is in flight is drawn as that write will leave it, and a held
-refusal keeps its bar, across a tab change.
+its subject is no longer served (404). A write the engine refused outright, with
+a refusal that is not a conflict (a 4xx other than 409), SHALL be dropped when
+the person makes any later write after the refusal, and when its Retry is
+refused outright again, since sending it again cannot save it (ADR 666). A
+refused write SHALL NOT be held when the person made its own Undo on its
+subject after it: a Restore for a Snooze and a Snooze for a Restore, an Undo
+for a Done and a Done for an Undo. A Done made after its refused Undo SHALL NOT
+be sent. Any other later write SHALL leave a refused conflict or a failed write
+held. A Retry's re-send SHALL NOT count as a later write. A Restore, or an Undo
+of a Done, whose subject's earlier Snooze or Done was refused SHALL NOT be
+sent, since there is nothing left to undo. The writes in flight and the refused
+ones SHALL be kept by the live adapter, not the screen, so an item whose write
+is in flight is drawn as that write will leave it, and a held refusal keeps its
+bar, across a tab change.
 
 #### Scenario: The second of two snoozes is refused
 
@@ -4482,6 +4498,16 @@ refusal keeps its bar, across a tab change.
 - **WHEN** the engine refuses the Restore and saves the snooze
 - **THEN** the item is in Snoozed, no refusal is held, and Retry never
   restores it
+
+#### Scenario: A write refused outright clears at the next write
+
+- **GIVEN** a held Focus the engine refused outright (400, not ready), not as a
+  conflict
+- **WHEN** the person then snoozes another item and the engine saves it
+- **THEN** the refusal is dropped and the bar reads "Snoozed until <date>" with
+  Undo
+- **AND** when instead the person presses Retry and the engine refuses it
+  outright again, the refusal is dropped and the bar leaves
 
 ### Requirement: A Queue write redraws the Queue without waiting on Changes
 

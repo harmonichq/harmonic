@@ -134,7 +134,10 @@ way the record SHALL keep the Pattern's subject and key, so every reader of the
 Pattern's Focus is unchanged. A retried pin SHALL be refused when it names a
 `lever` other than the one its Focus watches. A sent lever SHALL be admitted
 exactly when the findings projection serves its cause as `pinnable` for that
-Pattern.
+Pattern and the Pattern is admitted for a Focus. `GET /api/focus` SHALL serve
+each Pattern a Focus is admitted on in `pinnable_patterns`, with `levers`, the
+causes a Focus from it may watch, from the same admission the pin applies, so a
+Pattern absent from it, or a lever absent from its `levers`, is refused.
 
 #### Scenario: A Focus started on the second cause watches it
 
@@ -173,3 +176,12 @@ Pattern.
 - **WHEN** a Focus is started on Lows after correcting highs with `lever`
   `correction_stacking`
 - **THEN** it is refused and no Focus is written
+
+#### Scenario: The Focus list names exactly the causes a pin admits
+
+- **GIVEN** the `pattern-meal-two-causes` and `pattern-correction-collapse` QA
+  cases
+- **WHEN** a Focus is started on each served cause of each Pattern
+- **THEN** it is admitted exactly when `GET /api/focus` lists the Pattern with
+  that cause among its `levers`, and on `pattern-correction-collapse`, whose
+  Patterns are all withheld, it lists none

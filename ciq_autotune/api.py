@@ -1247,7 +1247,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
         return {"configured": True}
 
     @app.get("/api/status")
-    def status_endpoint(_: None = Depends(require_caller)) -> dict:
+    def status_endpoint(request: Request, _: None = Depends(require_caller)) -> dict:
         with Store.open(db_path) as store:
             status = store.fetch_status()
             earliest_day, latest_day = store.cgm_day_bounds()
@@ -1259,8 +1259,11 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
             # A failure recorded before fetches were labelled.
             from .fetch_loop import UNKNOWN
             base = {**base, "last_error_label": UNKNOWN}
+        # Whether a session admitted this request, beside the token or not (ADR 534):
+        # the caller check's own question, asked per request and never cached.
         return {**base, "earliest_data_day": earliest_day, "latest_data_day": latest_day,
-                "data_day_count": data_day_count, "input_revision": input_revision}
+                "data_day_count": data_day_count, "input_revision": input_revision,
+                "signed_in": sign_in is not None and sign_in.admits(request)}
 
     @app.get("/api/pump-settings")
     def pump_settings_endpoint(_: None = Depends(require_caller)) -> dict:

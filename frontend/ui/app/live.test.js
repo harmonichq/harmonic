@@ -1094,6 +1094,16 @@ test('Settings reads no guidance, and its root resolves once the status has land
   assert.deepEqual(live.answers.settings.pump_settings.wearer, { configured: false });
 });
 
+test('a status read that says signed in is the status the adapter holds (ADR 534)', async () => {
+  const fake = fakeClient();
+  fake.client.fetchStatus = () => Promise.resolve({ last_attempt_at: null, last_success_at: null, last_error: null,
+    signed_in: true });
+  const live = createLive({ client: fake.client, glossary: [] });
+  assert.equal(live.answers.status.ok.signed_in, undefined, 'nothing is held before the read');
+  await live.settings.read('status');
+  assert.equal(live.answers.status.ok.signed_in, true);
+});
+
 test('Retry on a Settings part reads only that part again', async () => {
   const fake = fakeClient();
   const live = createLive({ client: fake.client, glossary: [] });
@@ -1339,6 +1349,21 @@ test('a remembered Settings part and a picked day draw at once after a refresh',
   const refreshed = createLive({ client: fakeClient().client, glossary: [], memory: createMemory({ storage, build: 'build-1', token: () => 'token-a' }) });
   assert.equal(refreshed.remembered('settings account'), true);
   assert.ok(refreshed.answers.day.days['2026-01-05'].model_view);
+});
+
+test('a held signed-in status is drawn on the next visit before the engine answers (ADR 534)', async () => {
+  // A signed-in browser holds no token.
+  const { storage, memory, holder } = browser();
+  holder.token = null;
+  const fake = fakeClient();
+  fake.client.fetchStatus = () => Promise.resolve({ last_attempt_at: null, last_success_at: null, last_error: null,
+    signed_in: true });
+  await createLive({ client: fake.client, glossary: [], memory }).settings.read('status');
+
+  const refreshed = createLive({ client: fakeClient().client, glossary: [],
+    memory: createMemory({ storage, build: 'build-1', token: () => null }) });
+  assert.equal(refreshed.remembered('settings status'), true);
+  assert.equal(refreshed.answers.status.ok.signed_in, true, 'held before any read');
 });
 
 test('a refresh draws Changes\' comparison from memory, kept to what the screen draws (#524)', async () => {

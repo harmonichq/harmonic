@@ -302,6 +302,31 @@ class SignInTest(SignInCase):
         self.sign_in(client)
         self.assertEqual(client.get("/api/status").status_code, 200)
 
+    # --- the status read's signed_in (ADR 534) ------------------------------
+
+    def test_the_status_read_says_a_session_is_signed_in(self):
+        client = self.client()
+        self.sign_in(client)
+        self.assertIs(client.get("/api/status").json()["signed_in"], True)
+
+    def test_a_session_beside_the_token_is_signed_in(self):
+        client = self.client(token="t0ken-for-scripts")
+        self.sign_in(client)
+        answer = client.get("/api/status", headers={"Authorization": "Bearer t0ken-for-scripts"})
+        self.assertIs(answer.json()["signed_in"], True)
+
+    def test_the_token_alone_is_not_signed_in_while_a_session_on_the_same_server_is(self):
+        self.configure()
+        app = self.app(token="t0ken-for-scripts")
+        session = TestClient(app, base_url=self.public_url)
+        self.sign_in(session)
+        scripted = TestClient(app, base_url=self.public_url)
+        bearer = {"Authorization": "Bearer t0ken-for-scripts"}
+        # Each in turn on one server: the answer is the caller's own, never one held for another.
+        self.assertIs(scripted.get("/api/status", headers=bearer).json()["signed_in"], False)
+        self.assertIs(session.get("/api/status").json()["signed_in"], True)
+        self.assertIs(scripted.get("/api/status", headers=bearer).json()["signed_in"], False)
+
     def test_a_forged_cookie_is_refused(self):
         client = self.client()
         key = self.session_key.read_bytes()
@@ -601,6 +626,17 @@ class WithoutSignInTest(unittest.TestCase):
             self.assertNotIn("set-cookie", answer.headers, path)
         self.assertFalse((Path(self.dir.name) / "session.key").exists())
         self.assertNotIn("SessionMiddleware", {m.cls.__name__ for m in client.app.user_middleware})
+
+    def test_the_status_read_is_not_signed_in_and_otherwise_as_before(self):
+        from ciq_autotune.api import create_app
+        client = TestClient(create_app(db_path=str(Path(self.dir.name) / "h.sqlite"), token=None,
+                                       key_path=str(Path(self.dir.name) / "secret.key"),
+                                       enable_fetch_loop=False))
+        self.assertEqual(client.get("/api/status").json(), {
+            "last_attempt_at": None, "last_success_at": None, "last_error": None,
+            "last_error_label": None, "last_written": None, "earliest_data_day": None,
+            "latest_data_day": None, "data_day_count": 0, "input_revision": 0, "signed_in": False,
+        })
 
 
 if __name__ == "__main__":

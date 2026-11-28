@@ -11,10 +11,10 @@
 
 ## 2. The build (piece 4's second half)
 
-- [ ] 2.1 `/api/status` serves `signed_in`: true when the request carries a valid session, with or without the token, false for a token-only request and on a server without sign-in; computed per request, never held in a shared cached result
-- [ ] 2.2 A server test of 2.1 for each of the four callers (a session, a session beside the token, the token alone, a server without sign-in)
-- [ ] 2.3 The one client (`frontend/data.js`) and the live adapter (`frontend/ui/app/live.js`) carry `signed_in` into `answers.status.ok`, and the app passes the navigation the screen uses; the held status in memory carries it across visits
-- [ ] 2.4 The screen's live state: a signed-in browser sees Sign out, on the root and before its status lands when one is held
-- [ ] 2.5 The contract test (`frontend/ui/app/live.contract.test.mjs`) asserts the Settings model reads the served fact
-- [ ] 2.6 §1.5 gains **Sign out** — "End this browser's sign-in to Harmonic." — and the fixtures are regenerated, so Settings · Glossary lists it
-- [ ] 2.7 `README.md`'s sign-in subsection: one sentence that Settings shows Sign out to a signed-in browser
+- [x] 2.1 `/api/status` serves `signed_in`: true when the request carries a valid session, with or without the token, false for a token-only request and on a server without sign-in; computed per request, never held in a shared cached result
+- [x] 2.2 A server test of 2.1 for each of the four callers (a session, a session beside the token, the token alone, a server without sign-in)
+- [x] 2.3 The one client (`frontend/data.js`) and the live adapter (`frontend/ui/app/live.js`) carry `signed_in` into `answers.status.ok`, and the app passes the navigation the screen uses; the held status in memory carries it across visits
+- [x] 2.4 The screen's live state: a signed-in browser sees Sign out, on the root and before its status lands when one is held
+- [x] 2.5 The contract test (`frontend/ui/app/live.contract.test.mjs`) asserts the Settings model reads the served fact
+- [x] 2.6 §1.5 gains **Sign out** — "End this browser's sign-in to Harmonic." — and the fixtures are regenerated, so Settings · Glossary lists it
+- [x] 2.7 `README.md`'s sign-in subsection: one sentence that Settings shows Sign out to a signed-in browser

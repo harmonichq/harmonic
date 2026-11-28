@@ -326,10 +326,7 @@ SETTINGS_LABELS = ("State", "OK", "Failed", "Last success", "Last attempt", "Err
                    "Max bolus", "DIA", "No profile", "Unavailable", "Snoozed", "Until",
                    "Glossary",
                    # The Advisory notice's one action (§2.5, 2026-11-02).
-                   "Understood",
-                   # A signed-in browser's one action, admitted ahead of its
-                   # §1.5 row, which lands with the build (§2.5, 2026-11-28 #534).
-                   "Sign out")
+                   "Understood")
 # The account the stories show as set: an invented address on a reserved
 # domain, posted through the API and masked before it is written anywhere.
 SYNTHETIC_EMAIL = "wearer@example.invalid"

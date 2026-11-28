@@ -31,3 +31,7 @@
 - [x] 6.13 The Meal size card draws each size from its percentiles, and no meal on its own (#570, ADR 570)
 - [x] 6.14 On a phone, a maturing carb ratio Trial's meal trace legend keeps Meals, Before and After on one row at 390 and 320 px, pinned by a story play (#611)
 - [x] 6.15 The Overview's Meal size card is titled "Climb by meal size" in the app, its stories, the lock doc's §1.5, §2.5 and §4.2, and the glossary (#611)
+- [x] 6.16 The meal-size read serves each size's At 3 h 25th and 75th percentiles and stops serving the Climb's 10th and 90th and the minutes to peak, pinned by the API test (#602, ADR 602)
+- [x] 6.17 The Climb by meal size card draws each size as two lines, Climb and At 3 h, each a median dot on a capped 25–75% whisker, with every state of the lock's §2.5 2026-10-20 amendment as a story and a play (#602, ADR 602)
+- [x] 6.18 Peak at leaves the lock doc's §1.5, the glossary and CONTEXT.md, and the live contract test asserts the showcase's Meal size as literals in its new shape (#602)
+- [x] 6.19 The pull request carries the card's before and after renders at 390x844 and 1440x900 (#602)

@@ -38,12 +38,10 @@
    receded outside it. */
 .ui-chart__dot { fill: var(--wk-ink-meta); fill-opacity: .55; }
 .ui-chart__dot--in { fill: var(--wk-ink); fill-opacity: 1; }
-/* A row's Range as a thick line in the estimate blue (a Meal size strip takes
-   its size's shade of it), its 10–90% a thin capped line, and its median a short
-   ink tick (#501, #559, #570). */
-.ui-chart__range { stroke: var(--ui-estimate); stroke-width: 4; stroke-linecap: round; }
-.ui-chart__whisker { stroke: var(--ui-estimate); stroke-width: 1.5; fill: none; }
-.ui-chart__median { stroke: var(--wk-ink); stroke-width: 2; }
+/* A row's median as a dot on its 25–75%, a thin capped line (#602): grey, or
+   its line's own colour (a Meal size line sets --ui-series). */
+.ui-chart__whisker { stroke: var(--ui-series, var(--wk-ink-meta)); stroke-width: 1.5; fill: none; }
+.ui-chart__point { fill: var(--ui-series, var(--wk-ink-meta)); }
 
 /* A series' tone: Typical grey; a Pattern in its glucose colour. */
 .ui-chart__typical { --ui-series: var(--wk-ink-meta); }

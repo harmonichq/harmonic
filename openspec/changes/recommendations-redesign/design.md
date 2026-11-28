@@ -2434,3 +2434,37 @@ stories pass theirs. The word the title row draws for a labelled predecessor is
 unchanged. A card with no earlier answer whose read failed keeps its skeleton
 under the screen's Unavailable and Retry, as the lock's states table and §4.2
 draw it.
+
+## ADR 602 — Meal size is two lines per size, each a dot on its 25–75% whisker, and the read serves only what they draw
+
+**Context.** Connor, of the card #573 left: "it's a lot of information that doesn't
+tell a story." He locked the replacement on 2026-10-20 (the lock doc's §2.5
+amendment of that date, merged by #603): "Yeah, that looks great." The lock settles
+what the card draws and prints. This record settles what the lock leaves to the
+build.
+
+**Decision.**
+
+1. *The engine serves each line's median and middle half, and nothing else.* Each
+   size serves `count`, `climb.median, p25, p75` and `at_3h.count, median, p25,
+   p75`. At 3 h's percentiles come from the same meals its median reads, the ones
+   no later meal followed within three hours, by the cut the climbs already use
+   (`statistics.quantiles(n=100, method="inclusive")`). `climb.p10`, `climb.p90`
+   and `to_peak` are no longer served: only this card read them. The fixed
+   result's marker becomes `meal-size-v4`, since its shape changed.
+2. *One reading is not a spread.* A line read from one meal serves that value as
+   its median and both percentiles, as the climbs do today. The card draws a
+   whisker only where the line's own count is two or more: the size's `count` for
+   Climb, `at_3h.count` for At 3 h. It reads the counts, never a comparison of
+   the percentiles, so two meals with one climb still draw a whisker of no length.
+3. *The axis covers what is drawn.* It covers 0 and every size's 25th and 75th
+   percentile on both lines. At 3 h can sit below 0, so the stronger line at 0 is
+   a position inside the axis, not its start.
+4. *"n of N meals" is read from the two served counts.* It prints where
+   `at_3h.count` is less than `count`, and the card computes neither.
+
+**Consequences.** The live adapter keeps each size as served. The UI fixtures and
+their allowlist regenerate: Peak at, "min" and the 10–90% key leave, and the legend
+gains a dot key and a whisker key. Peak at leaves the lock doc's §1.5 and
+CONTEXT.md with this build, as the lock says. A size opened as its own curve waits
+for a later drill-down lock and is not built here.

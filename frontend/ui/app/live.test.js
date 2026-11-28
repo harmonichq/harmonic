@@ -1523,7 +1523,7 @@ test('a cause\'s Focus sends its lever with the Pattern, under a request identit
 test('the Overview reads each window\'s Meal size once, the first window first, kept to what the card draws (#501, #565, #566)', async () => {
   const fake = fakeClient();
   const size = (from, to, count) => ({ carbs_from: from, carbs_to: to, count,
-    climb: { median: 62, p10: 40, p25: 55, p75: 70, p90: 88 }, to_peak: { median: 75 }, at_3h: { count: 1, median: 4 } });
+    climb: { median: 62, p25: 55, p75: 70 }, at_3h: { count: 1, median: 4, p25: 4, p75: 4 } });
   fake.client.fetchMealSize = (...args) => {
     fake.calls.push({ name: 'meal-size', args });
     return Promise.resolve({ window: { start: '2024-02-01 00:00:00', end: '2024-05-01 00:00:00', data_days: args[0] },

@@ -205,27 +205,29 @@ export function basalEstimate(store: OverviewStore, window: Window): BasalDayDat
 
 // --- MealSizeCard --------------------------------------------------------------
 
-/** One meal size, as the engine serves it (#501, ADR 501): its carbs bound
- *  (`from` ≤ carbs < `to`, either open), its climbs' percentiles, and the
- *  medians the table prints. Nothing here is computed: the whisker is the
- *  served 10th–90th percentiles, the Range the 25th–75th, the tick the median
- *  (#570). */
+/** One of a meal size's two lines, Climb or At 3 h, as the engine serves it
+ *  (ADR 602): its median, and its 25th and 75th percentiles as the whisker's
+ *  ends. A line read from one meal has no whisker, and one read from none no
+ *  median either; the line's own served count decides, never the percentiles. */
+export type MealSizeLine = {
+  median: Sourced<number> | null;
+  whisker: [number, number] | null;
+};
+/** One meal size, as the engine serves it (#501, ADR 501, ADR 602): its carbs
+ *  bound (`from` ≤ carbs < `to`, either open), its meal count and its two
+ *  lines. Nothing here is computed. */
 export type MealSizeRow = {
   /** The label's bounds: "<25 g" (no `from`), "25–39 g" (`last` = to − 1), "60 g+" (no `to`). */
   from: Sourced<number> | null;
   to: Sourced<number> | null;
   last: Sourced<number> | null;
-  /** The served median and 10th, 25th, 75th and 90th percentiles of the climbs; null with no meal. */
-  median: Sourced<number> | null;
-  p10: number | null;
-  p25: number | null;
-  p75: number | null;
-  p90: number | null;
-  toPeak: Sourced<number> | null;
-  at3h: Sourced<number> | null;
-  /** How many meals the row counts, and how many of them At 3 h was read from. */
+  /** How many meals the row counts. */
   meals: Sourced<number>;
-  at3hMeals: Sourced<number>;
+  climb: MealSizeLine;
+  at3h: MealSizeLine;
+  /** How many of the row's meals At 3 h was read from, where that is some but
+   *  not all of them: the "n" of "n of N meals". */
+  at3hMeals: Sourced<number> | null;
 };
 export type MealSizeData = {
   /** The hours At 3 h is read at, the engine's own horizon. */
@@ -233,14 +235,14 @@ export type MealSizeData = {
   rows: MealSizeRow[];
 };
 
+type MealSizeSpread = { median: number | null; p25: number | null; p75: number | null };
 type MealSizeAnswer = {
   window: { data_days: number } | null;
   horizon_hours: number;
   sizes: {
     carbs_from: number | null; carbs_to: number | null; count: number;
-    climb: { median: number | null; p10: number | null; p25: number | null; p75: number | null; p90: number | null };
-    to_peak: { median: number | null };
-    at_3h: { count: number; median: number | null };
+    climb: MealSizeSpread;
+    at_3h: MealSizeSpread & { count: number };
   }[];
 };
 
@@ -252,8 +254,10 @@ export function mealSize(store: OverviewStore, window: Window): MealSizeData | '
   if (!served) return null;
   if (!served.window || served.sizes.every((size) => size.count === 0)) return 'none';
   const root = `overview.${store}.meal_size.${window}`;
-  const median = (path: string, value: number | null, format: Format) =>
-    (value === null ? null : sourced<number>(path, format));
+  const line = (path: string, spread: MealSizeSpread, count: number): MealSizeLine => ({
+    median: spread.median === null ? null : sourced<number>(`${path}.median`, 'signed'),
+    whisker: count >= 2 && spread.p25 !== null && spread.p75 !== null ? [spread.p25, spread.p75] : null,
+  });
   return {
     hours: sourced(`${root}.horizon_hours`),
     rows: served.sizes.map((size, i) => {
@@ -262,15 +266,10 @@ export function mealSize(store: OverviewStore, window: Window): MealSizeData | '
         from: size.carbs_from === null ? null : sourced(`${at}.carbs_from`),
         to: size.carbs_to === null ? null : sourced(`${at}.carbs_to`),
         last: size.carbs_from === null || size.carbs_to === null ? null : sourced(`${at}.carbs_to − 1`),
-        median: median(`${at}.climb.median`, size.climb.median, 'signed'),
-        p10: size.climb.p10,
-        p25: size.climb.p25,
-        p75: size.climb.p75,
-        p90: size.climb.p90,
-        toPeak: median(`${at}.to_peak.median`, size.to_peak.median, 'round'),
-        at3h: median(`${at}.at_3h.median`, size.at_3h.median, 'signed'),
         meals: sourced(`${at}.count`),
-        at3hMeals: sourced(`${at}.at_3h.count`),
+        climb: line(`${at}.climb`, size.climb, size.count),
+        at3h: line(`${at}.at_3h`, size.at_3h, size.at_3h.count),
+        at3hMeals: size.at_3h.count > 0 && size.at_3h.count < size.count ? sourced(`${at}.at_3h.count`) : null,
       };
     }),
   };

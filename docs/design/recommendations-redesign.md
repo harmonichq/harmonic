@@ -214,7 +214,6 @@ the system's own edge-swipe back is left to the platform, never overridden.
 | **Median** | noun | The middle value: of the profile at that time of day, or of a meal size's meals. |
 | **Meal size** | noun | A meal's carbs in grams: under 25, 25–39, 40–59 or 60 and over. The Climb by meal size card counts the selected window's meals that began at or under 180 mg/dL with glucose flat before the bolus. |
 | **Climb** | metric | How far glucose rose after a meal: its highest reading in the 3 hours after the bolus, before any next meal, less the reading at the bolus, in mg/dL. |
-| **Peak at** | metric | Minutes from a meal's bolus to the reading its Climb is read from. |
 | **At 3 h** | metric | Glucose 3 hours after a meal's bolus less the reading at the bolus, in mg/dL, for a meal no later meal began within those 3 hours. |
 | **Rise** | noun | Glucose above 250 mg/dL with no meal bolus in the 2.5 hours before it and no low or Suspend it climbed from: carbs the pump may not have been told about. |
 | **Yes / No / False low / Not sure** | answer | The answers to whether carbs were eaten for a low or a rise. False low marks a low's reading itself as invalid; a rise has none. |

@@ -41,7 +41,7 @@ from typing import Optional
 from . import credentials
 from .analyze import analyze
 from .analyzers.scenario.levers import Lever
-from .config import SIGN_IN_SETTINGS, resolve_runtime_configuration
+from .config import SIGN_IN_SETTINGS, ConfigurationError, resolve_runtime_configuration
 from .explore_exposures import build_exposures
 from .explore_time_of_day import DATA_DAYS as TIME_OF_DAY_DAYS
 from .explore_time_of_day import DEFAULT_DATA_DAYS as TIME_OF_DAY_DEFAULT_DAYS
@@ -738,7 +738,12 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
     # it is the server it was (ADR 534).
     sign_in = None
     if configuration.sign_in is not None:
-        from .sign_in import mount
+        try:
+            from .sign_in import mount
+        except ImportError as error:
+            raise ConfigurationError(
+                "error: sign-in needs Python 3.11 or newer and the 'api' extra "
+                "(`uv sync --extra api`).") from error
         sign_in = mount(app, configuration.sign_in, pages=TAB_PAGES,
                         session_key_path=Path(key_path).parent / "session.key")
 
@@ -2148,9 +2153,10 @@ def serve(host: str = DEFAULT_HOST, port: int = DEFAULT_PORT,
             "or bind to 127.0.0.1.")
     import uvicorn
 
+    # Built before anything prints or binds, so a refusal to start is the first word.
+    app = create_app(db_path=db_path, token=token, enable_fetch_loop=enable_fetch_loop,
+                     warm_on_start=True)
     print(f"Serving Harmonic API on http://{host}:{port} (db: {db_path})")
     # With sign-in, a callback's query string carries an authorization code, so
     # no access log prints request lines; the API's own request log still does.
-    uvicorn.run(create_app(db_path=db_path, token=token,
-                           enable_fetch_loop=enable_fetch_loop, warm_on_start=True),
-                host=host, port=port, access_log=configuration.sign_in is None)
+    uvicorn.run(app, host=host, port=port, access_log=configuration.sign_in is None)

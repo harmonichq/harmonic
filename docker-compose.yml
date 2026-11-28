@@ -53,8 +53,9 @@ services:
       # none: a partial set refuses to start. The provider needs HTTPS and a
       # real dotted name, and its client must be restricted to the wearer: it
       # decides who may sign in. Register the redirect address
-      # HARMONIC_PUBLIC_URL + /auth/callback. The session key (session.key) is
-      # made on first start on the volume below.
+      # HARMONIC_PUBLIC_URL + /auth/callback; HARMONIC_PUBLIC_URL is the address
+      # alone, with no path. The session key (session.key) is made on first
+      # start on the volume below.
       # HARMONIC_OIDC_ISSUER: https://auth.example.com
       # HARMONIC_OIDC_CLIENT_ID: harmonic
       # HARMONIC_OIDC_CLIENT_SECRET: ${HARMONIC_OIDC_CLIENT_SECRET}

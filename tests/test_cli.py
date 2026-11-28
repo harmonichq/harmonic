@@ -170,6 +170,25 @@ class DbResolutionTest(unittest.TestCase):
         # A callback's query string carries an authorization code: no access log.
         self.assertIs(run.call_args.kwargs["access_log"], False)
 
+    def test_serve_refuses_sign_in_without_its_libraries_before_it_serves(self):
+        import tempfile
+        from unittest.mock import patch
+
+        self._with_sign_in()
+        hidden = {name: None for name in ("authlib", "authlib.integrations.starlette_client",
+                                          "ciq_autotune.sign_in")}
+        with tempfile.TemporaryDirectory() as data, patch.dict("sys.modules", hidden), \
+                patch("uvicorn.run") as run, redirect_stdout(StringIO()) as printed, \
+                redirect_stderr(StringIO()) as errors:
+            os.environ["HARMONIC_SECRET_KEY"] = os.path.join(data, "secret.key")
+            self.addCleanup(os.environ.pop, "HARMONIC_SECRET_KEY", None)
+            code = main(["serve", "--no-fetch", "--token", "t", "--db", os.path.join(data, "h.sqlite")])
+        self.assertEqual(code, 1)
+        self.assertFalse(run.called)
+        self.assertNotIn("Serving", printed.getvalue())
+        self.assertEqual(errors.getvalue().strip().splitlines(), [
+            "error: sign-in needs Python 3.11 or newer and the 'api' extra (`uv sync --extra api`)."])
+
     def test_serve_refuses_a_partial_sign_in_naming_what_is_missing(self):
         self._with_sign_in(HARMONIC_OIDC_CLIENT_SECRET="")
         code, bound, errors = self._serve("--token", "t")

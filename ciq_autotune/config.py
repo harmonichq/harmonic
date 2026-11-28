@@ -6,6 +6,7 @@ import logging
 import os
 from dataclasses import dataclass, field
 from typing import Optional
+from urllib.parse import urlsplit, urlunsplit
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +61,13 @@ def _sign_in_configuration() -> Optional[SignInConfiguration]:
         raise ConfigurationError(
             f"error: sign-in is partly configured; set {', '.join(missing)} as well, "
             "or unset the other sign-in settings.")
+    # The callback and the allowed Origin are this address's root: one with a
+    # path, a query or a fragment can never be called back.
+    public = urlsplit(values[-1])
+    if values[-1].rstrip("/").lower() != urlunsplit((public.scheme, public.netloc, "", "", "")).lower():
+        raise ConfigurationError(
+            f"error: {SIGN_IN_SETTINGS[-1]} must be the address alone (scheme, host and any port), "
+            "with no path, query or fragment.")
     return SignInConfiguration(*values)
 
 

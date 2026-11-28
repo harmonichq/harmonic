@@ -280,7 +280,9 @@ including for isolated chart layout or interaction.
   `/auth/callback` and `/auth/sign-out`, and a page load without a session sent
   to sign in. Authlib does the protocol and itsdangerous signs the session; no
   password, token signature or session signature is checked by hand. The
-  session key is `session.key` beside the credential key.
+  session key is `session.key` beside the credential key. Signing out always
+  ends the session, and a cookie-only write must carry the public address's
+  Origin, compared canonically.
 - `frontend/` — the one Vite source root: the app, built with `base: '/'` and
   served by the Python process (ADR 416, #495). It is the component library in
   `frontend/ui/` — React components and the five screens locked in the
@@ -550,7 +552,8 @@ Hard-won, and expensive to re-derive.
   run on `httpx2`, and plain `httpx` is a deprecated fallback that warns, so the
   `api` extra pins `authlib`, `httpx2` and `itsdangerous`. `httpx` stays for
   FastAPI's `TestClient`. Both sign-in libraries need Python 3.11, so they carry
-  that marker. A private certificate authority is trusted through
+  that marker, and a server with sign-in configured on an older Python refuses
+  to start, saying so. A private certificate authority is trusted through
   `SSL_CERT_FILE`, which `httpx2` reads; it replaces the default bundle rather
   than adding to it.
 

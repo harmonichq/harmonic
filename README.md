@@ -185,12 +185,15 @@ and when, in a cookie that lasts 14 days. Set all four, or none:
 | `HARMONIC_OIDC_ISSUER` | the provider's issuer address, e.g. `https://auth.example.com` |
 | `HARMONIC_OIDC_CLIENT_ID` | the client id you register for Harmonic at the provider |
 | `HARMONIC_OIDC_CLIENT_SECRET` | that client's secret |
-| `HARMONIC_PUBLIC_URL` | the address you open Harmonic at, e.g. `https://harmonic.example.com` |
+| `HARMONIC_PUBLIC_URL` | the address you open Harmonic at, alone, e.g. `https://harmonic.example.com`: no path, query or fragment |
 
 Register the client with the redirect address `HARMONIC_PUBLIC_URL` followed by
 `/auth/callback`, the authorization code grant with PKCE (`S256`), the
 `client_secret_basic` client authentication, and the scope `openid`. A server
-with only some of the four refuses to start, naming what is missing. The session
+with only some of the four, or a public address with a path, refuses to start,
+naming the setting. Sign-in needs Python 3.11 or newer and the `api` extra (the
+published image has both); without them a server with sign-in configured refuses
+to start, saying so. The session
 is signed with `session.key`, made on first start beside `secret.key` on the
 volume; replacing it signs everyone out. If the provider's certificate comes
 from your own certificate authority, point `SSL_CERT_FILE` at a bundle holding
@@ -233,7 +236,8 @@ authorization_policies:
 Anyone else the provider lets through can read the wearer's record. One
 Harmonic serves one wearer.
 
-**Signing out.** `/auth/sign-out` ends Harmonic's session. Authelia lists no
+**Signing out.** `/auth/sign-out` always ends Harmonic's session, even while the
+provider cannot be reached. Authelia lists no
 end-session endpoint, so its own session stays alive: opening Harmonic again
 signs you straight back in, without the password, until Authelia's session ends.
 Sign out of Authelia itself to require the password again. With a provider that

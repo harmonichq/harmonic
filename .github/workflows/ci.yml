@@ -300,8 +300,10 @@ jobs:
   # fetch, signs a synthetic user in through a real Authelia, reads a data
   # endpoint with the session, and refuses a tampered callback; the driver
   # prints every hop. Harmonic trusts the job's CA through SSL_CERT_FILE alone.
-  # It needs only the sign-in module, the caller check's file, tests/sign_in/**
-  # and this workflow, so a pull request touching none ends green at the first
+  # It needs only the sign-in module, the caller check's file (api.py), the
+  # configuration seam (config.py), the command line (cli.py), pyproject.toml,
+  # uv.lock, tests/sign_in/** and this workflow, so a pull request touching none
+  # ends green at the first
   # step without pulling anything; a push to main always runs it, a version tag
   # never does. Everything Authelia reads is generated per run; nothing printed
   # is secret, and Harmonic's serve prints no access log with sign-in on.
@@ -327,7 +329,7 @@ jobs:
             if [ "$GITHUB_REF" = refs/heads/main ]; then run=true; fi
           else
             files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')
-            if grep -qE '^(ciq_autotune/(sign_in|api)\.py$|tests/sign_in/|\.github/workflows/ci\.yml$)' <<< "$files"; then run=true; fi
+            if grep -qE '^(ciq_autotune/(sign_in|api|config|cli)\.py$|pyproject\.toml$|uv\.lock$|tests/sign_in/|\.github/workflows/ci\.yml$)' <<< "$files"; then run=true; fi
           fi
           [ "$run" = true ] || echo "skipped: no sign-in files changed"
           echo "run=$run" >> "$GITHUB_OUTPUT"

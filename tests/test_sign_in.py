@@ -194,16 +194,14 @@ class SignInCase(unittest.TestCase):
         return create_app(db_path=self.db, token=token, key_path=self.key_path,
                           enable_fetch_loop=False)
 
-    def client(self, token=None) -> "TestClient":
+    def client(self, token=None, *, base_url=None) -> "TestClient":
         self.configure()
-        return TestClient(self.app(token=token), base_url=self.public_url)
+        return TestClient(self.app(token=token), base_url=base_url or self.public_url)
 
     def sign_in(self, client, start="/day", *, tamper=False):
         """Walk a sign-in from ``start``; return the callback's answer."""
         answer = client.get(start, follow_redirects=False)
-        while answer.is_redirect and urlsplit(answer.headers["location"]).netloc in ("", "testserver"):
-            if urlsplit(answer.headers["location"]).path == "/auth/callback":
-                break
+        while answer.is_redirect and not urlsplit(answer.headers["location"]).netloc:
             answer = client.get(answer.headers["location"], follow_redirects=False)
         authorization = answer.headers["location"]
         self.assertTrue(authorization.startswith(f"{self.provider.issuer}/authorize?"), authorization)
@@ -276,6 +274,15 @@ class SignInTest(SignInCase):
         page = self.client().get("/overview?window=30", follow_redirects=False)
         self.assertEqual(page.headers["location"], "/auth/sign-in?next=%2Foverview%3Fwindow%3D30")
 
+    def test_a_return_address_past_the_bound_lands_on_the_root(self):
+        from ciq_autotune.sign_in import MAX_RETURN_TARGET
+        longest = "/day?q=" + "a" * (MAX_RETURN_TARGET - len("/day?q="))
+        self.assertEqual(len(longest), MAX_RETURN_TARGET)
+        landed = self.sign_in(self.client(), "/auth/sign-in?" + urlencode({"next": longest}))
+        self.assertEqual(landed.headers["location"], longest)
+        landed = self.sign_in(self.client(), "/auth/sign-in?" + urlencode({"next": longest + "a"}))
+        self.assertEqual(landed.headers["location"], "/")
+
     # --- the caller check -----------------------------------------------------
 
     def test_a_refusal_names_the_sign_in_route(self):
@@ -328,6 +335,24 @@ class SignInTest(SignInCase):
             key, {"subject": SUBJECT, "issued": time.time()}, at=long_ago))
         self.assertEqual(client.get("/api/status").status_code, 401)
 
+    def test_a_session_this_server_does_not_write_is_no_session(self):
+        client = self.client()
+        key = self.session_key.read_bytes()
+        now = time.time()
+        for payload in ({"subject": SUBJECT}, {"subject": SUBJECT, "issued": "yesterday"},
+                        {"subject": SUBJECT, "issued": None}, {"subject": SUBJECT, "issued": True},
+                        {"subject": SUBJECT, "issued": float("nan")},
+                        {"subject": SUBJECT, "issued": now + FOURTEEN_DAYS},
+                        {"subject": 7, "issued": now}, {"issued": now},
+                        {"subject": SUBJECT, "issued": now, "next": "/"}):
+            with self.subTest(payload=payload):
+                client.cookies.clear()
+                client.cookies.set("harmonic_session", session_cookie(key, payload))
+                self.assertEqual(client.get("/api/status").status_code, 401)
+                page = client.get("/day", follow_redirects=False)
+                self.assertEqual(page.status_code, 302)
+                self.assertEqual(page.headers["location"], "/auth/sign-in?next=%2Fday")
+
     # --- writes from another site -----------------------------------------------
 
     def test_a_cookie_write_from_another_site_is_refused(self):
@@ -365,6 +390,21 @@ class SignInTest(SignInCase):
         self.assertEqual(out.headers["location"], f"{self.provider.issuer}/end-session?client_id={CLIENT_ID}")
         self.assertEqual(client.get("/api/status").status_code, 401)
 
+    def test_signing_out_ends_the_session_while_the_provider_is_unreachable(self):
+        signed_in = self.client()
+        self.sign_in(signed_in)
+        # A restarted server, which has not read the provider's discovery document,
+        # and a provider that cannot be reached.
+        client = self.client()
+        client.cookies = signed_in.cookies
+        self.assertEqual(client.get("/api/status").status_code, 200)
+        self.provider.close()
+        out = client.get("/auth/sign-out", follow_redirects=False)
+        self.assertEqual(out.status_code, 200)
+        self.assertEqual(out.text, "Signed out.")
+        self.assertIn("harmonic_session=null", out.headers["set-cookie"])
+        self.assertEqual(client.get("/api/status").status_code, 401)
+
     # --- the route set and the generated interface --------------------------------
 
     def test_only_the_three_sign_in_routes_exist(self):
@@ -396,6 +436,27 @@ class SignInTest(SignInCase):
         os.environ["HARMONIC_OIDC_CLIENT_SECRET"] = ""
         with self.assertRaises(ConfigurationError):
             self.app()
+
+    def test_a_public_address_with_a_path_query_or_fragment_refuses_to_start(self):
+        for address in ("https://harmonic.example.com/harmonic", "https://harmonic.example.com/?x=1",
+                        "https://harmonic.example.com/#top", "https://harmonic.example.com?"):
+            with self.subTest(address=address):
+                self.configure(HARMONIC_PUBLIC_URL=address)
+                with self.assertRaises(ConfigurationError) as refused:
+                    self.app()
+                self.assertIn("HARMONIC_PUBLIC_URL", str(refused.exception))
+        self.configure(HARMONIC_PUBLIC_URL="https://harmonic.example.com/")
+        self.app()
+
+    def test_sign_in_without_its_libraries_refuses_to_start_naming_what_it_needs(self):
+        self.configure()
+        hidden = {name: None for name in ("authlib", "authlib.integrations.starlette_client",
+                                          "ciq_autotune.sign_in")}
+        with patch.dict("sys.modules", hidden):
+            with self.assertRaises(ConfigurationError) as refused:
+                self.app()
+        self.assertIn("Python 3.11", str(refused.exception))
+        self.assertIn("api", str(refused.exception))
 
     def test_a_missing_session_key_is_created_owner_only(self):
         self.client()
@@ -469,6 +530,42 @@ class SecureSignInTest(SignInCase):
                                      headers={"Origin": "http://testserver"}).status_code, 403)
         self.assertEqual(client.post("/api/carbs", json=carb,
                                      headers={"Origin": "https://testserver"}).status_code, 200)
+
+
+# Each public address as an operator might write it, the address a browser opens,
+# and the Origin that browser sends: scheme and host lower-cased, a default port
+# dropped.
+PUBLIC_ADDRESS_FORMS = (
+    ("https://harmonic.example:443", "https://harmonic.example", "https://harmonic.example"),
+    ("https://Harmonic.Example", "https://harmonic.example", "https://harmonic.example"),
+    ("HTTPS://harmonic.example/", "https://harmonic.example", "https://harmonic.example"),
+    ("http://harmonic.example:80", "http://harmonic.example", "http://harmonic.example"),
+    ("https://harmonic.example:8443", "https://harmonic.example:8443", "https://harmonic.example:8443"),
+)
+REFUSED_ORIGINS = ("https://elsewhere.example.com", "https://harmonic.example.evil.example",
+                   "http://harmonic.example:8080", "null", None, "https://harmonic.example:bad")
+
+
+@unittest.skipUnless(_HAS_SIGN_IN, "api extra not installed")
+class PublicAddressFormsTest(SignInCase):
+    """A public address written any equivalent way admits its own Origin, and no other."""
+
+    def test_each_form_admits_its_own_origin_and_refuses_every_other(self):
+        carb = {"t": "2026-06-03 10:05:00", "grams": 8, "certainty": "exact"}
+        for public, opened, origin in PUBLIC_ADDRESS_FORMS:
+            with self.subTest(public=public):
+                self.public_url = public
+                client = self.client(base_url=opened)
+                self.sign_in(client)
+                self.assertEqual(client.get("/api/status").status_code, 200)
+                others = [o for o in (*REFUSED_ORIGINS, "https://harmonic.example", "http://harmonic.example")
+                          if o != origin]
+                for other in others:
+                    headers = {} if other is None else {"Origin": other}
+                    self.assertEqual(client.post("/api/carbs", json=carb, headers=headers).status_code,
+                                     403, (public, other))
+                self.assertEqual(client.post("/api/carbs", json=carb, headers={"Origin": origin}).status_code,
+                                 200, (public, origin))
 
 
 @unittest.skipUnless(_HAS_SIGN_IN, "api extra not installed")

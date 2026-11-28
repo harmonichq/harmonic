@@ -16,12 +16,14 @@ asks the answer one question, :meth:`SignIn.admits`, and refuses with
 Routes, served only when sign-in is configured:
 
 * ``GET /auth/sign-in?next=PATH`` — to the provider, returning afterwards to
-  ``PATH`` only when it is one of the named pages (its query kept), else ``/``;
+  ``PATH`` only when it is one of the named pages (its query kept) and no longer
+  than :data:`MAX_RETURN_TARGET`, else ``/``;
 * ``GET /auth/callback`` — completes the sign-in, or answers 400 naming the
   library's error, as for a tampered state, and sets no session;
-* ``GET /auth/sign-out`` — ends Harmonic's session, then goes to the provider's
-  end-session endpoint when its discovery document lists one, else answers
-  "Signed out." in plain text.
+* ``GET /auth/sign-out`` — always ends Harmonic's session, then goes to the
+  provider's end-session endpoint when its discovery document lists one, and
+  otherwise, or when the provider cannot be reached, answers "Signed out." in
+  plain text.
 
 The session key is a file beside the credential key, created owner-only on the
 first start; replacing it signs everyone out.
@@ -30,10 +32,12 @@ Only the app factory imports this module, and only with sign-in configured, so
 it imports the ``api`` extra at the top.
 """
 
+import logging
 import os
 import secrets
 import time
 from pathlib import Path
+from typing import Optional
 from urllib.parse import urlencode, urlsplit
 
 from authlib.integrations.starlette_client import OAuth, OAuthError
@@ -48,8 +52,30 @@ CALLBACK = "/auth/callback"
 SIGN_OUT = "/auth/sign-out"
 SESSION_COOKIE = "harmonic_session"
 SESSION_LIFETIME_SECONDS = 14 * 24 * 3600
+# The longest place to return to that is kept, held in the cookie during sign-in:
+# the longest page path is nine characters and the app's addresses carry no
+# query, so this leaves a generous query and keeps the cookie far under the
+# browser's 4 KB.
+MAX_RETURN_TARGET = 256
 _MIN_KEY_BYTES = 32
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+logger = logging.getLogger(__name__)
+
+
+def _canonical_origin(address: str) -> Optional[str]:
+    """``scheme://host[:port]``, lower-cased with a default port dropped, as a browser
+    sends ``Origin``; ``None`` for anything that names no HTTP origin, as ``null``."""
+    parts = urlsplit(address)
+    try:
+        port = parts.port
+    except ValueError:
+        return None
+    if parts.scheme not in _DEFAULT_PORTS or not parts.hostname:
+        return None
+    host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
+    return f"{parts.scheme}://{host}" + ("" if port in (None, _DEFAULT_PORTS[parts.scheme]) else f":{port}")
 
 
 def _session_key(path: Path) -> str:
@@ -84,13 +110,19 @@ class SignIn:
     def admits(self, request) -> bool:
         """Whether ``request`` carries a session this server issued, still within its lifetime.
 
-        A request that changes state on the session alone must come from the public
-        address's own ``Origin``; one from anywhere else is answered 403.
+        A session is exactly what the callback writes, a subject and the time it was
+        issued; any other payload is no session. A request that changes state on the
+        session alone must come from the public address's own ``Origin``; one from
+        anywhere else is answered 403.
         """
         session = request.session
-        if "subject" not in session or time.time() - session["issued"] >= SESSION_LIFETIME_SECONDS:
+        issued = session.get("issued")
+        if (set(session) != {"subject", "issued"} or not isinstance(session["subject"], str)
+                or type(issued) not in (int, float)
+                or not 0 <= time.time() - issued < SESSION_LIFETIME_SECONDS):
             return False
-        if request.method not in _SAFE_METHODS and request.headers.get("origin") != self._origin:
+        if request.method not in _SAFE_METHODS and \
+                _canonical_origin(request.headers.get("origin", "")) != self._origin:
             raise HTTPException(status_code=403, detail="a change must come from Harmonic's own address")
         return True
 
@@ -104,7 +136,7 @@ def mount(app, configuration: SignInConfiguration, *, session_key_path: Path, pa
     or too short.
     """
     public = urlsplit(configuration.public_url)
-    origin = f"{public.scheme}://{public.netloc}"
+    origin = _canonical_origin(configuration.public_url)
     redirect_uri = configuration.public_url.rstrip("/") + CALLBACK
     oauth = OAuth()
     provider = oauth.register(
@@ -119,7 +151,7 @@ def mount(app, configuration: SignInConfiguration, *, session_key_path: Path, pa
         # Membership in the named pages, never a test of the string's shape: an
         # absolute address, `//host` and `/\host` all name no page here.
         parts = urlsplit(asked)
-        if parts.scheme or parts.netloc or parts.path not in pages:
+        if len(asked) > MAX_RETURN_TARGET or parts.scheme or parts.netloc or parts.path not in pages:
             return "/"
         return parts.path + (f"?{parts.query}" if parts.query else "")
 
@@ -141,9 +173,15 @@ def mount(app, configuration: SignInConfiguration, *, session_key_path: Path, pa
 
     async def sign_out(request: Request):
         request.session.clear()
-        metadata = await provider.load_server_metadata()
-        if metadata.get("end_session_endpoint"):
-            return await provider.logout_redirect(request, client_id=configuration.client_id)
+        # Harmonic's session is over whatever the provider answers: one that cannot
+        # be reached leaves the plain answer, never an error that keeps the cookie.
+        try:
+            metadata = await provider.load_server_metadata()
+            if metadata.get("end_session_endpoint"):
+                return await provider.logout_redirect(request, client_id=configuration.client_id)
+        except Exception as error:
+            logger.warning("Signed out without the provider's end-session endpoint: %s",
+                           type(error).__name__)
         return PlainTextResponse("Signed out.")
 
     signed_in = SignIn(origin)

@@ -92,6 +92,14 @@ serve below — the synthetic QA store, `--no-fetch`, an empty token — and ask
 for `/`, the app's script, a tab's page path and `/api/status`. The image's own
 smoke step runs the same probe against the container with `--url`.
 
+**The sign-in check runs only in CI** (#534, ADR 534). CI's `sign-in` job serves
+the same synthetic QA store with `--no-fetch`, sign-in configured against a real
+Authelia whose certificate authority it trusts through `SSL_CERT_FILE` alone, and
+`tests/sign_in/proof.py` signs a synthetic user in to Harmonic, reads a data
+endpoint with the session, and has a tampered callback refused. It needs a
+container runtime, so it is not part of the local gate; `tests/test_sign_in.py`
+proves the server's own rules locally against a stand-in provider.
+
 **The app against the engine: contract tests and one smoke, no ledgers** (#475,
 ADR 475). The desk's frozen behaviour ledgers and browser replays are gone. In
 their place, `smoke_app.py --then CMD` warms the scratch store's derived cache
@@ -263,6 +271,18 @@ including for isolated chart layout or interaction.
   and the other four tabs' page paths, with its fingerprinted assets under
   `/assets`. The non-API route
   set is closed — every served page path is named, and any other path is a 404.
+  Every data endpoint takes one caller check, `require_caller`: a session this
+  server issued, or the exact token.
+- `ciq_autotune/sign_in.py` — sign-in through an OpenID Connect provider
+  (#534, ADR 534), mounted only when `HARMONIC_OIDC_ISSUER`,
+  `HARMONIC_OIDC_CLIENT_ID`, `HARMONIC_OIDC_CLIENT_SECRET` and
+  `HARMONIC_PUBLIC_URL` are all set: the session cookie, `/auth/sign-in`,
+  `/auth/callback` and `/auth/sign-out`, and a page load without a session sent
+  to sign in. Authlib does the protocol and itsdangerous signs the session; no
+  password, token signature or session signature is checked by hand. The
+  session key is `session.key` beside the credential key. Signing out always
+  ends the session, and a cookie-only write must carry the public address's
+  Origin, compared canonically.
 - `frontend/` — the one Vite source root: the app, built with `base: '/'` and
   served by the Python process (ADR 416, #495). It is the component library in
   `frontend/ui/` — React components and the five screens locked in the
@@ -528,6 +548,14 @@ Hard-won, and expensive to re-derive.
   encrypted at rest with Fernet, and the key lives beside the database at
   `tconnect-data/secret.key`, outside it. Losing the key means re-entering
   credentials, not losing data.
+- **Sign-in rides Authlib over `httpx2`.** Since Authlib 1.8 its HTTP clients
+  run on `httpx2`, and plain `httpx` is a deprecated fallback that warns, so the
+  `api` extra pins `authlib`, `httpx2` and `itsdangerous`. `httpx` stays for
+  FastAPI's `TestClient`. Both sign-in libraries need Python 3.11, so they carry
+  that marker, and a server with sign-in configured on an older Python refuses
+  to start, saying so. A private certificate authority is trusted through
+  `SSL_CERT_FILE`, which `httpx2` reads; it replaces the default bundle rather
+  than adding to it.
 
 ## Conventions
 

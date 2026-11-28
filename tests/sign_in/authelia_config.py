@@ -13,9 +13,9 @@ never here. Everything else is generated in Python, fresh per run, into OUT:
 * ``data/`` — the SQLite storage and the notifier's file (mounted at ``/data``);
 * ``variants/`` — the same configuration over plain HTTP and over localhost,
   for ``authelia config validate`` to accept or refuse;
-* ``proof.json`` — what the relying party and the driver read: addresses, the
+* ``proof.json`` — what Harmonic's serve and the driver read: addresses, the
   client id, the synthetic username, and paths to the files holding the
-  plaintext client secret, the user's password, the session key and the CA.
+  plaintext client secret, the user's password and the CA.
 
 The configuration is written as JSON, which is YAML. It prints the inventory of
 what Authelia requires and how each is supplied — names only, never a value.
@@ -41,7 +41,7 @@ from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 AUTHELIA_HOST = "auth.example.com"
 AUTHELIA_PORT = 9091
 APP_BASE = "http://127.0.0.1:8000"
-CLIENT_ID = "harmonic-sign-in-proof"
+CLIENT_ID = "harmonic"
 USERNAME = "proof-user"
 DISPLAY_NAME = "Proof User"
 EMAIL = "proof-user@example.com"
@@ -137,7 +137,7 @@ def configuration(*, authelia_url: str, cookie_domain: str, tls: bool,
                   client_secret_digest: str, jwk_pem: str) -> dict:
     config = {
         "server": {"address": f"tcp://0.0.0.0:{AUTHELIA_PORT}/"},
-        "log": {"level": "debug"},
+        "log": {"level": "info"},
         "authentication_backend": {"file": {"path": "/config/users.yml"}},
         "access_control": {"default_policy": "one_factor"},
         "session": {"cookies": [{"domain": cookie_domain, "authelia_url": authelia_url}]},
@@ -154,8 +154,8 @@ def configuration(*, authelia_url: str, cookie_domain: str, tls: bool,
                 "consent_mode": "implicit",
                 "require_pkce": True,
                 "pkce_challenge_method": "S256",
-                "redirect_uris": [f"{APP_BASE}/callback"],
-                "scopes": ["openid", "profile", "email"],
+                "redirect_uris": [f"{APP_BASE}/auth/callback"],
+                "scopes": ["openid"],
                 "grant_types": ["authorization_code"],
                 "response_types": ["code"],
                 "token_endpoint_auth_method": "client_secret_basic",
@@ -212,8 +212,7 @@ def generate(out: Path, authelia: list[str]) -> None:
     (out / "data").mkdir(parents=True, exist_ok=True)
     (out / "data").chmod(0o777)
 
-    write(out / "relying-party" / "client_secret", client_secret)
-    write(out / "relying-party" / "session_key", random_text(64))
+    write(out / "harmonic" / "client_secret", client_secret)
     write(out / "user_password", password)
     write(out / "ca.crt", ca_pem)
     write(out / "proof.json", json.dumps({
@@ -221,8 +220,7 @@ def generate(out: Path, authelia: list[str]) -> None:
         "app": APP_BASE,
         "client_id": CLIENT_ID,
         "username": USERNAME,
-        "client_secret_file": str(out / "relying-party" / "client_secret"),
-        "session_key_file": str(out / "relying-party" / "session_key"),
+        "client_secret_file": str(out / "harmonic" / "client_secret"),
         "password_file": str(out / "user_password"),
         "ca_file": str(out / "ca.crt"),
     }, indent=2))

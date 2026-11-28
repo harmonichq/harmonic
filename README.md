@@ -166,12 +166,86 @@ it is unset (fail-fast beats a silent "data won't update").
   fetch loop records an error to `/api/status` and keeps serving until credentials
   exist — no restart needed.
 
-**A token is required anywhere but localhost.** `HARMONIC_API_TOKEN` gates all
+**Sign-in or a token is required anywhere but localhost.** One check gates all
 three dozen or so data endpoints — not just the handful listed above, but
 everything the UI reads: your glucose history, your insulin delivery, your pump
-settings and every suggestion derived from them. The server refuses to start on
-a non-loopback address without one, and a container always binds one, so an
-existing install that never set a token must add it before updating.
+settings and every suggestion derived from them. It passes a signed-in session
+or `HARMONIC_API_TOKEN`. The server refuses to start on a non-loopback address
+with neither, and a container always binds one, so an existing install that has
+neither must add one before updating. The token stays for scripts either way.
+
+**Signing in through an identity provider.** Harmonic can sign you in through
+any OpenID Connect provider, so a browser needs no token: opening Harmonic
+without a session sends you to the provider's sign-in page and back to the tab
+you asked for. Harmonic never sees your password, and keeps only who signed in
+and when, in a cookie that lasts 14 days. Set all four, or none:
+
+| Setting | What it is |
+| --- | --- |
+| `HARMONIC_OIDC_ISSUER` | the provider's issuer address, e.g. `https://auth.example.com` |
+| `HARMONIC_OIDC_CLIENT_ID` | the client id you register for Harmonic at the provider |
+| `HARMONIC_OIDC_CLIENT_SECRET` | that client's secret |
+| `HARMONIC_PUBLIC_URL` | the address you open Harmonic at, alone, e.g. `https://harmonic.example.com`: no path, query or fragment |
+
+Register the client with the redirect address `HARMONIC_PUBLIC_URL` followed by
+`/auth/callback`, the authorization code grant with PKCE (`S256`), the
+`client_secret_basic` client authentication, and the scope `openid`. A server
+with only some of the four, or a public address with a path or that is not
+`http` or `https`, refuses to start,
+naming the setting. Sign-in needs Python 3.11 or newer and the `api` extra (the
+published image has both); without them a server with sign-in configured refuses
+to start, saying so. The session
+is signed with `session.key`, made on first start beside `secret.key` on the
+volume; replacing it signs everyone out. If the provider's certificate comes
+from your own certificate authority, point `SSL_CERT_FILE` at a bundle holding
+it (it replaces the default bundle, so include the public roots if anything else
+needs them).
+
+[Authelia](https://www.authelia.com) is the provider this project documents
+and tests against. It needs HTTPS and a real dotted name (not `localhost`), so
+put both behind your reverse proxy with a certificate. In its
+`identity_providers.oidc.clients`, give Harmonic a client like this, with the
+secret's digest from `authelia crypto hash generate pbkdf2 --variant sha512`:
+
+```yaml
+- client_id: harmonic
+  client_name: Harmonic
+  client_secret: '$pbkdf2-sha512$...'   # the digest, never the plain secret
+  authorization_policy: harmonic-wearer  # a policy that admits the wearer alone
+  require_pkce: true
+  pkce_challenge_method: S256
+  redirect_uris: ['https://harmonic.example.com/auth/callback']
+  scopes: ['openid']
+  grant_types: ['authorization_code']
+  response_types: ['code']
+  token_endpoint_auth_method: client_secret_basic
+```
+
+**Who may sign in is the provider's decision.** Harmonic admits anyone the
+provider signs in for this client, so restrict the client to the wearer. In
+Authelia, that is the policy the client above names, beside `clients`:
+
+```yaml
+authorization_policies:
+  harmonic-wearer:
+    default_policy: deny
+    rules:
+      - policy: two_factor
+        subject: 'user:wearer'   # the wearer's Authelia username
+```
+
+Anyone else the provider lets through can read the wearer's record. One
+Harmonic serves one wearer.
+
+**Signing out.** `/auth/sign-out` always ends Harmonic's session, even while the
+provider cannot be reached. Authelia lists no
+end-session endpoint, so its own session stays alive: opening Harmonic again
+signs you straight back in, without the password, until Authelia's session ends.
+Sign out of Authelia itself to require the password again. With a provider that
+lists an end-session endpoint, Harmonic sends you there after ending its own
+session. A session cannot be ended early on its own: replacing `session.key`
+ends every session. While the provider is unreachable, nobody can sign in;
+requests carrying the token still answer.
 
 **One volume holds the DB and the encryption key together.**
 `tconnect-data/` (mounted as the `harmonic-data` named volume) contains both

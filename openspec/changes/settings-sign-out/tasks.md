@@ -7,7 +7,7 @@
 - [x] 1.5 Stories `SignedInPhone` and `SignedInDesktop` (play: Tab to Sign out, Enter and Space each send the page to exactly `/auth/sign-out`; no Token field, no primary), `SignedInLoadingPhone`, `SignedInUnavailableDesktop`, `SignedInStalePhone`; every `Token*` story unchanged and passing
 - [x] 1.6 `scripts/gen_ui_fixtures.py`: "Sign out" in the Settings labels; `ui-allowlist.json` regenerated, `ui-fixtures.json` unchanged; `--check` green
 - [x] 1.7 Sign out's and Save's computed styles read in the browser; renders of the signed-in, Token and held-answer stories for the cold critique
-- [ ] 1.8 The cold critique's confirmed findings fixed; the lock recorded in the words the coordinating session gives: the amendment's draft line replaced, the header's Settings line extended, `mockups/INDEX.md` if it lists Settings
+- [x] 1.8 The cold critique's confirmed findings fixed; the lock recorded in the words the coordinating session gives: the amendment's draft line replaced, the header's Settings line extended, `mockups/INDEX.md` if it lists Settings (the repository has none)
 
 ## 2. The build (piece 4's second half)
 

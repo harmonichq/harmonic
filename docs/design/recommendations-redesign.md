@@ -94,6 +94,12 @@ Status: **exploring** (#481).
   by #634. The operator, handing the gate to the coordinating session that
   locked them: "No input from me please, do everything unattended."
   (2026-10-26).
+- **Settings' Sign out locked 2026-11-28** (#534, §2.5): Storybook
+  `Screens/Settings` `SignedInPhone` and `SignedInDesktop` at commit
+  `0fa97eca`, one secondary Sign out button in the Token field's place for a
+  signed-in browser, to be built by #534's Settings piece. The operator,
+  handing the gate to the coordinating session that locked it: "keep working,
+  unattended, on everything please" (2026-11-28).
 
 This document is the durable record of the redesign. Sections 1–3 are what the
 build will be checked against once they are approved. The appendix keeps the
@@ -145,7 +151,7 @@ Each row lists a screen's states. Labels only; no state uses prose.
 | Day | Latest day with data | "No data" for a day without readings | Chart skeleton | Unavailable + Retry | Stepping to the next or previous day (skeleton) (§2.5, 2026-10-23); mid-swipe, the adjacent day beside it (§2.5, 2026-10-23, the Day swipe follows the finger); month dropped down from the header's day; desktop: the selected week as a ribbon; the Lows row when its count > 0, and under it the Rises row when its count > 0 (§2.5, 2026-10-14 Rises) |
 | Day · Prompts | One prompt of the row's kind, a Low or a Rise, "n / N" among that kind, titled Lows or Rises | Not reachable (the row is hidden at 0) | — | Not saved + Retry | Yes → grams field and keyboard; mid-swipe Not sure; a Rise: Yes · No and Not sure, no False low |
 | Day · Log carbs | Grams field focused, Time = now | — | — | Not saved + Retry, in the bar (§2.5, 2026-10-25) | Time edited |
-| Settings | Three rows with inline status, and the Token field (§2.5); signed in, Sign out in its place and no primary (§2.5, 2026-11-28 #534) | — | Skeleton + Token field (§2.5), or Sign out when the status held says signed in (§2.5, 2026-11-28 #534) | Unavailable + Retry + Token field (§2.5), or Sign out when the status held says signed in (§2.5, 2026-11-28 #534) | Sync OK (no badge) / Failed (badge); Stale keeps Sign out when the status held says signed in (§2.5, 2026-11-28 #534) |
+| Settings | Three rows with inline status, and the Token field (§2.5); signed in, Sign out in its place and no primary (§2.5, 2026-11-28 #534) | — | Skeleton + Token field (§2.5), or Sign out when the status held says signed in (§2.5, 2026-11-28 #534) | Unavailable + Retry + Token field (§2.5), or Sign out when the status held says signed in (§2.5, 2026-11-28 #534) | Sync OK (no badge) / Failed (badge); Stale keeps the Token field, or Sign out when the status held says signed in (§2.5, 2026-11-28 #534) |
 | Settings · Tandem Source | Sync rows + account rows | Account "Not set" + Update | — | — | Updating credentials |
 | Settings · Pump profile | The active profile's segments | "No profile" label | — | — | — |
 | Settings · Glossary | Alphabetical terms | — | — | — | — |
@@ -1668,13 +1674,20 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
   unchanged: the popover never meets a tab bar, and the pane it is drawn in
   scrolls as the page. §1.4, §2.3 and §4.2 DayRibbon follow.
 
-- **2026-11-28 — Sign out for a signed-in browser (#534).** *Draft, awaiting
-  the lock.* Harmonic can now sign a person in through an identity provider
-  (#534, ADR 534). A browser signed in that way needs no API token, yet
-  Settings still showed it the Token field, and nothing on screen signed it
-  out. The coordinating session settled this design on 2026-11-28 under the
-  operator's delegation for #534. It adds one state to the locked Settings
-  screen, and nothing else on Settings changes.
+- **2026-11-28 — Sign out for a signed-in browser (#534).** *Locked
+  2026-11-28 (see the header).* Harmonic can now sign a person in through an
+  identity provider (#534, ADR 534). A browser signed in that way needs no API
+  token, yet Settings still showed it the Token field, and nothing on screen
+  signed it out. The coordinating session settled and locked this design on
+  2026-11-28 under the operator's delegation, the operator's words being "keep
+  working, unattended, on everything please" (2026-11-28), after a cold
+  critique that found no violation of the lock. Its two findings on this
+  document are applied here: the must-survive list names every Settings story,
+  and Stale is stated for a browser that is not signed in. One concern, a
+  session that lapses while Sign out shows, is answered by shipped behaviour.
+  One, the page after signing out, is deferred (§2.6). One, a confirmation
+  before signing out, is kept as designed. This adds one state to the locked
+  Settings screen, and nothing else on Settings changes.
   - **Signed in.** When the status read says a sign-in session admitted this
     browser, Sign out takes the place under the root list that holds the
     Token field and its Save. No name, account or subject shows: the engine
@@ -1684,7 +1697,10 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
     out". It sits where the Token field's group sits, 32 px under the root
     list, and spans the column as Save does. It is not a primary: signed in,
     the root has no primary action (§2.3 ban 5 allows at most one). No
-    confirmation, no explanatory text, no subtitle (§2.3 ban 1).
+    explanatory text, no subtitle (§2.3 ban 1).
+  - **No confirmation**, kept as designed after the critique raised it: a
+    stray press costs only signing in again, which is recoverable, and a
+    confirmation would need explanatory text §2.3 ban 1 forbids.
   - **What it does.** It sends the whole page to the server's sign-out route,
     `/auth/sign-out`. That route ends Harmonic's session, then goes to the
     provider's end-session page when the provider's discovery document lists
@@ -1694,12 +1710,19 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
     presses it, on phone and desktop alike.
   - **Not signed in** (a server with no sign-in, or a browser using the
     token): Settings is exactly as locked, with the Token field and its Save in
-    the populated, Loading and Unavailable states (2026-10-14).
+    the populated, Loading, Unavailable and Stale states (2026-10-14; Stale
+    keeps the root as it was read, the Token field with it).
   - **Before the engine answers again** (Loading, Unavailable, Stale): the
     status the app already holds decides. If that held answer says signed in,
     Sign out shows. If nothing is held, or what is held does not say so, the
     Token field shows. A signed-in browser never sees the Token field flash
     on a visit.
+  - **A session that lapses while Sign out shows** is answered by shipped
+    behaviour: on a server with sign-in, a refused read names the sign-in
+    route, and the app's one client sends the whole page there, asking to
+    return to the tab it was on (ADR 534, the app follows a refusal to sign
+    in). The person is not left at Unavailable; Sign out and Retry stay
+    available meanwhile.
   - **Served.** One new fact, `signed_in`, a boolean on the status read
     (`/api/status`), read with the sync status Settings already reads. It is
     true only when a session admitted the request. The app reads it and
@@ -1712,23 +1735,45 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
     2026-10-13) and is generated from §1.5, so the row lands in §1.5, in this
     wording, with the build that serves `signed_in`. Until then no shipped
     screen prints it. Token stays a plain interface word (2026-10-14).
-  - **Must survive** (each shown in a `Screens/Settings` story or its play):
-    - the root's three rows with their inline status (`RootSyncedPhone`,
-      `RootSyncedDesktop`, `RootFailedPhone`, `RootFailedDesktop`);
-    - the Tandem Source drill-down, its sync and account groups and the
-      Update form (`TandemSourceSynced*`, `TandemSourceLongError*`,
-      `TandemSourceNotSet*`, `Updating*`, `UpdateAccount*`, `CloseForm*`);
-    - the Pump profile and its segment table (`PumpProfile*`, `NoProfile*`);
-    - the Glossary (`Glossary*`, `DrillDown*`);
+  - **Must survive**, every `Screens/Settings` story under the behaviour it
+    shows:
+    - the root's three rows with their inline status, and the alert badge on
+      a failed sync (`RootSyncedPhone`, `RootSyncedDesktop`,
+      `RootFailedPhone`, `RootFailedDesktop`);
+    - the Tandem Source drill-down, its sync and account groups and a long
+      error wrapped beneath its label (`TandemSourceSyncedPhone`,
+      `TandemSourceSyncedDesktop`, `TandemSourceLongErrorPhone`,
+      `TandemSourceLongErrorDesktop`, `TandemSourceNotSetPhone`,
+      `TandemSourceNotSetDesktop`);
+    - the Update form: open, saving, closing on Escape, and Save tappable
+      above the inset on every phone (`UpdatingPhone`, `UpdatingDesktop`,
+      `UpdateAccountPhone`, `UpdateAccountDesktop`, `CloseFormPhone`,
+      `CloseFormDesktop`, `TapSavePhone375x667`, `TapSavePhone375x812`,
+      `TapSavePhone412x915`);
+    - a failed save's Not saved and Retry over the open form, and none after
+      the form was left (`LiveSaveNotSavedPhone`, `LiveSaveNotSavedDesktop`,
+      `NotSavedOverFormPhone`, `NotSavedOverFormDesktop`,
+      `NotSavedAfterLeavingPhone`, `NotSavedAfterLeavingDesktop`);
+    - the Pump profile and its segment table (`PumpProfilePhone`,
+      `PumpProfileDesktop`, `NoProfilePhone`, `NoProfileDesktop`);
+    - the Glossary (`GlossaryPhone`, `GlossaryDesktop`);
+    - each drill-down under "‹ Settings" and back, through the router and the
+      platform's Back, and a return onto a drill-down (`DrillDownPhone`,
+      `DrillDownDesktop`, `RoutedDrillDownPhone`, `RoutedDrillDownDesktop`,
+      `ReturnedToGlossary`);
     - for a browser that is not signed in, the Token field and Save, populated
       (`TokenPhone`, `TokenDesktop`), in Loading (`LoadingPhone`,
-      `LoadingDesktop`) and in Unavailable (`TokenUnavailablePhone`,
-      `TokenUnavailableDesktop`);
-    - Enter saves (`TokenEnter*`, `EnterSavesAccount*`, `EnterHeldSavesOnce`);
-    - progressive loading (`ProgressiveLoading*`, `PumpProfileUnavailable*`);
-    - the alert badge on a failed sync (`RootFailedPhone`,
-      `RootFailedDesktop`);
-    - stale marking (`StalePhone`, `StaleDesktop`, `StaleParts*`);
+      `LoadingDesktop`), in Unavailable (`UnavailablePhone`,
+      `UnavailableDesktop`, `TokenUnavailablePhone`,
+      `TokenUnavailableDesktop`) and in Stale (`StalePhone`, `StaleDesktop`);
+    - Enter saves (`TokenEnterPhone`, `TokenEnterDesktop`,
+      `EnterSavesAccountPhone`, `EnterSavesAccountDesktop`,
+      `EnterHeldSavesOnce`);
+    - progressive loading (`ProgressiveLoadingPhone`,
+      `ProgressiveLoadingDesktop`, `PumpProfileUnavailablePhone`,
+      `PumpProfileUnavailableDesktop`);
+    - stale marking (`StalePhone`, `StaleDesktop`, `StalePartsPhone`,
+      `StalePartsDesktop`);
     - and, new: Sign out alone in the Token field's place, with no Token field
       and no primary, Tab reaching it and Enter and Space each sending the
       page to exactly `/auth/sign-out` (`SignedInPhone`, `SignedInDesktop`);
@@ -1754,6 +1799,9 @@ nothing is removed from the engine or the fixtures for them.
 - Other statistics on their own labelled lines in the open Pattern
   ("High-carb sequences 9 / 35 less in range · 17–36%").
 - The "(example)" caption on a Setting shown as an example.
+- A designed signed-out page (2026-11-28, #534): after Sign out the person
+  lands on the provider's end-session page or a plain "Signed out." with no
+  way back into Harmonic.
 
 ## 4. Component inventory (approved 2026-10-12)
 
@@ -2250,9 +2298,9 @@ unless noted. Loading is a skeleton of the component's own shape.
 The Glossary page is ListRow plus `.glossary` definitions. The Pump profile
 segment table is ListRow in a dense variant. The Token field (§2.5,
 2026-10-14) is a field row in its own group under the root list, with Save,
-the root's one primary, beneath it; it is on the root, in Loading and in
-Unavailable, and the token is kept in the browser, never read back from the
-engine. For a browser the status read says is signed in, Sign out, a secondary
+the root's one primary, beneath it; it is on the root, in Loading, in
+Unavailable and in Stale (§2.5, 2026-11-28 #534), and the token is kept in the
+browser, never read back from the engine. For a browser the status read says is signed in, Sign out, a secondary
 Button, takes the Token field's place on the root and in Loading, Unavailable
 and Stale, and the root has no primary (§2.5, 2026-11-28 #534).
 

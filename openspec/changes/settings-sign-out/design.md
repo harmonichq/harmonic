@@ -32,7 +32,11 @@ step.
 ## ADR 534 — The app reads one served boolean and re-derives nothing
 
 **Decision.** `/api/status` serves `signed_in`, true only when a sign-in session
-admitted the request. The settings model reads it (`signedIn`) from the status
+admitted the request. A request that carries a valid session is signed in whether
+or not it also carries the token: a browser that kept an old token and then signed
+in is a signed-in browser. A request with the token and no valid session is not.
+The status route asks the sign-in module the one question the caller check
+already asks it, and adds no second check. The settings model reads it (`signedIn`) from the status
 answer the screen already reads for the sync state, and only `true` counts:
 absent or false draws the Token field.
 

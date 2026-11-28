@@ -1,80 +1,80 @@
 /* The Setting card's surface and title (SettingCard.css) and the
-   chart family's axis, grid and median (Chart.css); only what differs is here
-   (#501, #559). */
+   chart family's axis, grid, whisker and dot (Chart.css); only what differs is
+   here (#501, #559, #602). */
 
-/* The sizes' sequential ramp of the estimate blue, the smallest lightest. */
-.ui-meal-size__s0 { --ui-size: color-mix(in oklab, var(--ui-estimate) 40%, var(--wk-ink)); }
-.ui-meal-size__s1 { --ui-size: color-mix(in oklab, var(--ui-estimate) 60%, var(--wk-ink)); }
-.ui-meal-size__s2 { --ui-size: color-mix(in oklab, var(--ui-estimate) 80%, var(--wk-ink)); }
-.ui-meal-size__s3 { --ui-size: var(--ui-estimate); }
+/* The two lines' colours: Climb grey, At 3 h the estimate blue. */
+.ui-meal-size__climb { --ui-series: var(--wk-ink-meta); }
+.ui-meal-size__at3h { --ui-series: var(--ui-estimate); }
 
 .ui-meal-size__body { margin-top: 12px; }
 
-/* One grid per block, its rows laid into it, aligned like a table with no
-   rules or cells. */
-.ui-meal-size__grid { display: grid; align-items: center; font-variant-numeric: tabular-nums; }
-.ui-meal-size__row { display: contents; }
-.ui-meal-size__grid--wide {
-  grid-template-columns: max-content minmax(0, 1fr) repeat(3, max-content);
-  column-gap: 20px;
-  row-gap: 4px;
-}
-.ui-meal-size__grid--strips {
-  grid-template-columns: max-content minmax(0, 1fr);
-  column-gap: 12px;
-  row-gap: 0;
-}
-.ui-meal-size__grid--table {
-  grid-template-columns: minmax(0, 1fr) repeat(3, max-content);
-  column-gap: 20px;
-  row-gap: 4px;
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--wk-rule);
-}
-.ui-meal-size__head > * { text-align: right; white-space: nowrap; }
-.ui-meal-size__head > :first-child { text-align: left; }
-
-/* A size: its swatch and bounds, its meal count beneath. */
-.ui-meal-size__size { display: flex; flex-direction: column; }
-.ui-meal-size__label {
-  display: inline-flex;
+/* One grid, every size's row laid into it, aligned like a table with no rules
+   or cells: the size, its plot, its two values, and what follows At 3 h's.
+   A size takes three grid rows from --ui-row: Climb's line, At 3 h's, and on
+   a phone the line "n of N meals" stands on. */
+.ui-meal-size__grid {
+  --ui-gap: 12px;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
   align-items: center;
-  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.ui-meal-size__body--wide .ui-meal-size__grid {
+  --ui-gap: 20px;
+  grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
+}
+.ui-meal-size__row, .ui-meal-size__at { display: contents; }
+
+/* A size: its bounds, its meal count beneath. */
+.ui-meal-size__size {
+  display: flex;
+  flex-direction: column;
+  grid-area: var(--ui-row) / 1 / span 2;
+}
+.ui-meal-size__label {
   color: var(--wk-ink-body);
   font-size: var(--ui-type-label);
   line-height: 20px;
   white-space: nowrap;
 }
-.ui-meal-size__swatch { width: 10px; height: 10px; border-radius: 2px; background: var(--ui-size); }
-.ui-meal-size__count {
-  display: block;
+.ui-meal-size__count, .ui-meal-size__of {
   color: var(--wk-ink-meta);
   font-size: var(--ui-type-caption);
   line-height: 13px;
   white-space: nowrap;
 }
-.ui-meal-size__size .ui-meal-size__count { padding-left: 18px; }
 
-/* A median: body type, right-aligned; At 3 h's count beneath it. */
+/* A size's plot spans its two lines; the axis sits under the plots. */
+/* The plot's column carries the room either side of it, so a wide card with
+   no "n of N meals" keeps its values at the card's edge. */
+.ui-meal-size__plot-cell { grid-area: var(--ui-row) / 2 / span 2; padding-inline: var(--ui-gap); }
+.ui-meal-size__plot { display: block; }
+.ui-meal-size__axis-cell { grid-area: var(--ui-row) / 2; padding-inline: var(--ui-gap); }
+
+/* A median: body type, right-aligned in the one column, on its line's centre
+   (a line is 20 px, with 2 px above Climb's and beneath At 3 h's). */
 .ui-meal-size__value {
-  align-self: start;
+  grid-column: 3;
   color: var(--wk-ink);
   font-size: var(--ui-type-body);
   line-height: 20px;
   text-align: right;
   white-space: nowrap;
 }
-.ui-meal-size__climb { font-weight: var(--ui-weight-strong); }
-.ui-meal-size__unit { color: var(--wk-ink-meta); font-size: var(--ui-type-label); }
+.ui-meal-size__value--climb { grid-row: var(--ui-row); padding-top: 2px; }
+.ui-meal-size__value--at3h { grid-row: calc(var(--ui-row) + 1); padding-bottom: 2px; }
 
-/* A size's strip, in its colour: its 10–90% a thin capped whisker, its Range a
-   thick line over it (#570). */
-.ui-meal-size__strip { display: block; }
-.ui-meal-size__whisker { stroke: var(--ui-size); stroke-width: 1.5; fill: none; }
-.ui-meal-size__range { stroke: var(--ui-size); stroke-width: 5; stroke-linecap: round; }
+/* "n of N meals": beside At 3 h's value where the card is wide, on the line
+   beneath it on a phone. Its n in body ink, "of N meals" in meta ink. */
+.ui-meal-size__of { grid-area: calc(var(--ui-row) + 1) / 4; padding: 0 0 2px 12px; }
+.ui-meal-size__of-n { color: var(--wk-ink-body); }
+.ui-meal-size__body--narrow .ui-meal-size__of {
+  grid-area: calc(var(--ui-row) + 2) / 2 / auto / -1;
+  padding: 0 0 6px;
+  text-align: right;
+}
 
-/* Beneath the axis: what it measures, and the legend on the same line. */
+/* Beneath the axis: its unit, and the legend on the same line. */
 .ui-meal-size__foot {
   display: flex;
   flex-wrap: wrap;

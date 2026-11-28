@@ -34,8 +34,9 @@ Two committed outputs, one generator, one ``--check``:
   answer carries its previous period.
   ``/api/explore/meal-size`` (#501) for each window (#565), trimmed to what the Meal size card draws,
   is served for the wearer (a meal in every size), its first days (one meal at
-  60 g+), the unsynced store (no window), and ``showcase``, the QA catalog's
-  showcase case, whose meals are all 40 g or more.
+  60 g+), its first day (a size whose one meal had a later meal within three
+  hours, so no At 3 h), the unsynced store (no window), and ``showcase``, the QA
+  catalog's showcase case, whose meals are all 40 g or more.
   ``/api/explore/insulin`` (#632) for each window, as served, is held for the
   wearer (every bolus type and delivery method), its first days (fewer days with
   delivery), ``wearer-no-bolus`` (the wearer's history with its boluses left
@@ -212,11 +213,10 @@ UNBOLUSED_LUNCHES = (79, 81)
 # of the Low and the Rise they list.
 PROMPT_ROWS = ("Lows", "Rises")
 # §4.2 SegmentedControl: "14 / 30 / 90 d", and QueueRow's magnitude "9 of 71 lows".
-# The Meal size card's Peak at is in minutes, "min" (§2.5, 2026-10-19). Glucose
-# is in "mg/dL" on the one glucose axis every chart uses (§2.5 TraceChart); it
-# reached the allowlist only through the correction factor's unit until no
-# correction-factor candidate was served (ADR 564).
-UNITS = ("d", "min", "mg/dL")
+# Glucose is in "mg/dL" on the one glucose axis every chart uses (§2.5
+# TraceChart); it reached the allowlist only through the correction factor's
+# unit until no correction-factor candidate was served (ADR 564).
+UNITS = ("d", "mg/dL")
 CONNECTIVES = ("of",)
 # EvidenceChart labels its two marks with the served field each one plots:
 # analyze.basal[].current and analyze.basal[].estimate (approved 2026-10-12;
@@ -287,6 +287,9 @@ CHANGE_DAY_LABELS = ("Before", "After", "Days", "Next", "Time", "Now", "Save", "
                      "Previous", "Delivered", "Minutes", "Readings")
 # The wearer's first days: fewer than the glucose profile's eight supported days.
 FIRST_DAYS = 5
+# The Meal size card's size with no At 3 h (#602): on the wearer's first day
+# alone, the one meal under 25 g had a later meal within three hours.
+FIRST_DAY = 1
 # A Trial still maturing: the wearer's history cut this many days after the
 # Trial day, short of the engine's fourteen.
 MATURING_DAYS = 6
@@ -586,6 +589,12 @@ def fixtures() -> dict:
         # meals are all 40 g or more (#501).
         overview[MEAL_SIZE_CASE] = {"meal_size": _meal_sizes(_serve(_case_store(scratch, MEAL_SIZE_CASE)))}
 
+        first_day = scratch / "wearer-first-day.sqlite"
+        with Store.open(str(first_day)) as store:
+            ui_patient.materialize(store, trial=False, days=FIRST_DAY)
+            reconcile_ingested_follow_up(store)
+        overview["wearer-first-day"] = {"meal_size": _meal_sizes(_serve(first_day))}
+
         unsynced = scratch / "wearer-unsynced.sqlite"
         with Store.open(str(unsynced)):
             pass
@@ -807,9 +816,9 @@ def _meal_sizes(client: TestClient) -> dict:
 
 def _meal_size(client: TestClient, days: int) -> dict:
     """``/api/explore/meal-size``, trimmed to what the Meal size card reads: each
-    size's count, percentiles and medians as served (#570), the window kept to its
-    days (null for a store with no readings), and the hours At 3 h is read at
-    (#501)."""
+    size's count and its two lines' medians and percentiles as served (#570, ADR
+    602), the window kept to its days (null for a store with no readings), and the
+    hours At 3 h is read at (#501)."""
     answer = _get(client, "/api/explore/meal-size", days=days)
     return {
         "window": answer["window"] and {"data_days": answer["window"]["data_days"]},
@@ -820,13 +829,19 @@ def _meal_size(client: TestClient, days: int) -> dict:
 
 def _require_meal_sizes(overview: dict) -> None:
     """Fail unless each Meal size story's store still serves its state at 90 days:
-    the wearer a meal in every size, its first days a single 60 g+ meal, the
-    showcase a size with no meal beside one with some, and the unsynced store no
-    window."""
+    the wearer a meal in every size and an At 3 h read from some but not all of a
+    size's meals, its first days a single 60 g+ meal, its first day a size with a
+    meal and no At 3 h, the showcase a size with no meal beside one with some, and
+    the unsynced store no window."""
+    def sizes(store):
+        return overview[store]["meal_size"]["90"]["sizes"]
+
     def counts(store):
-        return [size["count"] for size in overview[store]["meal_size"]["90"]["sizes"]]
+        return [size["count"] for size in sizes(store)]
     wearer, first, showcase = counts("wearer"), counts("wearer-first-days"), counts(MEAL_SIZE_CASE)
     if (min(wearer) == 0 or first[-1] != 1 or 0 not in showcase or not any(showcase)
+            or not any(0 < size["at_3h"]["count"] < size["count"] for size in sizes("wearer"))
+            or not any(size["count"] and not size["at_3h"]["count"] for size in sizes("wearer-first-day"))
             or overview["wearer-unsynced"]["meal_size"]["90"]["window"] is not None):
         raise SystemExit(f"the Meal size stores no longer serve their states: {wearer} {first} {showcase}")
 

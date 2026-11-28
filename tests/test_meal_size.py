@@ -119,18 +119,18 @@ def _at(day, hour):
     return datetime(2026, *day, hour).strftime("%Y-%m-%d %H:%M:%S")
 
 
-def _row(carbs_from, carbs_to, count, climb, to_peak, at_3h):
-    """One size as served: how many meals it counts, its climbs' median and
-    10th, 25th, 75th and 90th percentiles, its median minutes to peak, and its
-    change at three hours with the meals that is read from (#570: no per-meal
-    list)."""
+def _row(carbs_from, carbs_to, count, climb, at_3h):
+    """One size as served: how many meals it counts, its climbs' median and 25th
+    and 75th percentiles, and the same of its changes at three hours with the
+    meals those are read from (#570: no per-meal list; ADR 602: no 10th or 90th
+    percentile and no minutes to peak)."""
     return {"carbs_from": carbs_from, "carbs_to": carbs_to, "count": count,
-            "climb": dict(zip(("median", "p10", "p25", "p75", "p90"), climb)),
-            "to_peak": {"median": to_peak},
-            "at_3h": dict(zip(("count", "median"), at_3h))}
+            "climb": dict(zip(("median", "p25", "p75"), climb)),
+            "at_3h": dict(zip(("count", "median", "p25", "p75"), at_3h))}
 
 
-_NONE = (None, None, None, None, None)
+_NONE = (None, None, None)
+_EMPTY = (0, None, None, None)
 
 
 def _rounded(value):
@@ -165,7 +165,7 @@ class MealSizeReadTest(unittest.TestCase):
             store.upsert_cgm(_cgm_rows())
             store.upsert_bolus(_bolus_rows())
 
-    def test_each_size_serves_its_counts_and_climb_percentiles(self):
+    def test_each_size_serves_its_counts_and_both_lines_middle_half(self):
         self._seed()
 
         body = self._body(days=90)
@@ -173,15 +173,24 @@ class MealSizeReadTest(unittest.TestCase):
                                           "data_days": 90})
         self.assertEqual(body["horizon_hours"], 3)
         self.assertEqual(body["sizes"], [
-            # 15 g, 20 g and the 20 g breakfast: climbs 30, 50, 40.
-            _row(None, 25, 3, (40.0, 32.0, 35.0, 45.0, 48.0), 45.0, (2, 5.0)),
-            # 25 g, 39 g, the 35 g meal after breakfast and 1 June's 30 g: 60, 70, 50, 70.
-            _row(25, 40, 4, (65.0, 53.0, 57.5, 70.0, 70.0), 60.0, (4, 10.0)),
-            # 30 g with its 20 g top-up, 40 g and 45 g: 90, 100, 40.
-            _row(40, 60, 3, (90.0, 50.0, 65.0, 95.0, 98.0), 90.0, (3, 30.0)),
-            # 60 g, and 90 g cut by the meal after it: 140, 128.
-            _row(60, None, 2, (134.0, 129.2, 131.0, 137.0, 138.8), 120.0, (1, 60.0)),
+            # 15 g, 20 g and the 20 g breakfast: climbs 30, 50, 40; at three hours
+            # 0 and 10, the breakfast's cut by the meal after it.
+            _row(None, 25, 3, (40.0, 35.0, 45.0), (2, 5.0, 2.5, 7.5)),
+            # 25 g, 39 g, the 35 g meal after breakfast and 1 June's 30 g: 60, 70,
+            # 50, 70; at three hours 20, 10, 0, 10.
+            _row(25, 40, 4, (65.0, 57.5, 70.0), (4, 10.0, 7.5, 12.5)),
+            # 30 g with its 20 g top-up, 40 g and 45 g: 90, 100, 40; at three hours
+            # 30, 40, −20.
+            _row(40, 60, 3, (90.0, 65.0, 95.0), (3, 30.0, 5.0, 35.0)),
+            # 60 g, and 90 g cut by the meal after it: 140, 128; at three hours the
+            # 60 g meal's 60 alone, which is its median and both percentiles.
+            _row(60, None, 2, (134.0, 131.0, 137.0), (1, 60.0, 60.0, 60.0)),
         ])
+        # ADR 602: only what the card draws is served.
+        for size in body["sizes"]:
+            self.assertEqual(set(size), {"carbs_from", "carbs_to", "count", "climb", "at_3h"})
+            self.assertEqual(set(size["climb"]), {"median", "p25", "p75"})
+            self.assertEqual(set(size["at_3h"]), {"count", "median", "p25", "p75"})
 
     def test_the_window_follows_the_overviews_switch(self):
         """#565: the card reads the window the Overview shows, 14, 30 or 90 days."""
@@ -191,10 +200,10 @@ class MealSizeReadTest(unittest.TestCase):
         self.assertEqual(body["window"], {"start": _at((5, 26), 0), "end": _at((6, 9), 0),
                                           "data_days": 14})
         self.assertEqual(body["sizes"], [
-            _row(None, 25, 0, _NONE, None, (0, None)),
-            _row(25, 40, 1, (70.0, 70.0, 70.0, 70.0, 70.0), 60.0, (1, 10.0)),
-            _row(40, 60, 0, _NONE, None, (0, None)),
-            _row(60, None, 0, _NONE, None, (0, None)),
+            _row(None, 25, 0, _NONE, _EMPTY),
+            _row(25, 40, 1, (70.0, 70.0, 70.0), (1, 10.0, 10.0, 10.0)),
+            _row(40, 60, 0, _NONE, _EMPTY),
+            _row(60, None, 0, _NONE, _EMPTY),
         ])
         refused = self.client.get("/api/explore/meal-size", params={"days": 7})
         self.assertEqual(refused.status_code, 400)
@@ -202,10 +211,10 @@ class MealSizeReadTest(unittest.TestCase):
     def test_a_store_with_no_readings_serves_four_empty_sizes(self):
         body = self._body()
         self.assertEqual(body, {"window": None, "horizon_hours": 3, "sizes": [
-            _row(None, 25, 0, _NONE, None, (0, None)),
-            _row(25, 40, 0, _NONE, None, (0, None)),
-            _row(40, 60, 0, _NONE, None, (0, None)),
-            _row(60, None, 0, _NONE, None, (0, None)),
+            _row(None, 25, 0, _NONE, _EMPTY),
+            _row(25, 40, 0, _NONE, _EMPTY),
+            _row(40, 60, 0, _NONE, _EMPTY),
+            _row(60, None, 0, _NONE, _EMPTY),
         ]})
 
 

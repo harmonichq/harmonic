@@ -19,19 +19,19 @@ meal. A meal is counted when
   high and keep the ones that did not;
 * its Arc peak exists (:func:`~.analyzers.meals.meal_peak`).
 
-**What is read per meal.** Its climb, the Arc peak less the start; how many minutes
-after the bolus that peak came; and its change at three hours, the reading then less
-the start, only when no later meal began by then. A false low's readings are left
+**What is read per meal.** Its climb, the Arc peak less the start, and its change
+at three hours, the reading then less the start, only when no later meal began by
+then. A false low's readings are left
 out, as the profile leaves them out.
 
 The three hours, the climb's horizon and the change's instant, is served as
 ``horizon_hours`` so the card prints the engine's own.
 
 **The sizes.** Under 25 g, 25–39 g, 40–59 g and 60 g or more, each served with how
-many meals it counts, the median and 10th, 25th, 75th and 90th percentiles of their
-climbs, the median minutes to peak, and the median change at three hours with how
-many meals it was read from. The meals themselves are not served: the card draws
-each size from its percentiles (#570).
+many meals it counts, the median and 25th and 75th percentiles of their climbs, and
+the same of their changes at three hours with how many meals those were read from.
+That is all the card draws (ADR 602). The meals themselves are not served: the card
+draws each size from its percentiles (#570).
 Nothing here judges a setting or a habit: it is a report, never a Queue item.
 """
 
@@ -153,29 +153,27 @@ def _measure(meal, following, context: _Context):
     return {
         "carbs": meal.carbs,
         "climb": peak[1] - begin.bg,
-        "to_peak": (peak[0] - meal.t).total_seconds() / 60,
         "at_3h": landing.bg - begin.bg if landing is not None else None,
     }
 
 
-#: The climb percentiles each size serves, by name.
-_PERCENTILES = {"p10": 10, "p25": 25, "p75": 75, "p90": 90}
+def _line(values: list) -> dict:
+    """One of a size's two lines: its values' median and 25th and 75th percentiles
+    (ADR 602). One value is its own median and both percentiles; none serves
+    ``None`` for each."""
+    if len(values) > 1:
+        cuts = statistics.quantiles(values, n=100, method="inclusive")
+        return {"median": statistics.median(values), "p25": cuts[24], "p75": cuts[74]}
+    only = values[0] if values else None
+    return {"median": only, "p25": only, "p75": only}
 
 
 def _size(lo, hi, meals: list) -> dict:
-    climbs = [row["climb"] for row in meals]
     landings = [row["at_3h"] for row in meals if row["at_3h"] is not None]
-    if len(climbs) > 1:
-        cuts = statistics.quantiles(climbs, n=100, method="inclusive")
-        spread = {name: cuts[at - 1] for name, at in _PERCENTILES.items()}
-    else:
-        spread = dict.fromkeys(_PERCENTILES, climbs[0] if climbs else None)
     return {
         "carbs_from": lo,
         "carbs_to": hi,
         "count": len(meals),
-        "climb": {"median": statistics.median(climbs) if climbs else None, **spread},
-        "to_peak": {"median": statistics.median(row["to_peak"] for row in meals) if meals else None},
-        "at_3h": {"count": len(landings),
-                  "median": statistics.median(landings) if landings else None},
+        "climb": _line([row["climb"] for row in meals]),
+        "at_3h": {"count": len(landings), **_line(landings)},
     }

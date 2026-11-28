@@ -296,6 +296,147 @@ jobs:
         if: always()
         run: docker logs harmonic-smoke || true
 
+  # The sign-in proof (#534): a throwaway relying party signs a synthetic user
+  # in through a real Authelia with Authlib, and the driver prints every hop.
+  # It needs only tests/sign_in/** and this workflow, so a pull request touching
+  # neither ends green at the first step without pulling anything; a push to
+  # main always runs it, a version tag never does. Everything Authelia reads is
+  # generated per run; nothing printed is secret.
+  sign-in:
+    name: sign-in
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    env:
+      AUTHELIA_IMAGE: ghcr.io/authelia/authelia:4.39.28@sha256:bd97cff4fcbf715b5ff1f9ae286afbe6033afce385302520b0368122d43a6f54
+    steps:
+      - name: Decide whether the sign-in files changed
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          run=false
+          if [ "$EVENT" = push ]; then
+            if [ "$GITHUB_REF" = refs/heads/main ]; then run=true; fi
+          else
+            files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')
+            if grep -qE '^(tests/sign_in/|\.github/workflows/ci\.yml$)' <<< "$files"; then run=true; fi
+          fi
+          [ "$run" = true ] || echo "skipped: no sign-in files changed"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "PROOF=$RUNNER_TEMP/sign-in" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v5
+        if: steps.scope.outputs.run == 'true'
+      - name: Install uv
+        if: steps.scope.outputs.run == 'true'
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.25"
+      - name: Sync deps (api extra, from the lockfile)
+        if: steps.scope.outputs.run == 'true'
+        run: uv sync --frozen --extra api
+      - name: Generate the Authelia configuration
+        if: steps.scope.outputs.run == 'true'
+        run: |
+          docker pull --quiet "$AUTHELIA_IMAGE"
+          uv run --frozen --extra api python -m tests.sign_in.authelia_config "$PROOF" \
+            --authelia "docker run --rm $AUTHELIA_IMAGE authelia"
+      - name: Validate it with Authelia's own check, and the plain-HTTP and localhost variants
+        if: steps.scope.outputs.run == 'true'
+        run: |
+          check() {
+            docker run --rm --env-file "$PROOF/authelia.env" --volume "$1:/config:ro" \
+              --volume "$PROOF/secrets:/secrets:ro" --volume "$PROOF/data:/data" \
+              "$AUTHELIA_IMAGE" authelia config validate --config /config/configuration.yml
+          }
+          cp "$PROOF/config/users.yml" "$PROOF/config/tls.crt" "$PROOF/config/tls.key" "$PROOF/variants/plain-http/"
+          cp "$PROOF/config/users.yml" "$PROOF/config/tls.crt" "$PROOF/config/tls.key" "$PROOF/variants/localhost/"
+          for variant in plain-http localhost; do
+            echo "observed: authelia config validate, $variant variant:"
+            check "$PROOF/variants/$variant" 2>&1 || echo "observed: exit $? for the $variant variant"
+          done
+          echo "the configuration this proof runs:"
+          check "$PROOF/config"
+      - name: Start Authelia
+        if: steps.scope.outputs.run == 'true'
+        run: |
+          echo "127.0.0.1 auth.example.com" | sudo tee -a /etc/hosts
+          start() {
+            docker run --detach --name authelia --publish 127.0.0.1:9091:9091 --env-file "$PROOF/authelia.env" \
+              --volume "$PROOF/config:/config:ro" --volume "$PROOF/secrets:/secrets:ro" \
+              --volume "$PROOF/data:/data" "$AUTHELIA_IMAGE" >/dev/null
+          }
+          start
+          declare -f start > "$PROOF/start-authelia.sh"
+          for _ in $(seq 60); do
+            curl --silent --fail --cacert "$PROOF/ca.crt" https://auth.example.com:9091/api/health && break
+            sleep 1
+          done
+          echo
+          docker stats --no-stream --format 'observed: idle memory at start {{.MemUsage}}' authelia ||
+            echo "observed: idle memory at start could not be observed: docker stats exited $?"
+      - name: Start the relying party
+        if: steps.scope.outputs.run == 'true'
+        run: |
+          nohup uv run --frozen --extra api --with authlib==1.9.10 --with itsdangerous==2.2.0 \
+            python -m tests.sign_in.relying_party "$PROOF/proof.json" > "$PROOF/relying-party.log" 2>&1 &
+          for _ in $(seq 60); do
+            [ "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8000/whoami)" = 401 ] && break
+            sleep 1
+          done
+          uv run --frozen --extra api --with authlib==1.9.10 --with itsdangerous==2.2.0 python -c \
+            'import importlib.metadata as m; print("versions:", *(f"{p} {m.version(p)}" for p in ("authlib", "itsdangerous", "httpx", "fastapi", "starlette")))' ||
+            echo "observed: library versions could not be observed: exit $?"
+      - name: Read the discovery document
+        if: steps.scope.outputs.run == 'true'
+        run: uv run --frozen --extra api python -m tests.sign_in.proof "$PROOF/proof.json" discovery
+      - name: Sign in, reject a tampered callback, and observe sign-out
+        if: steps.scope.outputs.run == 'true'
+        run: uv run --frozen --extra api python -m tests.sign_in.proof "$PROOF/proof.json" prove --record "$PROOF/subject"
+      - name: Observe the subject across a restart and a wiped store
+        if: steps.scope.outputs.run == 'true'
+        run: |
+          source "$PROOF/start-authelia.sh"
+          # Observations only: a step that cannot be made is printed, never failed.
+          ready() {
+            for _ in $(seq 60); do
+              curl --silent --fail --cacert "$PROOF/ca.crt" https://auth.example.com:9091/api/health >/dev/null && return 0
+              sleep 1
+            done
+            return 1
+          }
+          docker stats --no-stream --format 'observed: memory after the sign-ins {{.MemUsage}}' authelia ||
+            echo "observed: memory after the sign-ins could not be observed: docker stats exited $?"
+          if docker restart authelia >/dev/null && ready; then
+            uv run --frozen --extra api python -m tests.sign_in.proof "$PROOF/proof.json" subject \
+              --against "$PROOF/subject" --label "after a restart on the same storage"
+          else
+            echo "observed: the subject after a restart on the same storage could not be observed: Authelia did not restart and answer its health check within 60 s"
+          fi
+          docker logs authelia > "$PROOF/authelia-first.log" 2>&1 || true
+          docker rm --force authelia >/dev/null || true
+          sudo rm -f "$PROOF"/data/db.sqlite3* || true
+          if start && ready; then
+            uv run --frozen --extra api python -m tests.sign_in.proof "$PROOF/proof.json" subject \
+              --against "$PROOF/subject" --label "after its storage was wiped"
+          else
+            echo "observed: the subject after its storage was wiped could not be observed: Authelia did not start again and answer its health check within 60 s"
+          fi
+      # Stopping the relying party releases its uv run's hold on the uv cache,
+      # which setup-uv's post-job prune otherwise waits on until it times out.
+      - name: Stop the relying party, and show its and Authelia's logs
+        if: always() && steps.scope.outputs.run == 'true'
+        run: |
+          pkill -f tests.sign_in.relying_party || true
+          for _ in $(seq 30); do pgrep -f tests.sign_in.relying_party >/dev/null || break; sleep 1; done
+          cat "$PROOF/relying-party.log" || true
+          cat "$PROOF/authelia-first.log" 2>/dev/null || true
+          docker logs authelia || true
+
   docker:
     name: build + push image
     needs: [backend, docs, frontend, app]

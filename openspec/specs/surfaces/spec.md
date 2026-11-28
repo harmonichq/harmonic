@@ -2415,19 +2415,6 @@ a direct entry.
 - **THEN** Day shows the day it was on, offers no "Opened from" return, and Log
   carbs is open over it
 
-### Requirement: The Log carbs header names the reader's local date and time
-
-The Log carbs utility's header SHALL name the reader's local wall-clock date and
-time, both taken from one local wall-clock reading.
-
-#### Scenario: A local evening keeps its own date
-
-- **GIVEN** the reader's local time is 22:45 on Jun 29 while the UTC date is
-  already Jun 30
-- **WHEN** the Log carbs utility opens
-- **THEN** its header reads `at Jun 29 · 22:45`
-- **AND** it names neither the UTC date nor the UTC time
-
 ### Requirement: The served active change leads every plain arrival to Changes
 
 A plain arrival to Changes is any arrival that asks neither for the Plan
@@ -4835,3 +4822,32 @@ route SHALL be handled as it was. No screen SHALL gain or lose an element.
 - **GIVEN** a server with a token and no sign-in
 - **WHEN** a read is refused
 - **THEN** the app shows what it showed before this change, and does not navigate
+
+### Requirement: Log carbs stamps an entry on the pump's wall clock
+
+Each time Log carbs opens, the app SHALL read the server's clock of record afresh
+and SHALL stamp the entry's date, and its time unless one was picked, from that
+clock as Save is pressed, never from the browser's zone. Save SHALL stay held
+until that clock is read. When it cannot be read, the Time row SHALL show
+Unavailable with Retry and Save SHALL stay held until a Retry reads it. The
+entry's header SHALL read "Log carbs", and its Time row Now or the picked time.
+
+#### Scenario: A browser in another zone logs on the pump's date and time
+
+- **GIVEN** the pump's wall clock reads 05:06 on Mar 4 while the browser's zone
+  reads another date and hour
+- **WHEN** the reader opens Log carbs, types an amount and presses Save
+- **THEN** the entry is sent at Mar 4 05:06
+
+#### Scenario: Save waits for the clock
+
+- **GIVEN** the reader opened Log carbs and typed an amount
+- **WHEN** the clock read has not answered
+- **THEN** Save is held
+- **AND** once it answers, Save stamps the entry from the served clock
+
+#### Scenario: A clock that cannot be read is never guessed
+
+- **GIVEN** the clock read fails as Log carbs opens
+- **THEN** the Time row shows Unavailable with Retry and Save is held
+- **AND** after a Retry that reads it, Save stamps the entry from the served clock

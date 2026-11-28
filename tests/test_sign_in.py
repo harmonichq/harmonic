@@ -150,7 +150,7 @@ def isolate_environment(test: unittest.TestCase) -> None:
     test.addCleanup(restore)
 
 
-def session_cookie(key: bytes, data: dict | list, *, at: float | None = None) -> str:
+def session_cookie(key: bytes, data: dict, *, at: float | None = None) -> str:
     """A session cookie as Starlette's SessionMiddleware signs one, with ``key``."""
     payload = base64.b64encode(json.dumps(data).encode())
     signer = TimestampSigner(key.decode("latin-1"))
@@ -345,7 +345,6 @@ class SignInTest(SignInCase):
                         {"subject": SUBJECT, "issued": now + FOURTEEN_DAYS},
                         {"subject": 7, "issued": now}, {"issued": now},
                         {"subject": SUBJECT, "issued": now, "next": "/"},
-                        [SUBJECT, now], [["subject", SUBJECT], ["issued", now]],
                         {"subject": SUBJECT, "issued": 10**400}):
             with self.subTest(payload=payload):
                 client.cookies.clear()

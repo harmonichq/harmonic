@@ -32,10 +32,12 @@ Only the app factory imports this module, and only with sign-in configured, so
 it imports the ``api`` extra at the top.
 """
 
+import json
 import logging
 import os
 import secrets
 import time
+from base64 import b64decode
 from pathlib import Path
 from typing import Optional
 from urllib.parse import urlencode, urlsplit
@@ -43,6 +45,7 @@ from urllib.parse import urlencode, urlsplit
 from authlib.integrations.starlette_client import OAuth, OAuthError
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
+from itsdangerous import BadSignature, TimestampSigner
 from starlette.middleware.sessions import SessionMiddleware
 
 from .config import ConfigurationError, SignInConfiguration
@@ -110,21 +113,51 @@ class SignIn:
     def admits(self, request) -> bool:
         """Whether ``request`` carries a session this server issued, still within its lifetime.
 
-        A session is exactly what the callback writes, a subject and the time it was
-        issued; any other payload is no session. A request that changes state on the
-        session alone must come from the public address's own ``Origin``; one from
-        anywhere else is answered 403.
+        A session is exactly what the callback writes: a JSON object holding a string
+        ``subject`` and a number ``issued`` no later than now and less than the
+        lifetime ago. Any other signed payload is no session and never an error: one
+        that is not a JSON object is dropped as the cookie is read
+        (:class:`_ObjectSigner`), and here other keys, other types, NaN, or a time
+        outside the lifetime however large answer False. A request that changes state
+        on the session alone must carry an ``Origin`` equal to the public address's;
+        one with none, ``null``, a malformed one or another site's is answered 403.
         """
         session = request.session
-        issued = session.get("issued")
-        if (set(session) != {"subject", "issued"} or not isinstance(session["subject"], str)
-                or type(issued) not in (int, float)
-                or not 0 <= time.time() - issued < SESSION_LIFETIME_SECONDS):
+        now = time.time()
+        # A chained comparison, never a subtraction: an int too large for a float
+        # compares exactly and cannot overflow.
+        if not (set(session) == {"subject", "issued"} and isinstance(session["subject"], str)
+                and type(session["issued"]) in (int, float)
+                and now - SESSION_LIFETIME_SECONDS < session["issued"] <= now):
             return False
-        if request.method not in _SAFE_METHODS and \
-                _canonical_origin(request.headers.get("origin", "")) != self._origin:
-            raise HTTPException(status_code=403, detail="a change must come from Harmonic's own address")
+        if request.method not in _SAFE_METHODS:
+            origin = _canonical_origin(request.headers.get("origin", ""))
+            if origin is None or origin != self._origin:
+                raise HTTPException(status_code=403, detail="a change must come from Harmonic's own address")
         return True
+
+
+class _ObjectSigner(TimestampSigner):
+    """The session cookie's signer, for which a signed payload that is not a JSON object
+    is a bad signature, so Starlette reads it as no session instead of failing on it."""
+
+    def unsign(self, signed_value, max_age=None):
+        value = super().unsign(signed_value, max_age=max_age)
+        try:
+            is_object = isinstance(json.loads(b64decode(value)), dict)
+        except ValueError:
+            is_object = False
+        if not is_object:
+            raise BadSignature("the session is not a JSON object")
+        return value
+
+
+class _SessionMiddleware(SessionMiddleware):
+    """Starlette's session middleware, reading the cookie through :class:`_ObjectSigner`."""
+
+    def __init__(self, app, *, secret_key: str, **options):
+        super().__init__(app, secret_key=secret_key, **options)
+        self.signer = _ObjectSigner(secret_key)
 
 
 def mount(app, configuration: SignInConfiguration, *, session_key_path: Path, pages) -> SignIn:
@@ -199,7 +232,7 @@ def mount(app, configuration: SignInConfiguration, *, session_key_path: Path, pa
     # Added before the session, so the session wraps it and it can read one.
     app.middleware("http")(pages_need_a_session)
     app.add_middleware(
-        SessionMiddleware,
+        _SessionMiddleware,
         secret_key=_session_key(session_key_path),
         session_cookie=SESSION_COOKIE,
         max_age=SESSION_LIFETIME_SECONDS,

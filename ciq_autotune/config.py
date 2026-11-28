@@ -64,6 +64,8 @@ def _sign_in_configuration() -> Optional[SignInConfiguration]:
     # The callback and the allowed Origin are this address's root: one with a
     # path, a query or a fragment can never be called back.
     public = urlsplit(values[-1])
+    if public.scheme not in ("http", "https"):
+        raise ConfigurationError(f"error: {SIGN_IN_SETTINGS[-1]} must be an http or https address.")
     if values[-1].rstrip("/").lower() != urlunsplit((public.scheme, public.netloc, "", "", "")).lower():
         raise ConfigurationError(
             f"error: {SIGN_IN_SETTINGS[-1]} must be the address alone (scheme, host and any port), "

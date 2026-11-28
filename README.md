@@ -190,7 +190,8 @@ and when, in a cookie that lasts 14 days. Set all four, or none:
 Register the client with the redirect address `HARMONIC_PUBLIC_URL` followed by
 `/auth/callback`, the authorization code grant with PKCE (`S256`), the
 `client_secret_basic` client authentication, and the scope `openid`. A server
-with only some of the four, or a public address with a path, refuses to start,
+with only some of the four, or a public address with a path or that is not
+`http` or `https`, refuses to start,
 naming the setting. Sign-in needs Python 3.11 or newer and the `api` extra (the
 published image has both); without them a server with sign-in configured refuses
 to start, saying so. The session

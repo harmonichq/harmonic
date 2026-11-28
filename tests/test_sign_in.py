@@ -150,7 +150,7 @@ def isolate_environment(test: unittest.TestCase) -> None:
     test.addCleanup(restore)
 
 
-def session_cookie(key: bytes, data: dict, *, at: float | None = None) -> str:
+def session_cookie(key: bytes, data: dict | list, *, at: float | None = None) -> str:
     """A session cookie as Starlette's SessionMiddleware signs one, with ``key``."""
     payload = base64.b64encode(json.dumps(data).encode())
     signer = TimestampSigner(key.decode("latin-1"))
@@ -344,7 +344,9 @@ class SignInTest(SignInCase):
                         {"subject": SUBJECT, "issued": float("nan")},
                         {"subject": SUBJECT, "issued": now + FOURTEEN_DAYS},
                         {"subject": 7, "issued": now}, {"issued": now},
-                        {"subject": SUBJECT, "issued": now, "next": "/"}):
+                        {"subject": SUBJECT, "issued": now, "next": "/"},
+                        [SUBJECT, now], [["subject", SUBJECT], ["issued", now]],
+                        {"subject": SUBJECT, "issued": 10**400}):
             with self.subTest(payload=payload):
                 client.cookies.clear()
                 client.cookies.set("harmonic_session", session_cookie(key, payload))
@@ -448,6 +450,15 @@ class SignInTest(SignInCase):
         self.configure(HARMONIC_PUBLIC_URL="https://harmonic.example.com/")
         self.app()
 
+    def test_a_public_address_that_is_not_http_or_https_refuses_to_start(self):
+        for address in ("ftp://harmonic.example.com", "harmonic.example.com", "ws://harmonic.example.com"):
+            with self.subTest(address=address):
+                self.configure(HARMONIC_PUBLIC_URL=address)
+                with self.assertRaises(ConfigurationError) as refused:
+                    self.app()
+                self.assertIn("HARMONIC_PUBLIC_URL", str(refused.exception))
+                self.assertIn("http or https", str(refused.exception))
+
     def test_sign_in_without_its_libraries_refuses_to_start_naming_what_it_needs(self):
         self.configure()
         hidden = {name: None for name in ("authlib", "authlib.integrations.starlette_client",
@@ -542,8 +553,9 @@ PUBLIC_ADDRESS_FORMS = (
     ("http://harmonic.example:80", "http://harmonic.example", "http://harmonic.example"),
     ("https://harmonic.example:8443", "https://harmonic.example:8443", "https://harmonic.example:8443"),
 )
+# The last four have no canonical form, and are refused whatever the public address.
 REFUSED_ORIGINS = ("https://elsewhere.example.com", "https://harmonic.example.evil.example",
-                   "http://harmonic.example:8080", "null", None, "https://harmonic.example:bad")
+                   "http://harmonic.example:8080", "null", None, "https://harmonic.example:bad", "")
 
 
 @unittest.skipUnless(_HAS_SIGN_IN, "api extra not installed")

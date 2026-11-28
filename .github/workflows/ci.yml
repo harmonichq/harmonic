@@ -415,16 +415,16 @@ jobs:
             uv run --frozen --extra api python -m tests.sign_in.proof "$PROOF/proof.json" subject \
               --against "$PROOF/subject" --label "after a restart on the same storage"
           else
-            echo "observed: the subject after a restart on the same storage could not be observed: Authelia did not answer its health check within 60 s"
+            echo "observed: the subject after a restart on the same storage could not be observed: Authelia did not restart and answer its health check within 60 s"
           fi
           docker logs authelia > "$PROOF/authelia-first.log" 2>&1 || true
           docker rm --force authelia >/dev/null || true
-          sudo rm -f "$PROOF"/data/db.sqlite3*
+          sudo rm -f "$PROOF"/data/db.sqlite3* || true
           if start && ready; then
             uv run --frozen --extra api python -m tests.sign_in.proof "$PROOF/proof.json" subject \
               --against "$PROOF/subject" --label "after its storage was wiped"
           else
-            echo "observed: the subject after its storage was wiped could not be observed: Authelia did not answer its health check within 60 s"
+            echo "observed: the subject after its storage was wiped could not be observed: Authelia did not start again and answer its health check within 60 s"
           fi
       # Stopping the relying party releases its uv run's hold on the uv cache,
       # which setup-uv's post-job prune otherwise waits on until it times out.

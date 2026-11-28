@@ -93,6 +93,23 @@ the Origin check is the server's own.
 **Alternatives.** A double-submit token needs the app to fetch and echo a value on
 every write, for the same protection.
 
+## ADR 534 — The app follows a refusal to sign in
+
+**Context.** A page load without a session is redirected by the server. A session
+that lapses while the app is open is met by the app's next read instead, which a
+redirect cannot help: a fetch cannot follow a redirect to another origin's login
+page.
+
+**Decision.** The server's 401 on a server with sign-in carries the sign-in
+route's path in its structured detail. The app's one client, on such an answer,
+navigates the whole page to that path with the current path and query as the
+place to return to. It reads the path from the answer and never builds it, and
+navigates only when the path starts with a single `/`. A 401 with no sign-in path
+is handled as today, so a token-only server still shows its token message.
+
+**Consequences.** One place in the one client; no screen changes. A write that was
+refused is not replayed after sign-in.
+
 ## ADR 534 — Signing out ends Harmonic's session, and the provider's where it offers a way
 
 **Context.** Authelia lists no end-session endpoint. Its own sign-out is a POST to

@@ -121,3 +121,21 @@ answer 404.
 - **GIVEN** a server with sign-in configured
 - **WHEN** a path beneath the sign-in prefix that is not one of the three is requested
 - **THEN** it answers 404
+
+### Requirement: A refusal on a server with sign-in names where to sign in
+
+On a server with sign-in configured, the 401 answer to a data request SHALL carry
+a structured detail with a code, a sentence and the path of the sign-in route. On
+a server without sign-in the 401 answer SHALL be as it was.
+
+#### Scenario: The refusal names the sign-in route
+
+- **GIVEN** a server with sign-in configured
+- **WHEN** a data request arrives with no session and no token
+- **THEN** the 401 answer's detail carries the sign-in route's path
+
+#### Scenario: A token-only server's refusal is unchanged
+
+- **GIVEN** a server with a token and no sign-in
+- **WHEN** a data request arrives without the token
+- **THEN** the 401 answer's detail is the sentence it was, with no sign-in path

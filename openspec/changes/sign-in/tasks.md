@@ -9,3 +9,5 @@
 - [ ] 7. Tests through the HTTP routes for every must-prevent line, and one that an unconfigured server answers as before.
 - [ ] 8. Point the `sign-in` CI job at Harmonic itself: a real sign-in through Authelia, a data endpoint read with the session, the tampered callback refused; delete the throwaway relying party.
 - [ ] 9. Update `AGENTS.md` (layout, the gate, the dependency note) and the module docstring that says there is no login.
+- [ ] 10. A refused data request on a server with sign-in names the sign-in route in its answer, and the app's one client follows it, keeping the current path (ADR 534 "the app follows a refusal to sign in").
+- [ ] 11. The README's Deployment section and the compose file's comments say how to turn sign-in on, with Authelia as the worked example and what it requires (HTTPS, a real name, a client restricted to the wearer).

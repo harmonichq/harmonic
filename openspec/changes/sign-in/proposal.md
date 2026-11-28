@@ -22,12 +22,16 @@ in CI").
 - A server reachable from elsewhere must have sign-in or a token. The shared token
   stays as an optional credential for scripts.
 - A server with no provider configured behaves exactly as it does today.
+- When a session lapses while the app is open, the app sends the person to sign in
+  and brings them back to the tab they were on.
+- The README and the compose file say how to turn sign-in on, with Authelia as the
+  worked example.
 - The CI check from piece 1 signs in to Harmonic itself, and its throwaway app is
   deleted.
 
-Not in this change: the app sending the person to sign in when its session lapses
-mid-use, and the README and compose guidance (piece 3 of #534); the home lab's
-Authelia (piece 4); a Sign out control in Settings (piece 5).
+Not in this change: the home lab's Authelia (piece 3 of #534); a Sign out control
+in Settings, and removing the token field for a signed-in person (piece 4). No
+screen gains or loses anything here.
 
 ## Risk contract
 
@@ -53,10 +57,13 @@ Authelia (piece 4); a Sign out control in Settings (piece 5).
 - **Evidence owed:** tests through the HTTP routes for each must-prevent line the
   server can produce; the CI check completing a real sign-in to Harmonic through
   Authelia and reading a data endpoint with the session, and the tampered callback
-  refused; a test that an unconfigured server answers as before.
+  refused; a test that an unconfigured server answers as before; a test of the
+  app's client that a refusal naming sign-in navigates there with the current path,
+  and that a refusal without it does not.
 
 ## Impact
 
 - `ciq_autotune/api.py`, `ciq_autotune/config.py`, a new sign-in module, the `api`
   extra's dependencies, the `sign-in` CI job and `tests/sign_in/`.
-- The `http-api` capability.
+- The app's one client (`frontend/data.js`), `README.md`, `docker-compose.yml`.
+- The `http-api` and `surfaces` capabilities.

@@ -42,11 +42,27 @@ services:
       TIMEZONE_NAME: America/New_York
 
       # Static bearer token gating the API (any long random string). This
-      # container binds beyond loopback, so the server refuses to start without
-      # it. Set it in your shell or in a .env beside this file.
+      # container binds beyond loopback, so the server refuses to start with
+      # neither a token nor sign-in (below). Set it in your shell or in a .env
+      # beside this file. With sign-in on, the token stays for scripts.
       HARMONIC_API_TOKEN: ${HARMONIC_API_TOKEN:?set HARMONIC_API_TOKEN to any long random string}
 
       # --- OPTIONAL ---------------------------------------------------------
+      # Sign-in through an OpenID Connect provider (README, "Signing in through
+      # an identity provider"); Authelia is the worked example. Set all four or
+      # none: a partial set refuses to start. The provider needs HTTPS and a
+      # real dotted name, and its client must be restricted to the wearer: it
+      # decides who may sign in. Register the redirect address
+      # HARMONIC_PUBLIC_URL + /auth/callback. The session key (session.key) is
+      # made on first start on the volume below.
+      # HARMONIC_OIDC_ISSUER: https://auth.example.com
+      # HARMONIC_OIDC_CLIENT_ID: harmonic
+      # HARMONIC_OIDC_CLIENT_SECRET: ${HARMONIC_OIDC_CLIENT_SECRET}
+      # HARMONIC_PUBLIC_URL: https://harmonic.example.com
+      # A provider behind your own certificate authority: mount a bundle holding
+      # it and point SSL_CERT_FILE at it (it replaces the default bundle).
+      # SSL_CERT_FILE: /app/tconnect-data/ca-bundle.pem
+
       # Skip the startup live-fetch (no Tandem login). Use for a first run
       # against an empty DB, or to smoke-test the container. Leave unset for
       # normal operation.

@@ -146,6 +146,37 @@ class DbResolutionTest(unittest.TestCase):
         for host in ("127.0.0.1", "::1", "localhost"):
             self.assertEqual(self._serve("--host", host, "--token", "")[:2], (0, True), host)
 
+    def _with_sign_in(self, **settings):
+        settings = {"HARMONIC_OIDC_ISSUER": "https://auth.example.com",
+                    "HARMONIC_OIDC_CLIENT_ID": "harmonic",
+                    "HARMONIC_OIDC_CLIENT_SECRET": "client-secret-for-a-test",
+                    "HARMONIC_PUBLIC_URL": "https://harmonic.example.com", **settings}
+        for name, value in settings.items():
+            os.environ[name] = value
+            self.addCleanup(os.environ.pop, name, None)
+
+    def test_serve_refusal_names_the_sign_in_settings(self):
+        errors = self._serve("--host", "0.0.0.0")[2]
+        self.assertIn("HARMONIC_API_TOKEN", errors)
+        self.assertIn("HARMONIC_OIDC_ISSUER", errors)
+
+    def test_serve_binds_beyond_loopback_with_sign_in_and_no_token(self):
+        from unittest.mock import patch
+
+        self._with_sign_in()
+        with patch("ciq_autotune.api.create_app"), patch("uvicorn.run") as run, \
+             redirect_stdout(StringIO()):
+            self.assertEqual(main(["serve", "--no-fetch", "--host", "0.0.0.0"]), 0)
+        # A callback's query string carries an authorization code: no access log.
+        self.assertIs(run.call_args.kwargs["access_log"], False)
+
+    def test_serve_refuses_a_partial_sign_in_naming_what_is_missing(self):
+        self._with_sign_in(HARMONIC_OIDC_CLIENT_SECRET="")
+        code, bound, errors = self._serve("--token", "t")
+        self.assertEqual((code, bound), (1, False))
+        self.assertIn("HARMONIC_OIDC_CLIENT_SECRET", errors)
+        self.assertNotIn("client-secret-for-a-test", errors)
+
 
 class FetchWindowTest(unittest.TestCase):
     """ADR 443: ``fetch --days`` ends its window on the pump's day or UTC's,

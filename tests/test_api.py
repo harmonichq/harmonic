@@ -1388,7 +1388,10 @@ class ApiAuthTest(unittest.TestCase):
         self.tmp.close()
 
     def test_rejects_missing_token(self):
-        self.assertEqual(self.client.get("/api/analyze").status_code, 401)
+        r = self.client.get("/api/analyze")
+        self.assertEqual(r.status_code, 401)
+        # A token-only server's refusal names no sign-in route (#534).
+        self.assertEqual(r.json()["detail"], "missing or invalid bearer token")
 
     def test_rejects_wrong_token(self):
         r = self.client.get("/api/analyze", headers={"Authorization": "Bearer nope"})

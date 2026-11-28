@@ -296,12 +296,15 @@ jobs:
         if: always()
         run: docker logs harmonic-smoke || true
 
-  # The sign-in proof (#534): a throwaway relying party signs a synthetic user
-  # in through a real Authelia with Authlib, and the driver prints every hop.
-  # It needs only tests/sign_in/** and this workflow, so a pull request touching
-  # neither ends green at the first step without pulling anything; a push to
-  # main always runs it, a version tag never does. Everything Authelia reads is
-  # generated per run; nothing printed is secret.
+  # The sign-in proof (#534): Harmonic, serving the synthetic QA store with no
+  # fetch, signs a synthetic user in through a real Authelia, reads a data
+  # endpoint with the session, and refuses a tampered callback; the driver
+  # prints every hop. Harmonic trusts the job's CA through SSL_CERT_FILE alone.
+  # It needs only the sign-in module, the caller check's file, tests/sign_in/**
+  # and this workflow, so a pull request touching none ends green at the first
+  # step without pulling anything; a push to main always runs it, a version tag
+  # never does. Everything Authelia reads is generated per run; nothing printed
+  # is secret, and Harmonic's serve prints no access log with sign-in on.
   sign-in:
     name: sign-in
     runs-on: ubuntu-latest
@@ -324,7 +327,7 @@ jobs:
             if [ "$GITHUB_REF" = refs/heads/main ]; then run=true; fi
           else
             files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')
-            if grep -qE '^(tests/sign_in/|\.github/workflows/ci\.yml$)' <<< "$files"; then run=true; fi
+            if grep -qE '^(ciq_autotune/(sign_in|api)\.py$|tests/sign_in/|\.github/workflows/ci\.yml$)' <<< "$files"; then run=true; fi
           fi
           [ "$run" = true ] || echo "skipped: no sign-in files changed"
           echo "run=$run" >> "$GITHUB_OUTPUT"
@@ -365,76 +368,52 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         run: |
           echo "127.0.0.1 auth.example.com" | sudo tee -a /etc/hosts
-          start() {
-            docker run --detach --name authelia --publish 127.0.0.1:9091:9091 --env-file "$PROOF/authelia.env" \
-              --volume "$PROOF/config:/config:ro" --volume "$PROOF/secrets:/secrets:ro" \
-              --volume "$PROOF/data:/data" "$AUTHELIA_IMAGE" >/dev/null
-          }
-          start
-          declare -f start > "$PROOF/start-authelia.sh"
+          docker run --detach --name authelia --publish 127.0.0.1:9091:9091 --env-file "$PROOF/authelia.env" \
+            --volume "$PROOF/config:/config:ro" --volume "$PROOF/secrets:/secrets:ro" \
+            --volume "$PROOF/data:/data" "$AUTHELIA_IMAGE" >/dev/null
           for _ in $(seq 60); do
             curl --silent --fail --cacert "$PROOF/ca.crt" https://auth.example.com:9091/api/health && break
             sleep 1
           done
           echo
-          docker stats --no-stream --format 'observed: idle memory at start {{.MemUsage}}' authelia ||
-            echo "observed: idle memory at start could not be observed: docker stats exited $?"
-      - name: Start the relying party
+      # The one permitted offline serve (AGENTS.md): a scratch copy of the
+      # synthetic QA store, --no-fetch and an empty token, here with sign-in on.
+      - name: Start Harmonic with sign-in, over the synthetic QA store
         if: steps.scope.outputs.run == 'true'
         run: |
-          nohup uv run --frozen --extra api --with authlib==1.9.10 --with itsdangerous==2.2.0 \
-            python -m tests.sign_in.relying_party "$PROOF/proof.json" > "$PROOF/relying-party.log" 2>&1 &
-          for _ in $(seq 60); do
-            [ "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8000/whoami)" = 401 ] && break
+          serve="$RUNNER_TEMP/harmonic"
+          mkdir -p "$serve"
+          cp mockups/qa-e2e.synthetic/harmonic.sqlite "$serve/harmonic.sqlite"
+          HARMONIC_OIDC_ISSUER="$(jq -r .issuer "$PROOF/proof.json")" \
+          HARMONIC_OIDC_CLIENT_ID="$(jq -r .client_id "$PROOF/proof.json")" \
+          HARMONIC_OIDC_CLIENT_SECRET="$(cat "$(jq -r .client_secret_file "$PROOF/proof.json")")" \
+          HARMONIC_PUBLIC_URL="$(jq -r .app "$PROOF/proof.json")" \
+          HARMONIC_SECRET_KEY="$serve/secret.key" \
+          SSL_CERT_FILE="$PROOF/ca.crt" \
+            nohup uv run --frozen --extra api harmonic serve --no-fetch --token '' \
+              --db "$serve/harmonic.sqlite" --port 8000 > "$PROOF/harmonic.log" 2>&1 &
+          for _ in $(seq 120); do
+            curl --silent --fail http://127.0.0.1:8000/api/health >/dev/null && break
             sleep 1
           done
-          uv run --frozen --extra api --with authlib==1.9.10 --with itsdangerous==2.2.0 python -c \
-            'import importlib.metadata as m; print("versions:", *(f"{p} {m.version(p)}" for p in ("authlib", "itsdangerous", "httpx", "fastapi", "starlette")))' ||
-            echo "observed: library versions could not be observed: exit $?"
+          curl --silent --fail http://127.0.0.1:8000/api/health
+          echo
+          uv run --frozen --extra api python -c \
+            'import importlib.metadata as m; print("versions:", *(f"{p} {m.version(p)}" for p in ("authlib", "httpx2", "itsdangerous", "fastapi", "starlette")))'
       - name: Read the discovery document
         if: steps.scope.outputs.run == 'true'
         run: uv run --frozen --extra api python -m tests.sign_in.proof "$PROOF/proof.json" discovery
-      - name: Sign in, reject a tampered callback, and observe sign-out
+      - name: Sign in to Harmonic, read a data endpoint, refuse a tampered callback, sign out
         if: steps.scope.outputs.run == 'true'
-        run: uv run --frozen --extra api python -m tests.sign_in.proof "$PROOF/proof.json" prove --record "$PROOF/subject"
-      - name: Observe the subject across a restart and a wiped store
-        if: steps.scope.outputs.run == 'true'
-        run: |
-          source "$PROOF/start-authelia.sh"
-          # Observations only: a step that cannot be made is printed, never failed.
-          ready() {
-            for _ in $(seq 60); do
-              curl --silent --fail --cacert "$PROOF/ca.crt" https://auth.example.com:9091/api/health >/dev/null && return 0
-              sleep 1
-            done
-            return 1
-          }
-          docker stats --no-stream --format 'observed: memory after the sign-ins {{.MemUsage}}' authelia ||
-            echo "observed: memory after the sign-ins could not be observed: docker stats exited $?"
-          if docker restart authelia >/dev/null && ready; then
-            uv run --frozen --extra api python -m tests.sign_in.proof "$PROOF/proof.json" subject \
-              --against "$PROOF/subject" --label "after a restart on the same storage"
-          else
-            echo "observed: the subject after a restart on the same storage could not be observed: Authelia did not restart and answer its health check within 60 s"
-          fi
-          docker logs authelia > "$PROOF/authelia-first.log" 2>&1 || true
-          docker rm --force authelia >/dev/null || true
-          sudo rm -f "$PROOF"/data/db.sqlite3* || true
-          if start && ready; then
-            uv run --frozen --extra api python -m tests.sign_in.proof "$PROOF/proof.json" subject \
-              --against "$PROOF/subject" --label "after its storage was wiped"
-          else
-            echo "observed: the subject after its storage was wiped could not be observed: Authelia did not start again and answer its health check within 60 s"
-          fi
-      # Stopping the relying party releases its uv run's hold on the uv cache,
-      # which setup-uv's post-job prune otherwise waits on until it times out.
-      - name: Stop the relying party, and show its and Authelia's logs
+        run: uv run --frozen --extra api python -m tests.sign_in.proof "$PROOF/proof.json" prove
+      # Stopping Harmonic releases its uv run's hold on the uv cache, which
+      # setup-uv's post-job prune otherwise waits on until it times out.
+      - name: Stop Harmonic, and show its and Authelia's logs
         if: always() && steps.scope.outputs.run == 'true'
         run: |
-          pkill -f tests.sign_in.relying_party || true
-          for _ in $(seq 30); do pgrep -f tests.sign_in.relying_party >/dev/null || break; sleep 1; done
-          cat "$PROOF/relying-party.log" || true
-          cat "$PROOF/authelia-first.log" 2>/dev/null || true
+          pkill -f 'harmonic serve' || true
+          for _ in $(seq 30); do pgrep -f 'harmonic serve' >/dev/null || break; sleep 1; done
+          cat "$PROOF/harmonic.log" || true
           docker logs authelia || true
 
   docker:

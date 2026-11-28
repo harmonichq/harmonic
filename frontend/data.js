@@ -1,7 +1,7 @@
 /* =========================================================================
    The app's one client (#102, #495): every endpoint path, the query-param
-   encoding, the Bearer-token attach and the error unwrap, in one place. No
-   other module in frontend/ fetches.
+   encoding, the Bearer-token attach, the error unwrap and following a refusal
+   to sign in (#534), in one place. No other module in frontend/ fetches.
 
    SEAM: the default fetch implementation is the browser's globalThis.fetch.
    Tests (node --test) inject a fake through makeDeps({ fetch: fakeFetch }) and
@@ -43,6 +43,9 @@ export function currentToken() {
   try { return typeof localStorage !== 'undefined' ? localStorage.getItem(TOKEN_KEY) : null; } catch { return null; }
 }
 
+/** The one sign-in route a refusal may send the page to (#534, ADR 534). */
+const SIGN_IN = '/auth/sign-in';
+
 /** How long a read may take, its body included, before it is given up as failed (ADR 653): twice the
  *  slowest honest read, a cold Overview arrival of about 150 s on the home host. A write has none: it
  *  waits for the current findings, never an earlier answer, and one given up on may still save. */
@@ -54,6 +57,9 @@ export const READ_DEADLINE_MS = 300_000;
  * @param {{ fetch?: Function, deadline?: number }} [deps={}] — the transport, and the read deadline in ms
  */
 export function makeDeps({ fetch: _fetch = globalThis.fetch, deadline = READ_DEADLINE_MS } = {}) {
+  // The page has one client, so this is once per page load.
+  let signingIn = false;
+
   /**
    * Internal transport: attaches the Bearer token from localStorage when
    * present and unwraps the `detail` on non-2xx responses. A read (no
@@ -73,6 +79,13 @@ export function makeDeps({ fetch: _fetch = globalThis.fetch, deadline = READ_DEA
       if (!res.ok) {
         let detail = null;
         try { detail = (await res.json()).detail ?? null; } catch (e) {}
+        if (res.status === 401 && detail?.sign_in === SIGN_IN && !signingIn) {
+          // A lapsed session (#534): the whole page goes to sign in, once, asking to
+          // come back here. A token-only server's refusal names no route.
+          signingIn = true;
+          globalThis.location.assign(detail.sign_in + '?next='
+            + encodeURIComponent(globalThis.location.pathname + globalThis.location.search));
+        }
         throw new ApiTransportError(res.status, detail, res.statusText);
       }
       return res.json();

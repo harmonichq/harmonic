@@ -179,3 +179,63 @@ test('an answer inside its deadline is the answer', async () => {
   const { fetch } = fakeFetch({ window: 14 });
   assert.deepEqual(await makeDeps({ fetch, deadline: 1000 }).fetchOutcomes(14), { window: 14 });
 });
+
+/** Run `fn` on a page at `path` + `search`, recording each whole-page navigation. */
+async function onPage(path, search, fn) {
+  const prev = globalThis.location;
+  const went = [];
+  globalThis.location = { pathname: path, search, assign: (url) => went.push(url) };
+  try { await fn(); } finally { globalThis.location = prev; }
+  return went;
+}
+
+const SIGN_IN_REFUSAL = { detail: { code: 'sign_in_required', message: 'Sign in to read or change this.', sign_in: '/auth/sign-in' } };
+
+test('a refusal naming sign-in sends the page there, asking to return to where it was (#534)', async () => {
+  const { fetch } = fakeFetch(SIGN_IN_REFUSAL, 401);
+  const api = makeDeps({ fetch });
+  const went = await onPage('/day', '?date=2026-06-03', async () => {
+    await assert.rejects(api.fetchStatus(), { status: 401, code: 'sign_in_required' });
+  });
+  assert.deepEqual(went, ['/auth/sign-in?next=%2Fday%3Fdate%3D2026-06-03']);
+});
+
+test('a write refused naming sign-in sends the page there too (#534)', async () => {
+  const { fetch } = fakeFetch(SIGN_IN_REFUSAL, 401);
+  const went = await onPage('/settings', '', async () => {
+    await assert.rejects(makeDeps({ fetch }).saveCredentials({ email: 'a@example.invalid', password: 'p' }));
+  });
+  assert.deepEqual(went, ['/auth/sign-in?next=%2Fsettings']);
+});
+
+test('the page goes to sign in at most once, however many reads are refused (#534)', async () => {
+  const { fetch } = fakeFetch(SIGN_IN_REFUSAL, 401);
+  const api = makeDeps({ fetch });
+  const went = await onPage('/', '', async () => {
+    await Promise.allSettled([api.fetchStatus(), api.fetchGuidance(), api.fetchFocuses()]);
+    await assert.rejects(api.fetchStatus());
+  });
+  assert.deepEqual(went, ['/auth/sign-in?next=%2F']);
+});
+
+test('a refusal without the sign-in route does not navigate (#534)', async () => {
+  const refusals = [
+    [{ detail: 'missing or invalid bearer token' }, 401],
+    [{ detail: { code: 'sign_in_required', sign_in: 'https://elsewhere.example.com/auth/sign-in' } }, 401],
+    [{ detail: { code: 'sign_in_required', sign_in: '//elsewhere.example.com' } }, 401],
+    [{ detail: { code: 'sign_in_required', sign_in: '/auth/sign-in?next=/x' } }, 401],
+    [SIGN_IN_REFUSAL, 403],
+  ];
+  for (const [body, status] of refusals) {
+    const { fetch } = fakeFetch(body, status);
+    const went = await onPage('/day', '', async () => {
+      await assert.rejects(makeDeps({ fetch }).fetchStatus(), { status });
+    });
+    assert.deepEqual(went, [], JSON.stringify(body));
+  }
+  const token = fakeFetch({ detail: 'missing or invalid bearer token' }, 401);
+  await onPage('/day', '', async () => {
+    await assert.rejects(makeDeps({ fetch: token.fetch }).fetchStatus(),
+      { status: 401, message: 'missing or invalid bearer token', code: null });
+  });
+});

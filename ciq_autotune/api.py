@@ -8,12 +8,14 @@ only callers (#417).
 
 It also serves the one built browser shell (``frontend/dist/index.html``) at ``/``
 and its explicit page paths, alongside the ``/api`` routes on the same port — there is
-no separate frontend server and no login screen (#10): the shell itself loads
-unauthenticated, then makes bearer-token-gated API calls.
+no separate frontend server and no login screen of its own (#10).
 
-Single-user posture (ROADMAP S1): bind localhost and gate on one static bearer
-token from ``HARMONIC_API_TOKEN``. If no token is set the API stays open — fine on a
-loopback bind, but set a token before exposing it anywhere.
+Single-user posture (ROADMAP S1): every data endpoint takes one caller check. With
+sign-in configured (:mod:`~ciq_autotune.sign_in`, #534) a person signs in through
+an OpenID Connect provider and the check passes their session; a page load without
+one goes to sign in. A static bearer token from ``HARMONIC_API_TOKEN`` also passes
+it, for scripts. With neither the API stays open, which ``serve`` allows only on a
+loopback bind.
 
 FastAPI is imported lazily inside :func:`create_app`, exactly like the ``sync``
 extra in :mod:`~ciq_autotune.sync`, so importing this module never forces the
@@ -39,7 +41,7 @@ from typing import Optional
 from . import credentials
 from .analyze import analyze
 from .analyzers.scenario.levers import Lever
-from .config import resolve_runtime_configuration
+from .config import SIGN_IN_SETTINGS, resolve_runtime_configuration
 from .explore_exposures import build_exposures
 from .explore_time_of_day import DATA_DAYS as TIME_OF_DAY_DAYS
 from .explore_time_of_day import DEFAULT_DATA_DAYS as TIME_OF_DAY_DEFAULT_DAYS
@@ -340,12 +342,13 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
                 # A worker that died is already reported; shutdown still completes.
                 logger.exception("The warm worker had stopped")
 
-    # A page load cannot carry the bearer token, so a server with a token
-    # publishes no generated interface rather than an ungated one; without the
-    # schema FastAPI registers none of its documentation routes.
+    # A page load cannot carry the bearer token, so a server with a token or
+    # sign-in publishes no generated interface rather than an ungated one; without
+    # the schema FastAPI registers none of its documentation routes.
+    gated = bool(token) or configuration.sign_in is not None
     app = FastAPI(title="Harmonic", version="0.1.0",
                   summary="Local, advisory tuning for Tandem pumps using Control-IQ® technology.",
-                  openapi_url=None if token else "/api/openapi.json", docs_url="/api/docs",
+                  openapi_url=None if gated else "/api/openapi.json", docs_url="/api/docs",
                   redoc_url="/api/redoc",
                   swagger_ui_oauth2_redirect_url="/api/docs/oauth2-redirect",
                   lifespan=lifespan)
@@ -688,11 +691,17 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
         return fixed(("finding-case-files",), "finding-case-files-v1", compute,
                      serve_stale=serve_stale)
 
-    def require_token(authorization: str = Header(default="")) -> None:
+    def require_caller(request: Request, authorization: str = Header(default="")) -> None:
+        """The one caller check (ADR 534): the exact token, or a session this server issued."""
         # Bytes, because compare_digest refuses a str holding non-ASCII and the
         # header is whatever the caller sent.
-        if token and not secrets.compare_digest(authorization.encode(),
-                                                 f"Bearer {token}".encode()):
+        if token and secrets.compare_digest(authorization.encode(), f"Bearer {token}".encode()):
+            return
+        if sign_in is not None:
+            if sign_in.admits(request):
+                return
+            raise HTTPException(status_code=401, detail=sign_in.refusal)
+        if token:
             raise HTTPException(status_code=401, detail="missing or invalid bearer token")
 
     # #94: these file routes carry no `-> FileResponse` return annotation, and
@@ -724,6 +733,14 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
 
     for _page in TAB_PAGES:
         app.add_api_route(_page, index, methods=["GET"])
+
+    # Sign-in adds its session and routes only when configured: a server without
+    # it is the server it was (ADR 534).
+    sign_in = None
+    if configuration.sign_in is not None:
+        from .sign_in import mount
+        sign_in = mount(app, configuration.sign_in, pages=TAB_PAGES,
+                        session_key_path=Path(key_path).parent / "session.key")
 
     # The shell has one stable URL, so it revalidates on every load. Vite
     # fingerprints assets, so they can stay immutable until their names change.
@@ -767,7 +784,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
     @app.get("/api/analyze")
     def analyze_endpoint(window: int = 30, ignore_changes: bool = False,
                          pool: bool = False,
-                         _: None = Depends(require_token)) -> dict:
+                         _: None = Depends(require_caller)) -> dict:
         # ``pool`` (#85 / #246) pools a changed basal slot's pre-edit nights back into
         # its estimate *only when they agree* with post-edit data, recovering full-window
         # power for edits that merely matched need. The Diagnose queue (#246) renders in
@@ -797,7 +814,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
         return cache.get_or_compute(key, compute)
 
     @app.get("/api/scenarios")
-    def scenarios_endpoint(window: int = 30, _: None = Depends(require_token)) -> dict:
+    def scenarios_endpoint(window: int = 30, _: None = Depends(require_caller)) -> dict:
         """The ranked, episode-level scenario payload (#70): patterns faced by a
         hero episode, each scored with #58 Confidence, plus the referenced episodes
         with their step-through windows. Replaces the old aggregate-Finding
@@ -813,7 +830,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
                 if window == 30 else cache.get_or_compute(key, compute))
 
     @app.get("/api/model-view")
-    def model_view_endpoint(date: str, _: None = Depends(require_token)) -> dict:
+    def model_view_endpoint(date: str, _: None = Depends(require_caller)) -> dict:
         """The per-day model-view (#152 / ADR 0019): every anchor the engine saw on
         ``date`` (YYYY-MM-DD) and, for each, every classifier's verdict + its state
         (fired / outranked / near-miss / clean / no-data) — the debug/introspection
@@ -833,7 +850,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
 
     @app.get("/api/day-navigator")
     def day_navigator_endpoint(month: Optional[str] = None,
-                               _: None = Depends(require_token)) -> dict:
+                               _: None = Depends(require_caller)) -> dict:
         """The Day surface's navigator feed (#248 / ADR 0030): per-day glycemic
         severity (lows / highs / TIR) + a downsampled glucose sparkline curve for
         every day in the calendar ``month`` (``YYYY-MM``, ± a week of pad so the
@@ -858,7 +875,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
         return cache.get_or_compute(("day-navigator", month), compute)
 
     @app.get("/api/outcomes")
-    def outcomes_endpoint(window: int = 14, _: None = Depends(require_token)) -> dict:
+    def outcomes_endpoint(window: int = 14, _: None = Depends(require_caller)) -> dict:
         """The outcome summary (#113): the 2019 consensus / AGP glycemic panel plus
         the derived per-exposure clean rates (ADR 0007), over one flat user-selected
         window (14 default; 30/90 via ``window``). A second versioned result, its own
@@ -877,7 +894,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
         return cache.get_or_compute(("outcomes", window), compute)
 
     @app.get("/api/outcomes/trend")
-    def outcomes_trend_endpoint(_: None = Depends(require_token)) -> dict:
+    def outcomes_trend_endpoint(_: None = Depends(require_caller)) -> dict:
         """The one active watched change (#244) that Diagnose's watch dock reports:
         ``{"watched_change": …}``, a Trial or Focus view or ``null``, at the Outcomes
         trend's own anchor (#447). The trend's rolling-window series are the CLI
@@ -902,7 +919,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
     @app.get("/api/verify/trials")
     def verify_trials_endpoint(selected: Optional[str] = None, kind: str = "trial",
                                assessment: str = "original",
-                               _: None = Depends(require_token)) -> dict:
+                               _: None = Depends(require_caller)) -> dict:
         from .follow_up_comparison import _execution as comparison_execution
         from .watched_change import review_trials
         if kind not in ("trial", "focus") or assessment not in ("original", "retained", "current"):
@@ -942,7 +959,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
 
     @app.get("/api/explore/time-of-day")
     def explore_time_of_day_endpoint(days: int = TIME_OF_DAY_DEFAULT_DAYS,
-                                     _: None = Depends(require_token)) -> dict:
+                                     _: None = Depends(require_caller)) -> dict:
         """The time-of-day evidence feed (#578) over the last 14, 30 or 90 days.
         All three windows are one fixed result, computed in one pass over the
         history they share (#566), and each read serves its own window."""
@@ -955,7 +972,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
 
     @app.get("/api/explore/meal-size")
     def explore_meal_size_endpoint(days: int = TIME_OF_DAY_DEFAULT_DAYS,
-                                   _: None = Depends(require_token)) -> dict:
+                                   _: None = Depends(require_caller)) -> dict:
         """The Overview's Meal size card (#501, ADR 501): the climb after each
         counted meal of the last 14, 30 or 90 days (#565), by size, and each
         size's medians. It reads only recorded data, and its three windows are one
@@ -968,7 +985,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
 
     @app.get("/api/explore/insulin")
     def explore_insulin_endpoint(days: int = TIME_OF_DAY_DEFAULT_DAYS,
-                                 _: None = Depends(require_token)) -> dict:
+                                 _: None = Depends(require_caller)) -> dict:
         """The Overview's insulin figures (#632, ADR 632): daily dose, boluses and
         carbs per day, and the bolus units by type and by delivery method, over the
         last 14, 30 or 90 days. It reads only recorded data, and its three windows
@@ -980,7 +997,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
                               lambda windows: windows[str(days)])
 
     @app.get("/api/explore/exposures")
-    def explore_exposures_endpoint(_: None = Depends(require_token)) -> dict:
+    def explore_exposures_endpoint(_: None = Depends(require_caller)) -> dict:
         """The recent anchor-level exposure feed for Diagnose (#654)."""
         return fixed_response(fixed(
             ("exposures",), "exposures-v1",
@@ -991,7 +1008,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
     @app.get("/api/diagnose/findings")
     def diagnose_findings_endpoint(
         window: int = findings_projection_module.DIAGNOSE_SOURCE_WINDOW_DAYS,
-        _: None = Depends(require_token),
+        _: None = Depends(require_caller),
     ) -> dict:
         """The whole-day findings queue (#730), the one window the Queue reads.
 
@@ -1012,13 +1029,13 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
             }) from error
 
     @app.get("/api/guidance")
-    def guidance_endpoint(_: None = Depends(require_token)) -> dict:
+    def guidance_endpoint(_: None = Depends(require_caller)) -> dict:
         """The fixed-window backend-owned next-priority guidance read."""
         return guidance_or_unavailable(serve_stale=True)
 
     @app.put("/api/guidance/preferences/{subject:path}")
     def set_guidance_preference_endpoint(subject: str, payload: dict = Body(...),
-                                         _: None = Depends(require_token)) -> dict:
+                                         _: None = Depends(require_caller)) -> dict:
         from .watched_change import write_unreconciled_state
         generation, reason = payload.get("generation"), payload.get("reason")
         if not isinstance(generation, str):
@@ -1044,7 +1061,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
 
     @app.delete("/api/guidance/preferences/{subject:path}")
     def restore_guidance_preference_endpoint(subject: str,
-                                             _: None = Depends(require_token)) -> dict:
+                                             _: None = Depends(require_caller)) -> dict:
         from .watched_change import write_unreconciled_state
         with Store.open(db_path) as store:
             stored = any(row["subject"] == subject
@@ -1059,7 +1076,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
         return {"subject": subject, "set_aside": False}
 
     @app.get("/api/diagnose/finding-case-file-preparation")
-    def finding_case_file_preparation(request: Request, _: None = Depends(require_token)):
+    def finding_case_file_preparation(request: Request, _: None = Depends(require_caller)):
         if request.query_params:
             return _case_error(400, "invalid_request", "the preparation takes no parameters")
         try:
@@ -1093,7 +1110,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
         return JSONResponse(fixed_response(result, lambda answers: answers["cases"][finding_id]))
 
     @app.get("/api/diagnose/finding-case-file")
-    def finding_case_file(request: Request, _: None = Depends(require_token)):
+    def finding_case_file(request: Request, _: None = Depends(require_caller)):
         try:
             projection_id, finding_id, lever, alignment, occ = _case_params(request)
         except ValueError as error:
@@ -1120,7 +1137,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
             cache.release_preparation(prepared)
 
     @app.get("/api/pattern-sweep")
-    def pattern_sweep_endpoint(_: None = Depends(require_token)) -> dict:
+    def pattern_sweep_endpoint(_: None = Depends(require_caller)) -> dict:
         """The pattern-sweep payload (#378): every generated candidate cell priced
         through one gate, the tracked-candidate set, and the ready-for-review queue.
         The only always-on user-facing string is the ``footnote``; a cleared cell ships
@@ -1162,18 +1179,18 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
 
     @app.post("/api/pattern-sweep/approve")
     def approve_pattern_endpoint(payload: dict = Body(...),
-                                 _: None = Depends(require_token)) -> dict:
+                                 _: None = Depends(require_caller)) -> dict:
         """Sign off a cleared cell so it may ship as a card. Scoped to the current era."""
         return _record_pattern_decision(payload, "approved")
 
     @app.post("/api/pattern-sweep/dismiss")
     def dismiss_pattern_endpoint(payload: dict = Body(...),
-                                 _: None = Depends(require_token)) -> dict:
+                                 _: None = Depends(require_caller)) -> dict:
         """Dismiss a cleared cell so it never ships this era."""
         return _record_pattern_decision(payload, "dismissed")
 
     @app.get("/api/catalog")
-    def catalog_endpoint(_: None = Depends(require_token)) -> dict:
+    def catalog_endpoint(_: None = Depends(require_caller)) -> dict:
         """The #157 Guide / About payload: the type-level lever catalog (generated
         from ``levers._META``), the closed ``SilenceReason`` taxonomy (ADR 0009),
         the evidence tiers, the Anchor→Episode→Lever→Pattern pipeline, and one
@@ -1183,7 +1200,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
         return cache.get_or_compute(("catalog",), build_catalog)
 
     @app.get("/api/kb/{slug}")
-    def kb_article_endpoint(slug: str, _: None = Depends(require_token)):
+    def kb_article_endpoint(slug: str, _: None = Depends(require_caller)):
         """The #269 Guide-KB authored how-tos: the raw markdown of one article
         from ``docs/kb/<slug>.md``. The API stays dumb — it serves the markdown
         verbatim and the frontend renders it (``kb.js``); the generated "engine
@@ -1201,7 +1218,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
                                  media_type="text/markdown")
 
     @app.get("/api/credentials")
-    def get_credentials_endpoint(_: None = Depends(require_token)) -> dict:
+    def get_credentials_endpoint(_: None = Depends(require_caller)) -> dict:
         with Store.open(db_path) as store:
             creds = credentials.load_credentials(store, key_path=key_path)
         if creds is None:
@@ -1211,7 +1228,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
     @app.post("/api/credentials")
     def set_credentials_endpoint(
         email: str = Body(...), password: str = Body(...), region: str = Body("US"),
-        _: None = Depends(require_token),
+        _: None = Depends(require_caller),
     ) -> dict:
         from .watched_change import reconcile_ingested_follow_up
         with Store.open(db_path) as store:
@@ -1225,7 +1242,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
         return {"configured": True}
 
     @app.get("/api/status")
-    def status_endpoint(_: None = Depends(require_token)) -> dict:
+    def status_endpoint(_: None = Depends(require_caller)) -> dict:
         with Store.open(db_path) as store:
             status = store.fetch_status()
             earliest_day, latest_day = store.cgm_day_bounds()
@@ -1241,7 +1258,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
                 "data_day_count": data_day_count, "input_revision": input_revision}
 
     @app.get("/api/pump-settings")
-    def pump_settings_endpoint(_: None = Depends(require_token)) -> dict:
+    def pump_settings_endpoint(_: None = Depends(require_caller)) -> dict:
         with Store.open(db_path) as store:
             latest = store.latest_settings_snapshot()
         if latest is None:
@@ -1278,7 +1295,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
 
     @app.get("/api/timeline")
     def timeline_endpoint(start: datetime, end: datetime,
-                          _: None = Depends(require_token)) -> dict:
+                          _: None = Depends(require_caller)) -> dict:
         from .timeline import timeline as build_timeline
 
         def compute() -> dict:
@@ -1356,7 +1373,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
     @app.get("/api/carbs")
     def list_carbs_endpoint(start: Optional[datetime] = None,
                             end: Optional[datetime] = None,
-                            _: None = Depends(require_token)) -> dict:
+                            _: None = Depends(require_caller)) -> dict:
         fmt = "%Y-%m-%d %H:%M:%S"
         s = start.replace(tzinfo=None).strftime(fmt) if start else None
         e = end.replace(tzinfo=None).strftime(fmt) if end else None
@@ -1367,7 +1384,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
 
     @app.post("/api/carbs")
     def create_carb_endpoint(background: BackgroundTasks, payload: dict = Body(...),
-                             _: None = Depends(require_token)) -> dict:
+                             _: None = Depends(require_caller)) -> dict:
         entry = _carb_entry_from_payload(payload)
         committed = False
         try:
@@ -1382,7 +1399,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
 
     @app.patch("/api/carbs/{entry_id}")
     def update_carb_endpoint(entry_id: int, background: BackgroundTasks, payload: dict = Body(...),
-                             _: None = Depends(require_token)) -> dict:
+                             _: None = Depends(require_caller)) -> dict:
         committed = False
         try:
             with Store.open(db_path) as store:
@@ -1402,7 +1419,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
 
     @app.delete("/api/carbs/{entry_id}")
     def delete_carb_endpoint(entry_id: int, background: BackgroundTasks,
-                             _: None = Depends(require_token)) -> dict:
+                             _: None = Depends(require_caller)) -> dict:
         # Deleting a prompt-sourced entry cascades its prompt_responses row away
         # (the #125 store rule) so the sourcing prompt resurrects.
         committed = False
@@ -1434,7 +1451,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
     _PROMPT_ANSWERS = ("carbs", "no", "not-sure", "false-low")
 
     @app.get("/api/prompts")
-    def list_prompts_endpoint(_: None = Depends(require_token)) -> list:
+    def list_prompts_endpoint(_: None = Depends(require_caller)) -> list:
         from .pending_prompts import build_pending_prompts
         with Store.open(db_path) as store:
             prompts = build_pending_prompts(store)
@@ -1442,7 +1459,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
 
     @app.post("/api/prompts/answer")
     def answer_prompt_endpoint(background: BackgroundTasks, payload: dict = Body(...),
-                               _: None = Depends(require_token)) -> dict:
+                               _: None = Depends(require_caller)) -> dict:
         from .pending_prompts import SOURCE_BY_DETECTOR
         detector = payload.get("detector")
         answer = payload.get("answer")
@@ -1485,7 +1502,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
 
     @app.delete("/api/prompts/answer")
     def clear_prompt_endpoint(background: BackgroundTasks, payload: dict = Body(...),
-                              _: None = Depends(require_token)) -> dict:
+                              _: None = Depends(require_caller)) -> dict:
         """Clear a prompt's answer so it resurrects (delete-resurrects, #128).
 
         The inverse of the POST: deletes the ``(detector, anchor_t)`` response —
@@ -1510,7 +1527,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
 
     @app.get("/api/report")
     def report_endpoint(window: int = 30, ignore_changes: bool = False,
-                        _: None = Depends(require_token)) -> dict:
+                        _: None = Depends(require_caller)) -> dict:
         from .render import render_text
         with Store.open(db_path) as store:
             result = analyze(store, window_days=window,
@@ -1694,7 +1711,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
         return candidate
 
     @app.post("/api/plan/apply")
-    def apply_plan_endpoint(payload: Optional[dict] = Body(None), _: None = Depends(require_token)) -> dict:
+    def apply_plan_endpoint(payload: Optional[dict] = Body(None), _: None = Depends(require_caller)) -> dict:
         """Done on a Queue Setting card (ADR 518): record that the person
         programmed the subject's served suggestion into the pump. The items are
         the candidate's own action rows, and the decision waits for the pump."""
@@ -1726,7 +1743,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
         return lifecycle("apply", "plan", None, payload, durable=True, mutate=apply, creation=True)
 
     @app.get("/api/plan/history")
-    def plan_history_endpoint(_: None = Depends(require_token)) -> dict:
+    def plan_history_endpoint(_: None = Depends(require_caller)) -> dict:
         from .guidance import subject_title
         from .watched_change import with_plan_verdicts
 
@@ -1746,7 +1763,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
                     **follow_up_read(store)}
 
     @app.post("/api/plan/history/withdraw")
-    def withdraw_plan_endpoint(payload: dict = Body(...), _: None = Depends(require_token)) -> dict:
+    def withdraw_plan_endpoint(payload: dict = Body(...), _: None = Depends(require_caller)) -> dict:
         """Undo a Done (ADR 518): withdraw an acknowledgment still waiting for the pump."""
         from .store import FollowUpConflict
         from .watched_change import open_plans
@@ -1776,7 +1793,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
         return pinnable_members(row["pattern_key"], row["members"])
 
     @app.get("/api/focus")
-    def list_focus_endpoint(_: None = Depends(require_token)) -> dict:
+    def list_focus_endpoint(_: None = Depends(require_caller)) -> dict:
         from .watched_change import focus_subject, pinnable_levers
         guidance = guidance_or_unavailable(serve_stale=True)
         # Each Pattern a Focus is admitted on, with the causes a Focus from it may
@@ -1798,7 +1815,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
                     **follow_up_read(store), **age}
 
     @app.post("/api/focus")
-    def pin_focus_endpoint(payload: dict = Body(...), _: None = Depends(require_token)) -> dict:
+    def pin_focus_endpoint(payload: dict = Body(...), _: None = Depends(require_caller)) -> dict:
         from .store import FollowUpConflict
         from .watched_change import is_pinnable
         from .follow_up_comparison import capture_comparison_context
@@ -1901,18 +1918,18 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
 
     @app.post("/api/focus/{focus_id}/resolve")
     def resolve_focus_endpoint(focus_id: int, payload: Optional[dict] = Body(None),
-                               _: None = Depends(require_token)) -> dict:
+                               _: None = Depends(require_caller)) -> dict:
         payload = payload or {}
         return finish_follow_up("focus", focus_id, payload, durable_request(payload))
 
     @app.post("/api/verify/trials/{trial_id}/finish")
     def finish_trial_endpoint(trial_id: str, payload: dict = Body(...),
-                              _: None = Depends(require_token)) -> dict:
+                              _: None = Depends(require_caller)) -> dict:
         return finish_follow_up("trial", trial_id, payload, durable_request(payload, required=True))
 
     @app.post("/api/verify/trials/{trial_id}/conclusion")
     def conclude_trial_endpoint(trial_id: str, payload: dict = Body(...),
-                                _: None = Depends(require_token)) -> dict:
+                                _: None = Depends(require_caller)) -> dict:
         from .store import FollowUpConflict
         durable_request(payload, required=True)
         if not isinstance(payload.get("conclusion"), str) or not payload["conclusion"].strip():
@@ -2095,7 +2112,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
 
 
 class OpenServeRefused(RuntimeError):
-    """``serve`` was asked to bind beyond loopback with no API token."""
+    """``serve`` was asked to bind beyond loopback with neither sign-in nor an API token."""
 
 
 def _is_loopback(host: str) -> bool:
@@ -2115,20 +2132,25 @@ def serve(host: str = DEFAULT_HOST, port: int = DEFAULT_PORT,
     Pass ``enable_fetch_loop=False`` to skip the startup live-fetch (safe for
     scratch or synthetic DBs where Tandem credentials are not available).
 
-    Raises :class:`OpenServeRefused` for a non-loopback ``host`` with no token,
-    from the argument or the environment: everything the API serves is one
-    person's health record.
+    Raises :class:`OpenServeRefused` for a non-loopback ``host`` with neither
+    sign-in nor a token, from the argument or the environment: everything the API
+    serves is one person's health record. Raises
+    :class:`~ciq_autotune.config.ConfigurationError` for a partial sign-in
+    configuration or a malformed session key.
     """
-    configured = token if token is not None else resolve_runtime_configuration(
-        DEFAULT_DB, credentials.DEFAULT_KEY_PATH).api_token
-    if not configured and not _is_loopback(host):
+    configuration = resolve_runtime_configuration(DEFAULT_DB, credentials.DEFAULT_KEY_PATH)
+    configured = token if token is not None else configuration.api_token
+    if not configured and configuration.sign_in is None and not _is_loopback(host):
         raise OpenServeRefused(
-            f"error: refusing to serve on {host} with no API token. "
-            "Set HARMONIC_API_TOKEN or pass --token (any long random string), "
+            f"error: refusing to serve on {host} with neither sign-in nor an API token. "
+            f"Configure sign-in ({', '.join(SIGN_IN_SETTINGS)}), "
+            "or set HARMONIC_API_TOKEN or pass --token (any long random string), "
             "or bind to 127.0.0.1.")
     import uvicorn
 
     print(f"Serving Harmonic API on http://{host}:{port} (db: {db_path})")
+    # With sign-in, a callback's query string carries an authorization code, so
+    # no access log prints request lines; the API's own request log still does.
     uvicorn.run(create_app(db_path=db_path, token=token,
                            enable_fetch_loop=enable_fetch_loop, warm_on_start=True),
-                host=host, port=port)
+                host=host, port=port, access_log=configuration.sign_in is None)

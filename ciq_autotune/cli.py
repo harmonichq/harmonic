@@ -202,13 +202,14 @@ def _cmd_analyze(args) -> int:
 def _cmd_serve(args) -> int:
     try:
         from .api import OpenServeRefused, serve
+        from .config import ConfigurationError
     except RuntimeError as e:
         print(str(e), file=sys.stderr)
         return 1
     try:
         serve(host=args.host, port=args.port, db_path=args.db, token=args.token,
               enable_fetch_loop=False if args.no_fetch else None)
-    except OpenServeRefused as e:
+    except (OpenServeRefused, ConfigurationError) as e:
         print(str(e), file=sys.stderr)
         return 1
     return 0

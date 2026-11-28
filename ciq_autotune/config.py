@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 logger = logging.getLogger(__name__)
@@ -19,6 +19,23 @@ _ENVIRONMENT_NAMES = {
     "no_fetch": ("HARMONIC_NO_FETCH", "CIQ_NO_FETCH"),
 }
 
+# Sign-in through an OpenID Connect provider (ADR 534): all four or none. They
+# are new, so they have no legacy spelling.
+SIGN_IN_SETTINGS = ("HARMONIC_OIDC_ISSUER", "HARMONIC_OIDC_CLIENT_ID",
+                    "HARMONIC_OIDC_CLIENT_SECRET", "HARMONIC_PUBLIC_URL")
+
+
+class ConfigurationError(RuntimeError):
+    """The server cannot start with this configuration; the message names why."""
+
+
+@dataclass(frozen=True)
+class SignInConfiguration:
+    issuer: str
+    client_id: str
+    client_secret: str = field(repr=False)
+    public_url: str
+
 
 @dataclass(frozen=True)
 class RuntimeConfiguration:
@@ -26,6 +43,24 @@ class RuntimeConfiguration:
     api_token: Optional[str]
     secret_key_path: str
     no_fetch: bool
+    sign_in: Optional[SignInConfiguration]
+
+
+def _sign_in_configuration() -> Optional[SignInConfiguration]:
+    """The sign-in settings when all four are set, ``None`` when none is.
+
+    An empty value is unset. Raises :class:`ConfigurationError` naming each
+    missing setting when only some are set.
+    """
+    values = [os.environ.get(name, "") for name in SIGN_IN_SETTINGS]
+    if not any(values):
+        return None
+    missing = [name for name, value in zip(SIGN_IN_SETTINGS, values) if not value]
+    if missing:
+        raise ConfigurationError(
+            f"error: sign-in is partly configured; set {', '.join(missing)} as well, "
+            "or unset the other sign-in settings.")
+    return SignInConfiguration(*values)
 
 
 def _environment_value(name: str, default: Optional[str] = None) -> Optional[str]:
@@ -70,4 +105,5 @@ def resolve_runtime_configuration(default_db: str, default_secret_key: str) -> R
         api_token=_environment_value("api_token"),
         secret_key_path=secret_key_path,
         no_fetch=no_fetch.lower() in {"1", "true", "yes"},
+        sign_in=_sign_in_configuration(),
     )

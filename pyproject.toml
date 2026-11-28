@@ -34,8 +34,13 @@ report = ["matplotlib>=3.5"]
 # The v0.1 HTTP API. A thin renderer over the same AnalysisResult the CLI prints;
 # kept an extra so the core (store + model + CLI) stays stdlib-only. httpx ships
 # with it for the TestClient and is harmless at runtime. cryptography backs the
-# encrypted Tandem-credential store (Fernet).
-api = ["fastapi>=0.110", "uvicorn>=0.27", "httpx>=0.27", "cryptography>=42"]
+# encrypted Tandem-credential store (Fernet). Authlib signs a person in through
+# an OpenID Connect provider over httpx2, its HTTP client since 1.8 (#534), and
+# itsdangerous signs the session cookie. Both libraries of the sign-in need
+# Python 3.11, so a server with sign-in configured needs it too.
+api = ["fastapi>=0.110", "uvicorn>=0.27", "httpx>=0.27", "cryptography>=42",
+       "authlib>=1.9.10; python_version >= '3.11'", "httpx2>=2.16; python_version >= '3.11'",
+       "itsdangerous>=2.2"]
 
 # Dev tooling (uv dependency group). Tests use stdlib unittest, so they run
 # without this; it's here for `uv run pytest` if you prefer.

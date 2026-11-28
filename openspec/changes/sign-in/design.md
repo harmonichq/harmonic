@@ -162,8 +162,7 @@ throwaway relying party, which is deleted. It fails unless a sign-in ends with a
 data endpoint answering the session, and unless the tampered callback is refused.
 Harmonic trusts the job's certificate authority through `SSL_CERT_FILE` alone, so
 that claim is run, whichever HTTP client the library uses.
-It runs when the sign-in module, the caller check's file, its own files or the
-workflow change, and on pushes to main.
+It runs when the sign-in module, the caller check's file, the configuration seam, the command line, the dependency manifest or its lock, its own files or the workflow change, and on pushes to main.
 
 **Consequences.** This is the one place a real provider meets the real server
 before a deployment. The unit tests use a stub provider and prove the server's own

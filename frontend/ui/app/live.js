@@ -228,7 +228,19 @@ export function createLive({ client, glossary, memory = null,
   const analyze = () => once('analyze', async () => served('analyze', await client.fetchAnalysis()));
   const trials = () => once('trials', async () => served('trials', await client.fetchVerifyTrials()));
   const focus = () => once('focus', async () => served('focus', await client.fetchFocuses()));
-  const status = () => once('status', async () => { answers.status.ok = await client.fetchStatus(); });
+  const status = () => once('status', async () => {
+    try {
+      answers.status.ok = await client.fetchStatus();
+    } catch (error) {
+      // A refusal is the engine's answer (ADR 534): the held status says not signed in from then on, and is
+      // remembered so. Any other failure leaves what is held.
+      if (error?.status === 401) {
+        answers.status.ok = { ...answers.status.ok, signed_in: false };
+        remember();
+      }
+      throw error;
+    }
+  });
   /** The Prompts the Day screen draws: its Lows and its Rises (#529), each trimmed to its card. */
   const prompts = () => once('prompts', async (newest) => {
     const asked = answerWrites;

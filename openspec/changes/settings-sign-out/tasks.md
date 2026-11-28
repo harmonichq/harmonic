@@ -18,4 +18,4 @@
 - [x] 2.5 The contract test (`frontend/ui/app/live.contract.test.mjs`) asserts the Settings model reads the served fact
 - [x] 2.6 §1.5 gains **Sign out** — "End this browser's sign-in to Harmonic." — and the fixtures are regenerated, so Settings · Glossary lists it
 - [x] 2.7 `README.md`'s sign-in subsection: one sentence that Settings shows Sign out to a signed-in browser
-- [ ] 2.8 The adapter drops a held signed-in answer when the status read is refused, and remembers that; any other failure leaves it
+- [x] 2.8 The adapter drops a held signed-in answer when the status read is refused, and remembers that; any other failure leaves it

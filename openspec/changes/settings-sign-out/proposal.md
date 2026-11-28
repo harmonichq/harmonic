@@ -68,4 +68,6 @@ of piece 4, then serves the fact and puts the state on the running app.
 - **Evidence owed, the build:** a server test that `/api/status` serves
   `signed_in` true for a request a session admitted and false for one the token
   admitted and on a server without sign-in; a contract test that the live
-  adapter carries it to the screen model; the browser smoke unchanged.
+  adapter carries it to the screen model; a test that a refused status read
+  drops a held signed-in answer and that the drop is remembered, and that an
+  unreachable server leaves it; the browser smoke unchanged.

@@ -1717,7 +1717,10 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
     status the app already holds decides. If that held answer says signed in,
     Sign out shows. If nothing is held, or what is held does not say so, the
     Token field shows. A signed-in browser never sees the Token field flash
-    on a visit.
+    on a visit. A refused read is itself the engine's answer: when the status
+    read is refused, the held status says not signed in from then on, so the
+    Token field shows and stays shown on later visits, until a status read
+    says signed in again. Any other failure leaves what is held as it is.
   - **A session that lapses while Sign out shows** is answered by shipped
     behaviour: on a server with sign-in, a refused read names the sign-in
     route, and the app's one client sends the whole page there, asking to
@@ -1783,6 +1786,11 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
       Stale (`SignedInStalePhone`).
   §1.1, §1.3 and §4.2 Button and ListRow follow now; §1.5 follows with the
   build.
+  *Amended 2026-11-28:* the coordinating session, under the operator's
+  delegation ("keep working, unattended, on everything please"), amended the
+  held-answer rule above after the build's review found that a browser once
+  signed in could be left with Sign out and no Token field on a server that no
+  longer signs people in.
 
 ### 2.6 Deferred (not cut)
 Not built in the current screens. The engine still serves what each needs, and

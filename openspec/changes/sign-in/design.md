@@ -17,6 +17,17 @@ discovery document, with the authorization code flow and PKCE S256. Authelia is 
 provider the project documents and tests against. Nothing in Harmonic names
 Authelia: no header names, no provider paths.
 
+**The interface.** Three routes, served only when sign-in is configured:
+`/auth/sign-in`, `/auth/callback` and `/auth/sign-out`. The sign-in route takes one
+optional query parameter, `next`, the place to return to. The callback address a
+provider registers is the public address followed by `/auth/callback`. Harmonic
+requests the scope `openid` and nothing more: it keeps only the subject. A refused
+data request on a server with sign-in answers 401 with the detail
+`{"code": "sign_in_required", "message": <a sentence>, "sign_in": "/auth/sign-in"}`.
+The sign-in module's own interface is what the app factory needs to mount those
+routes and the session, and one question the caller check asks it: does this
+request carry a session.
+
 **Alternatives.** Authentication at the proxy (Caddy `forward_auth`) leaves
 Harmonic trusting a provider's own header names and its port reachable only through
 the proxy; changing provider then means changing the proxy. Tokens held in the
@@ -47,7 +58,9 @@ and no access, ID or refresh token: Harmonic calls no provider API after sign-in
 so it keeps none. The cookie is HttpOnly, SameSite Lax, Secure when the public
 address is HTTPS, and expires after 14 days. Its signing key is a file,
 `session.key`, beside the credential key in the data directory, created with mode
-0600 on first start. Replacing it signs everyone out.
+0600 on first start. A key file that is empty or shorter than 32 bytes is
+malformed, and the server refuses to start, naming it. Replacing the file signs
+everyone out.
 
 **Alternatives.** A server-side session store would allow revoking one session. It
 is a table and a sweep for one user who can replace the key instead.
@@ -93,6 +106,21 @@ the Origin check is the server's own.
 **Alternatives.** A double-submit token needs the app to fetch and echo a value on
 every write, for the same protection.
 
+## ADR 534 — After sign-in the person returns only to a named page
+
+**Context.** The risk contract forbids a redirect after sign-in to another site.
+A check that a target merely starts with `/` passes `//host` and `/\\host`, which
+browsers read as another site.
+
+**Decision.** The `next` value is honoured only when its path is exactly one of
+the server's named page paths, the same closed set the shell is served at; its
+query is kept. Anything else, an absolute address, `//host`, `/\\host`, an API
+path, an unknown path, becomes `/`. The rule is membership in that set, never a
+test of the string's shape.
+
+**Consequences.** The route tests name three refused targets: an absolute URL,
+`//x` and `/\\x`.
+
 ## ADR 534 — The app follows a refusal to sign in
 
 **Context.** A page load without a session is redirected by the server. A session
@@ -104,7 +132,8 @@ page.
 route's path in its structured detail. The app's one client, on such an answer,
 navigates the whole page to that path with the current path and query as the
 place to return to. It reads the path from the answer and never builds it, and
-navigates only when the path starts with a single `/`. A 401 with no sign-in path
+navigates at most once per page load, and only when the served path is exactly
+`/auth/sign-in`. A 401 with no sign-in path
 is handled as today, so a token-only server still shows its token message.
 
 **Consequences.** One place in the one client; no screen changes. A write that was
@@ -131,6 +160,8 @@ to the Settings piece.
 store with `--no-fetch`, configured against the job's Authelia, in place of the
 throwaway relying party, which is deleted. It fails unless a sign-in ends with a
 data endpoint answering the session, and unless the tampered callback is refused.
+Harmonic trusts the job's certificate authority through `SSL_CERT_FILE` alone, so
+that claim is run, whichever HTTP client the library uses.
 It runs when the sign-in module, the caller check's file, its own files or the
 workflow change, and on pushes to main.
 

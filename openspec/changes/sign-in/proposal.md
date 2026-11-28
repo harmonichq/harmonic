@@ -43,7 +43,8 @@ screen gains or loses anything here.
   response or the repository; any hand-written password hashing, token signature
   check or session signing.
 - **Must recover:** a session key file that is missing is created; one that is
-  unreadable or malformed stops the server from starting, naming the file.
+  unreadable, empty or shorter than 32 bytes stops the server from starting, naming
+  the file.
 - **Accepted failure:** the identity provider is unreachable, so nobody can sign in
   until it returns; requests carrying the token still answer. Signing out ends
   Harmonic's session and not the provider's when the provider lists no

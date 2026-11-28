@@ -63,8 +63,10 @@ Secure when the public address is HTTPS, holding the signed-in subject and no
 token. The session SHALL expire after a fixed lifetime. A callback whose state does
 not match the request that started it SHALL be refused without a session.
 
-After signing in, the person SHALL be returned to the path they asked for, only
-when that path is on this server; any other target SHALL be replaced by `/`.
+After signing in, the person SHALL be returned to the place they asked for only
+when its path is one of the server's named page paths, its query kept; any other
+target SHALL be replaced by `/`. The server SHALL request the scope `openid` and no
+other.
 
 Signing out SHALL end the session. It SHALL then send the person to the provider's
 end-session endpoint when the provider's discovery document lists one.
@@ -83,7 +85,8 @@ end-session endpoint when the provider's discovery document lists one.
 
 #### Scenario: A return address on another site is not followed
 
-- **WHEN** sign-in is started asking to return to an address on another site
+- **WHEN** sign-in is started asking to return to an absolute address, to `//x`, to
+  `/\\x`, or to a path that is not a named page
 - **THEN** the person lands on `/` after signing in
 
 #### Scenario: A partial configuration refuses to start
@@ -112,20 +115,21 @@ address. A request authenticated by the token SHALL not be subject to this check
 
 ### Requirement: The sign-in routes are named routes of the closed set
 
-The sign-in, callback and sign-out routes SHALL be named routes beside the page
-paths, served only when sign-in is configured. Any other non-API path SHALL still
-answer 404.
+The sign-in, callback and sign-out routes SHALL be `/auth/sign-in`,
+`/auth/callback` and `/auth/sign-out`, named routes beside the page paths, served
+only when sign-in is configured. Any other non-API path SHALL still answer 404.
 
 #### Scenario: Only the named sign-in routes exist
 
 - **GIVEN** a server with sign-in configured
-- **WHEN** a path beneath the sign-in prefix that is not one of the three is requested
+- **WHEN** a path beneath `/auth/` that is not one of the three is requested
 - **THEN** it answers 404
 
 ### Requirement: A refusal on a server with sign-in names where to sign in
 
 On a server with sign-in configured, the 401 answer to a data request SHALL carry
-a structured detail with a code, a sentence and the path of the sign-in route. On
+a structured detail with the code `sign_in_required`, a sentence, and the path of
+the sign-in route as `sign_in`. On
 a server without sign-in the 401 answer SHALL be as it was.
 
 #### Scenario: The refusal names the sign-in route

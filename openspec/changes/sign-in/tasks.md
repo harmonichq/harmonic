@@ -4,7 +4,7 @@
 - [ ] 2. Sign in, call back and sign out through Authlib, with the session in a signed cookie and its key beside the database (ADR 534 "the session").
 - [ ] 3. One caller check gates every data endpoint: a valid session or the token (ADR 534 "one caller check").
 - [ ] 4. Refuse a cookie-authenticated write from another site (ADR 534 "writes from another site").
-- [ ] 5. With sign-in configured, send a page load without a session to sign in, and return there afterwards, only ever to a path on this server.
+- [ ] 5. With sign-in configured, send a page load without a session to sign in, and return there afterwards, only ever to a named page (ADR 534 "returns only to a named page").
 - [ ] 6. Start off loopback only with sign-in or a token, and publish generated API documentation only with neither.
 - [ ] 7. Tests through the HTTP routes for every must-prevent line, and one that an unconfigured server answers as before.
 - [ ] 8. Point the `sign-in` CI job at Harmonic itself: a real sign-in through Authelia, a data endpoint read with the session, the tampered callback refused; delete the throwaway relying party.

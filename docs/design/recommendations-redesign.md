@@ -229,6 +229,7 @@ the system's own edge-swipe back is left to the platform, never overridden.
 | **In range, Below 70, Below 54, Above 180, Above 250, Mean, GMI, CV** | metric | The standard CGM metrics. Below 54 and Above 250 are shown as subsets of Below 70 and Above 180, never as separate bands of the same total. |
 | **Tandem Source** | noun | The vendor account the data syncs from. |
 | **Pump profile** | noun | The active pump settings, read-only. |
+| **Sign out** | verb | End this browser's sign-in to Harmonic. |
 | **ISF** | noun | Insulin sensitivity factor, the pump's correction factor: how far one unit of insulin lowers glucose, in mg/dL. |
 | **I:C** | noun | Insulin-to-carb ratio, the pump's carb ratio: the grams of carbs one unit of insulin covers. |
 | **DIA** | noun | Duration of insulin action: how long the pump counts a bolus as still working, in hours. |
@@ -1715,8 +1716,13 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
   - **Before the engine answers again** (Loading, Unavailable, Stale): the
     status the app already holds decides. If that held answer says signed in,
     Sign out shows. If nothing is held, or what is held does not say so, the
-    Token field shows. A signed-in browser never sees the Token field flash
-    on a visit.
+    Token field shows. A browser whose held status says signed in never sees
+    the Token field flash on a visit. A refused read is itself the engine's
+    answer: when the status read is refused, the held status says not signed
+    in from then on, so the Token field shows and stays shown on later visits,
+    until a status read says signed in again. Any other failure leaves what is
+    held as it is. After a session lapses, the first visit once the person has
+    signed in again shows the Token field until the status read lands.
   - **A session that lapses while Sign out shows** is answered by shipped
     behaviour: on a server with sign-in, a refused read names the sign-in
     route, and the app's one client sends the whole page there, asking to
@@ -1782,6 +1788,11 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
       Stale (`SignedInStalePhone`).
   §1.1, §1.3 and §4.2 Button and ListRow follow now; §1.5 follows with the
   build.
+  *Amended 2026-11-28:* the coordinating session, under the operator's
+  delegation ("keep working, unattended, on everything please"), amended the
+  held-answer rule above after the build's review found that a browser once
+  signed in could be left with Sign out and no Token field on a server that no
+  longer signs people in.
 
 ### 2.6 Deferred (not cut)
 Not built in the current screens. The engine still serves what each needs, and

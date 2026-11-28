@@ -123,7 +123,8 @@ export function makeDeps({ fetch: _fetch = globalThis.fetch, deadline = READ_DEA
    */
   const saveCredentials = (form) => send('/api/credentials', 'POST', form);
 
-  /** GET /api/status — the last sync attempt and success, and the data's span. */
+  /** GET /api/status — the last sync attempt and success, the data's span, and whether a sign-in session
+   *  admitted this browser (`signed_in`, ADR 534). */
   const fetchStatus = () => api('/api/status');
 
   /** GET /api/pump-settings — the active pump profile, or `{configured: false}`. */

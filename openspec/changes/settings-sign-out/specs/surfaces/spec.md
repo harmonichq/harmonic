@@ -10,7 +10,9 @@ the whole page to `/auth/sign-out`. The screen SHALL decide "signed in" only fro
 the served `signed_in` being true; absent or false, Settings SHALL show the Token
 field and its Save as before. In Loading, Unavailable and Stale the screen SHALL
 decide from the status the app already holds, showing the Token field when none
-is held.
+is held. When the status read is refused, the status the app holds SHALL say not
+signed in from then on, remembered across visits until a status read says signed
+in again, while any other failure SHALL leave what is held as it is.
 
 #### Scenario: A signed-in browser sees Sign out and no Token field
 
@@ -36,3 +38,10 @@ is held.
 - **GIVEN** the app holds a status answer serving `signed_in` true
 - **WHEN** Settings renders in Loading, Unavailable or Stale
 - **THEN** Sign out shows and the Token field does not
+
+#### Scenario: A refused status read drops a held signed-in answer
+
+- **GIVEN** a browser whose held status says signed in
+- **WHEN** its status read is refused
+- **THEN** Settings shows the Token field and not Sign out
+- **AND** it still does on the next visit before any read lands

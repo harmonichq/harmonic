@@ -20869,6 +20869,11 @@
       "term": "Rise"
     },
     {
+      "kind": "verb",
+      "meaning": "End this browser's sign-in to Harmonic.",
+      "term": "Sign out"
+    },
+    {
       "kind": "noun",
       "meaning": "A new infusion site and cartridge, as the pump logged it.",
       "term": "Site change"
@@ -150756,7 +150761,8 @@
       "last_error_label": "No connection",
       "last_success_at": null,
       "last_written": null,
-      "latest_data_day": "2025-05-25"
+      "latest_data_day": "2025-05-25",
+      "signed_in": false
     },
     "ok": {
       "data_day_count": 84,
@@ -150767,7 +150773,8 @@
       "last_error_label": null,
       "last_success_at": null,
       "last_written": null,
-      "latest_data_day": "2025-05-25"
+      "latest_data_day": "2025-05-25",
+      "signed_in": false
     }
   }
 }

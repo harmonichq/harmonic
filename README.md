@@ -237,7 +237,8 @@ authorization_policies:
 Anyone else the provider lets through can read the wearer's record. One
 Harmonic serves one wearer.
 
-**Signing out.** `/auth/sign-out` always ends Harmonic's session, even while the
+**Signing out.** A signed-in browser's Settings shows Sign out in place of the
+Token field. `/auth/sign-out` always ends Harmonic's session, even while the
 provider cannot be reached. Authelia lists no
 end-session endpoint, so its own session stays alive: opening Harmonic again
 signs you straight back in, without the password, until Authelia's session ends.

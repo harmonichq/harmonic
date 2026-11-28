@@ -601,6 +601,9 @@ test(`the live adapter serves each tab's model from the ${CASE} store`, async (t
 
   await t.test('Settings', async () => {
     await Promise.all(['status', 'account', 'pump'].map((part) => live.settings.read(part)));
+    // The QA serve has no sign-in: the served fact is present and false, and the model reads it (ADR 534).
+    assert.equal(live.answers.status.ok.signed_in, false);
+    assert.equal(settings.signedIn(null), false);
     const source = values(settings.tandemSource(null, live.accountState()));
     assert.equal(source.account.configured, false);
     assert.equal(source.data.days, expected.settings.days);

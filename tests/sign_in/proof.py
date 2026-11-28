@@ -14,9 +14,9 @@ cookie value is printed.
 * ``discovery`` prints what the discovery document lists. It never fails.
 * ``prove`` fails unless a data endpoint refuses a caller with no session naming
   the sign-in route; a sign-in started from the Day tab lands back on it and the
-  data endpoint answers the session; a callback whose state was tampered with is
-  refused with the library's state-mismatch error and leaves no session; and
-  Harmonic's sign-out ends its session. Whether the next sign-in asks for the
+  data endpoint answers the session, saying ``signed_in`` true; a callback whose
+  state was tampered with is refused with the library's state-mismatch error and
+  leaves no session; and Harmonic's sign-out ends its session. Whether the next sign-in asks for the
   password again is printed and never fails it.
 """
 
@@ -163,6 +163,11 @@ def prove(settings: dict) -> int:
               f"{answer.status_code} with the session ({', '.join(sorted(answer.json()))})")
     else:
         failures.append(f"sign-in: landed on {outcome.landed}, {DATA_ENDPOINT} answered {answer.status_code}")
+    signed_in = answer.json().get("signed_in") if answer.status_code == 200 else None
+    if signed_in is True:
+        print(f"PASS signed in, as the status read says: GET {DATA_ENDPOINT} answered signed_in true")
+    else:
+        failures.append(f"signed in: {DATA_ENDPOINT} answered signed_in {json.dumps(signed_in)}, not true")
 
     print("tampered callback:")
     browser.forget_app()

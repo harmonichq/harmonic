@@ -32,7 +32,11 @@ step.
 ## ADR 534 — The app reads one served boolean and re-derives nothing
 
 **Decision.** `/api/status` serves `signed_in`, true only when a sign-in session
-admitted the request. The settings model reads it (`signedIn`) from the status
+admitted the request. A request that carries a valid session is signed in whether
+or not it also carries the token: a browser that kept an old token and then signed
+in is a signed-in browser. A request with the token and no valid session is not.
+The status route asks the sign-in module the one question the caller check
+already asks it, and adds no second check. The settings model reads it (`signedIn`) from the status
 answer the screen already reads for the sync state, and only `true` counts:
 absent or false draws the Token field.
 
@@ -50,7 +54,11 @@ without sign-in, shows Settings exactly as locked.
 
 **Decision.** In Loading, Unavailable and Stale, Settings reads the status the
 app already holds: if it says signed in, Sign out shows; if nothing is held, or
-what is held does not say so, the Token field shows.
+what is held does not say so, the Token field shows. A refused status read is
+itself the engine's answer: from then on the held status says not signed in,
+and that is remembered across visits until a status read says signed in again.
+Any other failure (the server unreachable, a timeout, a 5xx) leaves what is
+held as it is.
 
 **Why.** The app keeps its last answers between visits (`memory.js`), so a
 signed-in person's held status says so from the first frame. Drawing the Token
@@ -60,6 +68,10 @@ the locked default, the control a refused browser needs. A held answer that has
 gone stale because the session lapsed is corrected by the refusal itself: the
 one client follows a refusal naming the sign-in route to sign in (ADR 534, the
 app follows a refusal to sign in), so a lapsed browser does not sit on Sign out.
+
+**Consequences.** A session that lapses on a sign-in server shows the Token
+field for the moment before the client sends the page to sign in, and again on
+the first visit after signing back in, until the status read lands.
 
 ## ADR 534 — The signed-out answer stays as shipped
 

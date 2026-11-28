@@ -1094,6 +1094,16 @@ test('Settings reads no guidance, and its root resolves once the status has land
   assert.deepEqual(live.answers.settings.pump_settings.wearer, { configured: false });
 });
 
+test('a status read that says signed in is the status the adapter holds (ADR 534)', async () => {
+  const fake = fakeClient();
+  fake.client.fetchStatus = () => Promise.resolve({ last_attempt_at: null, last_success_at: null, last_error: null,
+    signed_in: true });
+  const live = createLive({ client: fake.client, glossary: [] });
+  assert.equal(live.answers.status.ok.signed_in, undefined, 'nothing is held before the read');
+  await live.settings.read('status');
+  assert.equal(live.answers.status.ok.signed_in, true);
+});
+
 test('Retry on a Settings part reads only that part again', async () => {
   const fake = fakeClient();
   const live = createLive({ client: fake.client, glossary: [] });
@@ -1339,6 +1349,71 @@ test('a remembered Settings part and a picked day draw at once after a refresh',
   const refreshed = createLive({ client: fakeClient().client, glossary: [], memory: createMemory({ storage, build: 'build-1', token: () => 'token-a' }) });
   assert.equal(refreshed.remembered('settings account'), true);
   assert.ok(refreshed.answers.day.days['2026-01-05'].model_view);
+});
+
+test('a held signed-in status is drawn on the next visit before the engine answers (ADR 534)', async () => {
+  // A signed-in browser holds no token.
+  const { storage, memory, holder } = browser();
+  holder.token = null;
+  const fake = fakeClient();
+  fake.client.fetchStatus = () => Promise.resolve({ last_attempt_at: null, last_success_at: null, last_error: null,
+    signed_in: true });
+  await createLive({ client: fake.client, glossary: [], memory }).settings.read('status');
+
+  const refreshed = createLive({ client: fakeClient().client, glossary: [],
+    memory: createMemory({ storage, build: 'build-1', token: () => null }) });
+  assert.equal(refreshed.remembered('settings status'), true);
+  assert.equal(refreshed.answers.status.ok.signed_in, true, 'held before any read');
+});
+
+/** A browser holding no token, whose held status says signed in: one status read that said so has landed. */
+async function heldSignedIn() {
+  const { storage, memory, holder } = browser();
+  holder.token = null;
+  const fake = fakeClient();
+  fake.client.fetchStatus = () => Promise.resolve({ last_attempt_at: null, last_success_at: null, last_error: null,
+    signed_in: true });
+  await createLive({ client: fake.client, glossary: [], memory }).settings.read('status');
+  const again = () => createMemory({ storage, build: 'build-1', token: () => null });
+  return { again };
+}
+
+/** A client whose status read fails with `error`. */
+function failingStatus(error) {
+  const fake = fakeClient();
+  fake.client.fetchStatus = () => Promise.reject(error);
+  return fake.client;
+}
+
+test('a refused status read drops a held signed-in answer, and the next visit holds not signed in (ADR 534)', async () => {
+  const { again } = await heldSignedIn();
+  const live = createLive({ client: failingStatus(refusal(401)), glossary: [], memory: again() });
+  assert.equal(live.answers.status.ok.signed_in, true, 'held before the read');
+  await assert.rejects(live.settings.read('status'), (error) => error.status === 401, 'the refusal still rejects');
+  assert.equal(live.answers.status.ok.signed_in, false);
+
+  const next = createLive({ client: fakeClient().client, glossary: [], memory: again() });
+  assert.equal(next.answers.status.ok.signed_in, false, 'held before any read');
+});
+
+test('a status read that cannot reach the engine, or fails on it, leaves a held signed-in answer (ADR 534)', async () => {
+  for (const error of [refusal(null), refusal(500)]) {
+    const { again } = await heldSignedIn();
+    const live = createLive({ client: failingStatus(error), glossary: [], memory: again() });
+    await assert.rejects(live.settings.read('status'));
+    assert.equal(live.answers.status.ok.signed_in, true, `after a ${error.status ?? 'network'} failure`);
+    const next = createLive({ client: fakeClient().client, glossary: [], memory: again() });
+    assert.equal(next.answers.status.ok.signed_in, true, `remembered after a ${error.status ?? 'network'} failure`);
+  }
+});
+
+test('a refused status read in a browser that holds no status draws as before: no sync attempt, not signed in (ADR 534)', async () => {
+  const { memory } = browser();
+  const live = createLive({ client: failingStatus(refusal(401)), glossary: [], memory });
+  const before = { ...live.answers.status.ok };
+  await assert.rejects(live.settings.read('status'));
+  assert.deepEqual(live.answers.status.ok, { ...before, signed_in: false });
+  assert.equal(live.remembered('settings status'), false, 'a refusal lands no Settings part');
 });
 
 test('a refresh draws Changes\' comparison from memory, kept to what the screen draws (#524)', async () => {

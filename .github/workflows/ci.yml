@@ -377,7 +377,8 @@ jobs:
             sleep 1
           done
           echo
-          docker stats --no-stream --format 'observed: idle memory at start {{.MemUsage}}' authelia
+          docker stats --no-stream --format 'observed: idle memory at start {{.MemUsage}}' authelia ||
+            echo "observed: idle memory at start could not be observed: docker stats exited $?"
       - name: Start the relying party
         if: steps.scope.outputs.run == 'true'
         run: |
@@ -388,7 +389,8 @@ jobs:
             sleep 1
           done
           uv run --frozen --extra api --with authlib==1.9.10 --with itsdangerous==2.2.0 python -c \
-            'import importlib.metadata as m; print("versions:", *(f"{p} {m.version(p)}" for p in ("authlib", "itsdangerous", "httpx", "fastapi", "starlette")))'
+            'import importlib.metadata as m; print("versions:", *(f"{p} {m.version(p)}" for p in ("authlib", "itsdangerous", "httpx", "fastapi", "starlette")))' ||
+            echo "observed: library versions could not be observed: exit $?"
       - name: Read the discovery document
         if: steps.scope.outputs.run == 'true'
         run: uv run --frozen --extra api python -m tests.sign_in.proof "$PROOF/proof.json" discovery
@@ -399,22 +401,31 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         run: |
           source "$PROOF/start-authelia.sh"
+          # Observations only: a step that cannot be made is printed, never failed.
           ready() {
             for _ in $(seq 60); do
-              curl --silent --fail --cacert "$PROOF/ca.crt" https://auth.example.com:9091/api/health >/dev/null && return
+              curl --silent --fail --cacert "$PROOF/ca.crt" https://auth.example.com:9091/api/health >/dev/null && return 0
               sleep 1
             done
+            return 1
           }
-          docker stats --no-stream --format 'observed: memory after the sign-ins {{.MemUsage}}' authelia
-          docker restart authelia >/dev/null && ready
-          uv run --frozen --extra api python -m tests.sign_in.proof "$PROOF/proof.json" subject \
-            --against "$PROOF/subject" --label "after a restart on the same storage"
-          docker logs authelia > "$PROOF/authelia-first.log" 2>&1
-          docker rm --force authelia >/dev/null
+          docker stats --no-stream --format 'observed: memory after the sign-ins {{.MemUsage}}' authelia ||
+            echo "observed: memory after the sign-ins could not be observed: docker stats exited $?"
+          if docker restart authelia >/dev/null && ready; then
+            uv run --frozen --extra api python -m tests.sign_in.proof "$PROOF/proof.json" subject \
+              --against "$PROOF/subject" --label "after a restart on the same storage"
+          else
+            echo "observed: the subject after a restart on the same storage could not be observed: Authelia did not answer its health check within 60 s"
+          fi
+          docker logs authelia > "$PROOF/authelia-first.log" 2>&1 || true
+          docker rm --force authelia >/dev/null || true
           sudo rm -f "$PROOF"/data/db.sqlite3*
-          start && ready
-          uv run --frozen --extra api python -m tests.sign_in.proof "$PROOF/proof.json" subject \
-            --against "$PROOF/subject" --label "after its storage was wiped"
+          if start && ready; then
+            uv run --frozen --extra api python -m tests.sign_in.proof "$PROOF/proof.json" subject \
+              --against "$PROOF/subject" --label "after its storage was wiped"
+          else
+            echo "observed: the subject after its storage was wiped could not be observed: Authelia did not answer its health check within 60 s"
+          fi
       # Stopping the relying party releases its uv run's hold on the uv cache,
       # which setup-uv's post-job prune otherwise waits on until it times out.
       - name: Stop the relying party, and show its and Authelia's logs

@@ -103,7 +103,15 @@ class Browser:
                 target = urlunsplit(parts._replace(query=urlencode(query, doseq=True)))
                 print("       state tampered before the callback", flush=True)
             response = self.hop("GET", target)
-        raise SystemExit(f"sign-in did not settle within {MAX_HOPS} hops")
+        raise RuntimeError(f"sign-in did not settle within {MAX_HOPS} hops")
+
+
+def observe(what: str, step) -> None:
+    """Run one observation-only step; one that cannot be made is printed, never raised."""
+    try:
+        step()
+    except Exception as error:
+        print(f"  observed: {what} could not be observed: {type(error).__name__}: {error}", flush=True)
 
 
 def whoami(browser: Browser) -> httpx.Response:
@@ -118,16 +126,20 @@ def names_user(response: httpx.Response, username: str) -> bool:
 
 def discovery(settings: dict) -> int:
     url = f"{settings['issuer']}/.well-known/openid-configuration"
-    document = httpx.get(url, verify=ssl.create_default_context(cafile=settings["ca_file"]), timeout=30).json()
     print(f"discovery document ({url}):")
-    for key in ("issuer", "authorization_endpoint", "token_endpoint", "userinfo_endpoint", "jwks_uri",
-                "grant_types_supported", "code_challenge_methods_supported",
-                "id_token_signing_alg_values_supported", "token_endpoint_auth_methods_supported",
-                "scopes_supported", "claims_supported"):
-        print(f"  {key}: {json.dumps(document.get(key))}")
-    print(f"  end_session_endpoint listed: {'end_session_endpoint' in document}"
-          f" ({json.dumps(document.get('end_session_endpoint'))})")
-    print(f"  other endpoints: {json.dumps(sorted(k for k in document if k.endswith('_endpoint')))}")
+
+    def read() -> None:
+        document = httpx.get(url, verify=ssl.create_default_context(cafile=settings["ca_file"]), timeout=30).json()
+        for key in ("issuer", "authorization_endpoint", "token_endpoint", "userinfo_endpoint", "jwks_uri",
+                    "grant_types_supported", "code_challenge_methods_supported",
+                    "id_token_signing_alg_values_supported", "token_endpoint_auth_methods_supported",
+                    "scopes_supported", "claims_supported"):
+            print(f"  {key}: {json.dumps(document.get(key))}")
+        print(f"  end_session_endpoint listed: {'end_session_endpoint' in document}"
+              f" ({json.dumps(document.get('end_session_endpoint'))})")
+        print(f"  other endpoints: {json.dumps(sorted(k for k in document if k.endswith('_endpoint')))}")
+
+    observe("the discovery document", read)
     return 0
 
 
@@ -137,7 +149,8 @@ def prove(settings: dict, record: Path) -> int:
     failures = []
 
     print("who am I before signing in:")
-    print(f"  observed: {whoami(browser).status_code} (expected 401)")
+    observe("who am I before signing in",
+            lambda: print(f"  observed: {whoami(browser).status_code} (expected 401)"))
 
     print("round trip:")
     outcome = browser.sign_in()
@@ -160,23 +173,27 @@ def prove(settings: dict, record: Path) -> int:
     else:
         failures.append(f"tampered callback: {tampered.response.status_code} {tampered.response.text[:200]}")
 
+    def sign_in_again() -> None:
+        browser.forget_app()
+        again = browser.sign_in()
+        print(f"  observed: asked for the password again: {again.prompted}; "
+              f"who am I names the user: {names_user(whoami(browser), username)}")
+
+    def authelia_sign_out() -> None:
+        logout = browser.hop("POST", f"{browser.issuer}/api/logout", json={})
+        print(f"       Authelia logout answered: {logout.text[:200]}")
+        sign_in_again()
+
+    def app_sign_out() -> None:
+        browser.hop("POST", f"{browser.app}/sign-out")
+        print(f"  observed: who am I after it: {whoami(browser).status_code} (expected 401)")
+
     print("second sign-in with only the app's cookie gone:")
-    browser.forget_app()
-    again = browser.sign_in()
-    print(f"  observed: asked for the password again: {again.prompted}; "
-          f"who am I names the user: {names_user(whoami(browser), username)}")
-
+    observe("a second sign-in with only the app's cookie gone", sign_in_again)
     print("Authelia's own sign-out, then the app's cookie gone:")
-    logout = browser.hop("POST", f"{browser.issuer}/api/logout", json={})
-    print(f"       Authelia logout answered: {logout.text[:200]}")
-    browser.forget_app()
-    after = browser.sign_in()
-    print(f"  observed: asked for the password again: {after.prompted}; "
-          f"who am I names the user: {names_user(whoami(browser), username)}")
-
+    observe("a sign-in after Authelia's own sign-out", authelia_sign_out)
     print("the app's own sign-out:")
-    browser.hop("POST", f"{browser.app}/sign-out")
-    print(f"  observed: who am I after it: {whoami(browser).status_code} (expected 401)")
+    observe("the app's own sign-out", app_sign_out)
 
     for failure in failures:
         print(f"FAIL {failure}")
@@ -184,15 +201,19 @@ def prove(settings: dict, record: Path) -> int:
 
 
 def subject(settings: dict, against: Path, label: str) -> int:
-    browser = Browser(settings)
     print(f"sign-in {label}:")
-    browser.sign_in()
-    answer = whoami(browser)
-    if not names_user(answer, settings["username"]):
-        print(f"  observed: the sign-in {label} did not complete")
-        return 0
-    before, now = against.read_text(), answer.json()["sub"]
-    print(f"  observed: subject {label}: {'the same' if now == before else 'different'} ({before} then {now})")
+
+    def compare() -> None:
+        browser = Browser(settings)
+        browser.sign_in()
+        answer = whoami(browser)
+        if not names_user(answer, settings["username"]):
+            print(f"  observed: the sign-in {label} did not complete")
+            return
+        before, now = against.read_text(), answer.json()["sub"]
+        print(f"  observed: subject {label}: {'the same' if now == before else 'different'} ({before} then {now})")
+
+    observe(f"the subject {label}", compare)
     return 0
 
 

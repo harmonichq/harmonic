@@ -151,11 +151,10 @@ theory, from the facts above:
 - Whether a post titled "Important Announcement: The Future of Authelia" exists.
   The blog index (https://www.authelia.com/blog/) and the first page of the
   project's discussions do not list it.
-- Authelia: memory footprint, which Authorization header schemes the proxy
-  strategy accepts, and its default 302-versus-401 choice. Its OIDC introduction
-  page (https://www.authelia.com/integration/openid-connect/introduction/) lists
-  the `client_credentials` grant as supported and no logout or end-session
-  endpoint; both were read from a summarised part of that long page.
+- Authelia: which Authorization header schemes the proxy strategy accepts, and
+  its default 302-versus-401 choice. (Its memory footprint, the
+  `client_credentials` grant and the missing end-session endpoint were settled
+  in CI; see "Observed in CI".)
 - authentik: the official blueprint schema for the OAuth2 provider model, the
   Terraform resource list, and organisations support.
 - Keycloak's licence and the version that introduced Organizations. Zitadel
@@ -233,3 +232,84 @@ theory, from the facts above:
 63. https://docs.goauthentik.io/add-secure-apps/providers/proxy/server_caddy/
 64. https://oauth2-proxy.github.io/oauth2-proxy/configuration/overview
 65. https://datatracker.ietf.org/doc/draft-ietf-oauth-browser-based-apps/
+
+## Observed in CI
+
+Observed 2026-11-28 by the `sign-in` job on pull request #684, run
+https://github.com/harmonichq/harmonic/actions/runs/46103487140 (job 140851020100),
+commit 2d7d9484. The first run, 46102885070 on bc036b55, observed the same in
+every bullet; only its post-job cache cleanup failed. Everything below is from
+the green run's log unless it says "theory:".
+
+- **Image and libraries.** `ghcr.io/authelia/authelia:4.39.28@sha256:bd97cff4fcbf715b5ff1f9ae286afbe6033afce385302520b0368122d43a6f54`
+  (v4.39.28, the latest release on 2026-11-27). Authlib 1.9.10, itsdangerous
+  2.2.0, httpx 0.28.1, FastAPI 0.138.2, Starlette 1.3.1, Python 3.14.4. Authlib
+  warns at import that its httpx support is deprecated in favour of `httpx2`.
+- **Discovery document.** Issuer `https://auth.example.com:9091`. Endpoints:
+  authorization `/api/oidc/authorization`, token `/api/oidc/token`, userinfo
+  `/api/oidc/userinfo`, JWKS `/jwks.json`, plus device authorization,
+  introspection, pushed authorization request and revocation. Grant types:
+  `authorization_code`, `implicit`, `client_credentials`, `refresh_token` and
+  the device code grant. PKCE methods: `S256` only. ID token signing algorithms:
+  the HS, RS, ES and PS families, Ed25519/EdDSA and ML-DSA-44/65/87. **No
+  `end_session_endpoint` is listed.**
+- **What Authelia requires, and how each is supplied.** Four random secrets,
+  each read from a file named by an environment variable:
+  `session.secret` (`AUTHELIA_SESSION_SECRET_FILE`), `storage.encryption_key`
+  (`AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE`),
+  `identity_validation.reset_password.jwt_secret`
+  (`AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET_FILE`) and
+  `identity_providers.oidc.hmac_secret`
+  (`AUTHELIA_IDENTITY_PROVIDERS_OIDC_HMAC_SECRET_FILE`). An RSA signing key
+  inline at `identity_providers.oidc.jwks[].key` (no file variable is
+  documented for it). A TLS key and certificate at `server.tls.key` and
+  `server.tls.certificate`. The user's password as an argon2 digest in the
+  users file, and the client secret as a pbkdf2-sha512 digest at
+  `identity_providers.oidc.clients[].client_secret`, both made by the image's
+  own `authelia crypto hash generate`. `authelia config validate` passed this
+  configuration with one warning: with no access-control rules, the
+  `default_policy` of `one_factor` applies to all requests.
+- **Plain HTTP and localhost.** Both refused by `authelia config validate`
+  (exit 1). For an `http://` address: "option 'authelia_url' does not have a
+  secure scheme". For `localhost` as the cookie domain: "option 'domain' is not
+  a valid cookie domain: must have at least a single period or be an ip
+  address". So the job serves Authelia over TLS on `auth.example.com:9091`,
+  mapped to 127.0.0.1 in the runner's hosts file, with a certificate from a CA
+  generated per run. The relying party itself runs on plain
+  `http://127.0.0.1:8000`, and Authelia accepted that redirect URI.
+- **The round trip.** App sign-in 302 → authorization 303 to Authelia's portal
+  → `POST /api/firstfactor` 200 with the username, password and the portal's
+  `flow`/`flow_id` → authorization again 303 to the app's callback → callback
+  303 → "who am I" 200 naming `proof-user`. With `consent_mode: implicit` no
+  consent step appeared. The client's `authorization_policy: one_factor` was
+  enough; no second factor was asked for.
+- **Claims and subject.** The ID token carries `amr` (`pwd`, `kba`), `at_hash`,
+  `aud`, `auth_time`, `azp`, `exp`, `iat`, `iss`, `jti`, `nonce` and `sub`, and
+  **no** `preferred_username`, `name` or `email`. The userinfo endpoint returns
+  `email`, `email_verified`, `name`, `preferred_username`, `rat`, `sub` and
+  `updated_at`, so the username comes from userinfo. The subject is a UUID
+  (`5cc741f4-…` in this run). It stayed the same after Authelia restarted on
+  the same storage, and was **different** (`c3f2b9a1-…`) after the storage was
+  wiped. theory: the subject is minted in the storage, not derived from the
+  username, so losing the SQLite file re-identifies every user.
+- **Tampered state.** A callback with a tampered `state` was refused 400 by the
+  library before any token exchange: `MismatchingStateError`, error
+  `mismatching_state`, "CSRF Warning! State not equal in request and response."
+- **Trusting Authelia's certificate.** Authlib takes a CA bundle through
+  `client_kwargs={"verify": ssl.create_default_context(cafile=…)}`. It passes
+  `client_kwargs` to every HTTP client it builds, and discovery, JWKS, token and
+  userinfo calls all verified against the generated CA.
+- **Second sign-in, only the app's cookie gone.** Completed with no password
+  prompt: authorization went straight back to the callback on Authelia's own
+  session.
+- **Authelia's sign-out.** `POST /api/logout` answered
+  `{"status":"OK","data":{"safeTargetURL":false}}`. The next sign-in prompted
+  for the password again, so it ends Authelia's session. The app's own
+  sign-out ended only the app's session: "who am I" answered 401.
+- **Memory.** 65.45 MiB idle right after start; 194.3 MiB after the four
+  sign-ins of the prove step (`docker stats`).
+
+Settled here, and moved out of "Not verified": Authelia's memory footprint, and
+that it supports the `client_credentials` grant and lists no end-session
+endpoint. Still not verified: whether Authlib checks `iss` and `aud` itself.
+This run did not present a token with a wrong issuer, audience or nonce.

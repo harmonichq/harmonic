@@ -2415,19 +2415,6 @@ a direct entry.
 - **THEN** Day shows the day it was on, offers no "Opened from" return, and Log
   carbs is open over it
 
-### Requirement: The Log carbs header names the reader's local date and time
-
-The Log carbs utility's header SHALL name the reader's local wall-clock date and
-time, both taken from one local wall-clock reading.
-
-#### Scenario: A local evening keeps its own date
-
-- **GIVEN** the reader's local time is 22:45 on Jun 29 while the UTC date is
-  already Jun 30
-- **WHEN** the Log carbs utility opens
-- **THEN** its header reads `at Jun 29 · 22:45`
-- **AND** it names neither the UTC date nor the UTC time
-
 ### Requirement: The served active change leads every plain arrival to Changes
 
 A plain arrival to Changes is any arrival that asks neither for the Plan
@@ -4316,10 +4303,14 @@ Focus pill.
 ### Requirement: The Focus button shows only where the engine would start one
 
 Every Focus button on the Queue and the drill-down SHALL render only while
-`GET /api/focus` serves `admission.focus_pin.available` as true, and a cause
-card's only while its served cause is `pinnable`. The card of the active
-Focus SHALL show its pill. Nothing SHALL explain an absent button, and a cause
-card's head SHALL keep the button's height in every state.
+`GET /api/focus` serves `admission.focus_pin.available` as true. A Pattern
+card's SHALL render only while the same answer lists that Pattern among its
+`pinnable_patterns`, and a cause card's only while that Pattern's listed
+`levers` include the cause (ADR 666): the list is the pin's own admission, so a
+button is drawn exactly where a Focus would start. A habit card's SHALL render
+as before. The card of the active Focus SHALL show its pill. Nothing SHALL
+explain an absent button, and a cause card's head SHALL keep the button's
+height in every state.
 
 #### Scenario: No button while a change is watched
 
@@ -4330,11 +4321,19 @@ card's head SHALL keep the button's height in every state.
   other card shows its chart and, on the Queue, Snooze (on the phone, the
   card's swipe; on desktop, its text action)
 
-#### Scenario: A cause the engine will not focus has no button
+#### Scenario: A Pattern that is not ready offers no Focus
 
 - **GIVEN** the `pattern-correction-collapse` QA case, whose Lows after
-  correcting highs serves Correction on active insulin as `pinnable` and
-  Correction stacking as not
+  correcting highs is withheld, so the Focus list names no Pattern
+- **WHEN** its Queue card and its drill-down render
+- **THEN** neither the card nor any cause card offers Focus, and each cause
+  card's head keeps the button's height
+
+#### Scenario: A cause the engine will not focus has no button
+
+- **GIVEN** a ready Lows after correcting highs whose Focus list names
+  Correction on active insulin and not Correction stacking, whose one stacked
+  pair is too few for the habit
 - **WHEN** its drill-down renders
 - **THEN** Correction on active insulin's card offers Focus and Correction
   stacking's card offers none, with its head at the same height
@@ -4433,16 +4432,20 @@ as refused. While any refused write is held, the transient bar SHALL read "Not
 saved" with Retry, outranking every other bar the Queue shows. Retry SHALL send
 every held refused write again, in order, each on a fresh guidance read. A held
 refusal SHALL be dropped when its write saves, or when the engine answers that
-its subject is no longer served (404). A refused write SHALL NOT be held
-when the person made its own Undo on its subject after it: a Restore for a
-Snooze and a Snooze for a Restore, an Undo for a Done and a Done for an Undo.
-A Done made after its refused Undo SHALL NOT be sent. Any other later write
-SHALL leave a refusal held. A Retry's re-send SHALL NOT count as a later write. A Restore, or an
-Undo of a Done, whose subject's earlier Snooze or Done was refused SHALL NOT be
-sent, since there is nothing left to undo. The writes in flight and the
-refused ones SHALL be kept by the live adapter, not the screen, so an item
-whose write is in flight is drawn as that write will leave it, and a held
-refusal keeps its bar, across a tab change.
+its subject is no longer served (404). A write the engine refused outright, with
+a refusal that is not a conflict (a 4xx other than 409), SHALL be dropped when
+the person makes any later write after the refusal, and when its Retry is
+refused outright again, since sending it again cannot save it (ADR 666). A
+refused write SHALL NOT be held when the person made its own Undo on its
+subject after it: a Restore for a Snooze and a Snooze for a Restore, an Undo
+for a Done and a Done for an Undo. A Done made after its refused Undo SHALL NOT
+be sent. Any other later write SHALL leave a refused conflict or a failed write
+held. A Retry's re-send SHALL NOT count as a later write. A Restore, or an Undo
+of a Done, whose subject's earlier Snooze or Done was refused SHALL NOT be
+sent, since there is nothing left to undo. The writes in flight and the refused
+ones SHALL be kept by the live adapter, not the screen, so an item whose write
+is in flight is drawn as that write will leave it, and a held refusal keeps its
+bar, across a tab change.
 
 #### Scenario: The second of two snoozes is refused
 
@@ -4496,6 +4499,16 @@ refusal keeps its bar, across a tab change.
 - **THEN** the item is in Snoozed, no refusal is held, and Retry never
   restores it
 
+#### Scenario: A write refused outright clears at the next write
+
+- **GIVEN** a held Focus the engine refused outright (400, not ready), not as a
+  conflict
+- **WHEN** the person then snoozes another item and the engine saves it
+- **THEN** the refusal is dropped and the bar reads "Snoozed until <date>" with
+  Undo
+- **AND** when instead the person presses Retry and the engine refuses it
+  outright again, the refusal is dropped and the bar leaves
+
 ### Requirement: A Queue write redraws the Queue without waiting on Changes
 
 A Queue write SHALL resolve once the Queue's own answers (the guidance, the
@@ -4525,12 +4538,23 @@ flight when the write starts SHALL read again rather than land its answer.
 
 A Prompt answer SHALL move the Day screen's badge and its Lows and Rises
 counts at once, by the answers in flight, and SHALL resolve once the Prompts
-are read again, when the counts are the served ones. Another tab's Day badge
-SHALL move when the Prompts land. The live adapter SHALL hold the day on
-screen as the day it last read for the Day screen. The answer SHALL be
-followed by a read of that day alone. Every other day visited this session
-SHALL be dropped and read again when it is next shown, drawing its loading
-state until then, never its answer from before the Prompt answer.
+are read again, when the counts are the served ones. The live adapter SHALL
+hold each answer from when it is made until a Prompts read begun after it was
+saved, and a refused answer, with its prompt, until it is sent again, so that
+leaving the Prompts or the tab loses none and a saved answer never reads as
+unanswered (ADR 677). An answer SHALL be held by its Prompt's identity, its
+detector and anchor, so that a low and a rise at one anchor are held apart.
+Each answer SHALL be sent as it is made, and the grams typed after a Yes as
+they are entered, so that one sent outlives the page. Only the newest read
+begun of the Prompts, or of a day, SHALL draw what it serves; an older read
+landing after it SHALL change nothing. The Prompts SHALL be read again once no answer is in
+flight, once for every answer made meanwhile, and each of those answers SHALL
+resolve then. Another tab's Day badge SHALL move when the Prompts land. The
+live adapter SHALL hold the day on screen as the day it last read for the Day
+screen. The answers SHALL be followed by a read of that day alone. Every other
+day visited this session SHALL be dropped and read again when it is next
+shown, drawing its loading state until then, never its answer from before the
+Prompt answer.
 
 #### Scenario: Answering a Prompt with three days visited
 
@@ -4548,6 +4572,25 @@ state until then, never its answer from before the Prompt answer.
 - **WHEN** the engine refuses the answer
 - **THEN** the card is back, and the badge and the count read as served, with
   "Not saved" and Retry
+
+#### Scenario: Answers made row after row, then Back
+
+- **GIVEN** the Lows, with two lows, and an engine that answers neither yet
+- **WHEN** the person answers the first, goes Back to Day, opens the Lows
+  again and answers the other
+- **THEN** the Lows open on the other low, never the one being saved, and both
+  answers are sent, one each
+- **AND** the Prompts are read again once, after both are answered
+- **WHEN** the engine refuses the second
+- **THEN** its low is back in the count, and Day's bar reads "Not saved" with
+  Retry, which sends it again
+
+#### Scenario: Two reads of the Prompts land out of order
+
+- **GIVEN** two lows answered one after the other, each saved while the
+  Prompts read after the one before is in flight
+- **WHEN** the later read lands first, then the earlier one
+- **THEN** both lows stay answered, and neither is asked again
 
 ### Requirement: On the phone an open Queue card swipes to Snooze and closes to its row
 
@@ -4835,3 +4878,217 @@ route SHALL be handled as it was. No screen SHALL gain or lose an element.
 - **GIVEN** a server with a token and no sign-in
 - **WHEN** a read is refused
 - **THEN** the app shows what it showed before this change, and does not navigate
+
+### Requirement: Log carbs stamps an entry on the pump's wall clock
+
+Each time Log carbs opens, the app SHALL read the server's clock of record afresh
+and SHALL stamp the entry's date, and its time unless one was picked, from that
+clock as Save is pressed, never from the browser's zone. Save SHALL stay held
+until that clock is read. When it cannot be read, the Time row SHALL show
+Unavailable with Retry and Save SHALL stay held until a Retry reads it. The
+entry's header SHALL read "Log carbs", and its Time row Now or the picked time.
+
+#### Scenario: A browser in another zone logs on the pump's date and time
+
+- **GIVEN** the pump's wall clock reads 05:06 on Mar 4 while the browser's zone
+  reads another date and hour
+- **WHEN** the reader opens Log carbs, types an amount and presses Save
+- **THEN** the entry is sent at Mar 4 05:06
+
+#### Scenario: Save waits for the clock
+
+- **GIVEN** the reader opened Log carbs and typed an amount
+- **WHEN** the clock read has not answered
+- **THEN** Save is held
+- **AND** once it answers, Save stamps the entry from the served clock
+
+#### Scenario: A clock that cannot be read is never guessed
+
+- **GIVEN** the clock read fails as Log carbs opens
+- **THEN** the Time row shows Unavailable with Retry and Save is held
+- **AND** after a Retry that reads it, Save stamps the entry from the served clock
+
+### Requirement: Every drill-down goes back and forward through history
+
+The Queue's drill-downs, Changes' Previous, and Settings' Tandem Source, Pump
+profile and Glossary SHALL each open with one history entry at the tab's own
+address, marked with which drill-down it is (ADR 594, ADR 669). The drill-down's
+"‹ Parent" and the platform's Back SHALL both return to the tab's own screen; a
+Back from another tab onto the entry SHALL open that drill-down as it was; a
+Forward onto the entry SHALL open that drill-down again, unless it has nothing
+left to show, when it SHALL leave at once to the tab's own screen; and a reload
+SHALL land on the tab.
+
+#### Scenario: Back from Previous stays on Changes
+
+- **GIVEN** Changes with Previous open
+- **WHEN** the person goes Back, by the platform's gesture or "‹ Changes"
+- **THEN** Changes shows its own screen, at the same address
+
+#### Scenario: Forward reopens a Settings drill-down
+
+- **GIVEN** Settings, after Glossary was opened and the person went Back
+- **WHEN** the person goes Forward
+- **THEN** Glossary shows again under "‹ Settings"
+
+#### Scenario: Forward reopens the Queue's drill-down
+
+- **GIVEN** the Queue, after a Pattern's drill-down was left with Back
+- **WHEN** the person goes Forward
+- **THEN** that Pattern's drill-down shows again with its causes
+
+#### Scenario: Forward onto an emptied drill-down leaves it
+
+- **GIVEN** the Queue, after Snoozed was left with Back and its last item was restored
+- **WHEN** the person goes Forward
+- **THEN** the Queue shows its own screen, not an empty Snoozed
+
+### Requirement: Every story meets the keyboard and accessibility prechecks
+
+The Storybook gate SHALL walk every component and screen story with the keyboard,
+at the width its frame draws it, and SHALL fail a story that breaks any of these:
+everything that responds to a tap has a role and is reached by Tab, and every
+Tab stop is a visible control; each element Tab reaches looks different focused;
+every control and every exposed graphic has an accessible name that reads as
+words, and a tab or a button of a toggle group exposes its state; Tab has no
+positive tabindex and never runs back against reading order within a region; a
+sheet or popover, phone or desktop, is opened from a control that declares it,
+takes focus when it opens, keeps Tab and Shift+Tab inside it while open, closes on
+Escape and returns focus to its trigger (or, when closing takes its trigger away,
+to the nearest heading still shown), and is marked modal exactly when nothing
+beside it takes a tap; focus never lands on a control an open dialog covers; a
+status's control shown with an open dialog is in its Tab cycle; on a phone-width frame
+every control takes a tap 44 px across through its centre, and at any width a
+control pinned over a scrolling page takes its own taps; a status the app raises
+on its own is in a live region. Once per run, every text ink SHALL hold 4.5:1 on every ground
+the components draw on, and the focus ring and the glucose band fills 3:1. A
+story may skip a criterion only through the precheck's own allowlist, which
+states the reason.
+
+#### Scenario: A control that responds to a tap but cannot be reached fails
+
+- **GIVEN** a story with an element that responds to a tap and has no role
+- **WHEN** the Storybook gate walks it
+- **THEN** the story fails, naming that element
+
+#### Scenario: A sheet is walked from its trigger
+
+- **GIVEN** a screen story with a control that declares it opens a dialog
+- **WHEN** the gate presses it with Enter
+- **THEN** the dialog holds focus through Tab and Shift+Tab, closes on Escape, and
+  focus is back on the control
+
+#### Scenario: A phone control smaller than the target keeps its drawn size
+
+- **GIVEN** a 32 px secondary button on a phone-width story
+- **WHEN** the gate taps 22 px above and below its centre
+- **THEN** both taps land on the button, and the button still draws 32 px tall
+
+#### Scenario: A rule that cannot fail fails its probe
+
+- **GIVEN** a gate probe story that draws one defect and names what the walk must find
+- **WHEN** the Storybook gate walks it and finds nothing
+- **THEN** the probe's test fails
+
+#### Scenario: A probe that is not built fails the run
+
+- **GIVEN** the run's list of gate probes, and a rule from (a) to (m)
+- **WHEN** a listed probe is missing from the built Storybook, or no probe expects a line for that rule
+- **THEN** the run fails
+
+#### Scenario: A desktop popover contains focus without being marked modal
+
+- **GIVEN** a desktop popover beside a page that still takes taps
+- **WHEN** the gate presses Tab and Shift+Tab one more time than it has stops
+- **THEN** focus never leaves it nor lands on a control it is drawn over, and it is not marked modal
+
+### Requirement: The phone's Day month ends above the tab bar and scrolls its weeks
+
+On phone, the Day month drop-down SHALL end at least a tap's strip of scrim
+above the tab bar, and the device's bottom inset under it, at every phone size
+and for a month of any number of weeks. Where its weeks do not fit, they SHALL
+scroll inside it while its name and ‹ › stay in place, and it SHALL open with
+the selected day's week in view. Tapping the strip SHALL close it unchanged.
+This panel SHALL be the only component that scrolls on its own (the lock's
+§2.3 ban 6 exception of 2026-11-10); the story check SHALL allow it by name and
+fail any other nested scroll area. Its scrolling weeks SHALL NOT be a Tab stop
+of their own, and Escape SHALL still close it and return focus to the header's
+day.
+
+#### Scenario: A six-week month on a phone
+
+- **GIVEN** a month spanning six weeks, dropped down on a 375 × 812 phone with
+  a home indicator
+- **WHEN** the person scrolls its weeks to the end
+- **THEN** the drop-down ends at least 44 px above the tab bar, its name and
+  ‹ › have not moved, and the last week is wholly in view
+- **AND** tapping a day in that week opens that day
+
+#### Scenario: A short phone opens on the selected week
+
+- **GIVEN** the latest day selected on a 375 × 667 phone
+- **WHEN** the month drops down
+- **THEN** the selected day's week is in view, and a tap on the scrim beneath
+  the drop-down closes it with the day unchanged
+
+#### Scenario: Any other nested scroll area still fails
+
+- **GIVEN** a story that draws the month's weeks scrolling outside the phone's
+  month drop-down
+- **WHEN** the Storybook gate checks it
+- **THEN** it reports a nested scroll area there, and none for the month's own
+
+### Requirement: The Lows and Rises leave after their last answer, through history
+
+The Lows and the Rises SHALL each open with one history entry at Day's address,
+marked with which they are, as the other drill-downs do (ADR 669): "‹ Day" and
+the platform's Back SHALL both return to Day, and a Forward onto the entry
+SHALL open them again. Past the last prompt of their kind, as its answer is
+drawn, and on a Back or Forward onto their entry with no prompt left, they
+SHALL leave at once to Day through that entry; a Yes on the last SHALL leave
+once its Next lets the card go, keeping "Recorded" and its grams field until
+then (ADR 677).
+
+#### Scenario: The last low answered
+
+- **GIVEN** the Lows with one low left
+- **WHEN** the person answers No
+- **THEN** Day shows at once, with no Lows row and no badge, before the engine
+  answers
+
+#### Scenario: The platform's Back from the Lows stays on Day
+
+- **GIVEN** the Lows open
+- **WHEN** the person goes Back, by the platform's gesture or "‹ Day"
+- **THEN** Day shows its own screen, at the same address
+
+#### Scenario: Forward onto Lows with none left
+
+- **GIVEN** Day, after the Lows were left with Back and every low was answered
+- **WHEN** the person goes Forward
+- **THEN** Day shows its own screen, not an empty Lows
+
+### Requirement: On a phone the document never scrolls
+
+While the tab bar is drawn, the app's document SHALL never scroll or be
+scrollable: only a screen's page (or the phone's Day month's weeks) SHALL
+scroll, so the tab bar stays at the bottom of the screen. Nothing a screen
+draws past the screen's edge, a sheet rising from below it among them, SHALL
+make the document scrollable, and a focus moved into a sheet as it opens SHALL
+NOT scroll the document. In the rail layout, on a screen shorter than the
+rail, every control SHALL still be able to be brought on screen.
+
+#### Scenario: A sheet rises on a phone
+
+- **GIVEN** a 390 × 844 phone, on Day or on Settings' Tandem Source
+- **WHEN** the person taps "+ Log carbs" or Update and the sheet rises with
+  its field focused
+- **THEN** in no frame of the rise has the document scrolled or been
+  scrollable, and the tab bar has not moved
+
+#### Scenario: A short wide screen in the rail layout
+
+- **GIVEN** the Queue on an 844 × 340 screen, a row selected
+- **WHEN** the person scrolls to the detail's Snooze, then to the rail's last
+  item
+- **THEN** each is wholly on screen

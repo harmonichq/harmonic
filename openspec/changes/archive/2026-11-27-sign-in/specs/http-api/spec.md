@@ -20,7 +20,7 @@ accounts, roles or scopes.
 - **WHEN** the capability evaluates the behavior described by this requirement
 - **THEN** the stated behavior applies
 
-#### Scenario: A non-loopback bind with neither is refused
+#### Scenario: A non-loopback bind with no token is refused
 
 - **WHEN** `serve` is started on a non-loopback address with no token and no sign-in
 - **THEN** it exits with an error naming `HARMONIC_API_TOKEN` and the sign-in

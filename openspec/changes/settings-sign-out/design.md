@@ -70,7 +70,8 @@ one client follows a refusal naming the sign-in route to sign in (ADR 534, the
 app follows a refusal to sign in), so a lapsed browser does not sit on Sign out.
 
 **Consequences.** A session that lapses on a sign-in server shows the Token
-field for the moment before the client sends the page to sign in.
+field for the moment before the client sends the page to sign in, and again on
+the first visit after signing back in, until the status read lands.
 
 ## ADR 534 — The signed-out answer stays as shipped
 

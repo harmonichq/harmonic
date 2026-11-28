@@ -1716,11 +1716,13 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
   - **Before the engine answers again** (Loading, Unavailable, Stale): the
     status the app already holds decides. If that held answer says signed in,
     Sign out shows. If nothing is held, or what is held does not say so, the
-    Token field shows. A signed-in browser never sees the Token field flash
-    on a visit. A refused read is itself the engine's answer: when the status
-    read is refused, the held status says not signed in from then on, so the
-    Token field shows and stays shown on later visits, until a status read
-    says signed in again. Any other failure leaves what is held as it is.
+    Token field shows. A browser whose held status says signed in never sees
+    the Token field flash on a visit. A refused read is itself the engine's
+    answer: when the status read is refused, the held status says not signed
+    in from then on, so the Token field shows and stays shown on later visits,
+    until a status read says signed in again. Any other failure leaves what is
+    held as it is. After a session lapses, the first visit once the person has
+    signed in again shows the Token field until the status read lands.
   - **A session that lapses while Sign out shows** is answered by shipped
     behaviour: on a server with sign-in, a refused read names the sign-in
     route, and the app's one client sends the whole page there, asking to

@@ -285,13 +285,15 @@ WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 # their carbs in "g" (§2.5, 2026-10-25, ADR 633). Food, Bolus, Manual, Override,
 # Standard, Extended and Quick are §1.5's since the cards reached the Overview
 # (§2.5, 2026-10-26 #634); these are the plain interface words beside them.
-# The low events card's title and rows (§2.5, 2026-12-10 #692), admitted to the
-# library card ahead of their §1.5 rows.
+# The low events card's title and its "Pre-empted lows" (§2.5, 2026-12-10 #692):
+# Carbs eaten and No carbs are §1.5's rows since the card reached the Overview
+# (#692 piece 4), beside Low and Pre-empted low, which give "low" and
+# "pre-empted" but not the plural "lows" the card prints, nor "events".
 OVERVIEW_LABELS = ("vs", "Insulin summary", "Average daily insulin", "Basal",
                    "Average daily boluses", "Control-IQ", "Average daily carbs", "g",
                    "Bolus review (daily average)", "Type", "Correction",
                    "Delivery method",
-                   "Low events", "Carbs eaten", "No carbs", "Pre-empted lows")
+                   "Low events", "Pre-empted lows")
 CARB_RATIO_CASE = "basal-and-carb-ratio-lower"
 # A standalone habit (ADR 528): the QA case whose two rises its missed-meal habit
 # claims, and the wearer's lunch never bolused for on every weekday (the wearer's

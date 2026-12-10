@@ -37,7 +37,7 @@
 // answer's data reaches (`input_data_age`), while it computes the new one, and
 // while a sync is landing it answers the same way (#579): the Queue's findings,
 // guidance and Focus list, and the Trial roster with the active change's detail,
-// as well as the Overview's. `behind(tab)` says a tab drew such an answer, and `catchUp(tab)` reads those
+// as well as the Overview's cards, its Low events card among them (#692). `behind(tab)` says a tab drew such an answer, and `catchUp(tab)` reads those
 // answers again, after a pause that grows to a ceiling, while the page is visible and the tab is on screen,
 // until each is current (#651). The Overview counts only what its selected window draws.
 //
@@ -51,6 +51,17 @@ import { queued } from '../queue-order.js';
 /** The account rows never print the address (lock, Settings: "never show a real email"). */
 const MASK = '••••••••';
 const WINDOWS = ['14', '30', '90'];
+/** The Overview's reads a Day write changes, which it forgets so the Overview reads them again when next shown
+ *  (#692). Both kinds change the analysis, which drops false lows by the Prompt answers and reads the Carb log,
+ *  the 30 d basal estimate among it, and the basal estimates. A Prompt answer also changes the reads that drop
+ *  false lows or count the answers: the low events, the profiles, Meal size and the outcomes. A carb write
+ *  changes those that count the Carb log: the low events and the insulin (its Average daily carbs).
+ *  The Queue's reads rest on the analysis too, but are not forgotten here: its Setting writes send the guidance
+ *  they read, so one read afresh while the Queue still draws its earlier card would record a suggestion other
+ *  than the one drawn; kept, the engine refuses such a write as stale (design.md, #692). */
+const ANSWER_CHANGES = ['analyze', 'outcomes',
+  ...WINDOWS.flatMap((w) => [`low-events ${w}`, `time-of-day ${w}`, `meal-size ${w}`, `basal ${w}`])];
+const CARB_CHANGES = ['analyze', ...WINDOWS.flatMap((w) => [`low-events ${w}`, `insulin ${w}`, `basal ${w}`])];
 /** The pauses before each read again of an answer the engine served from before its last sync (#566); after
  *  the last, each pause doubles, up to the ceiling, which repeats until it is current (#651, ADR 653). */
 const CATCH_UP_MS = [1000, 2000, 4000, 8000, 15000, 30000];
@@ -118,6 +129,12 @@ const insulinFigures = ({ window, delivery_days, daily_dose, basal, bolus, bolus
   window, delivery_days, daily_dose, basal, bolus, boluses, carbs, by_type, by_method,
 });
 
+/** gen_ui_fixtures._low_event: the Low events card's answer for one window, trimmed to the shape ADR 692 serves
+ *  (#692). */
+const lowEventFigures = ({ window, lows, previous, answers, carb_logged_lows, preempted_lows, observed_days }) => ({
+  window, lows, previous, answers, carb_logged_lows, preempted_lows, observed_days,
+});
+
 /** The model-view trimmed to what the Day chart marks: the day's findings,
  *  each anchor's time, kind and glucose and the habits it counts toward
  *  (mirrors gen_ui_fixtures.model_view_marks). */
@@ -153,7 +170,7 @@ export function createLive({ client, glossary, memory = null,
     prompts: [],
     outcomes: {},
     queue: { wearer: { guidance: { candidates: [] } } },
-    overview: { wearer: { time_of_day: {}, analyze: {}, meal_size: {}, insulin: {} } },
+    overview: { wearer: { time_of_day: {}, analyze: {}, meal_size: {}, insulin: {}, low_events: {} } },
     changes: {},
     day: { states: {}, days: {}, prompts: {}, months: {} },
     settings: { credentials: {}, status: {}, pump_settings: {} },
@@ -283,9 +300,15 @@ export function createLive({ client, glossary, memory = null,
     answers.overview.wearer.insulin[window] = insulinFigures(served(`insulin ${window}`,
       await client.fetchInsulin(Number(window))));
   });
-  /** What the Overview reads for a window it shows: its profile, its basal estimate, its Meal size and its
-   *  insulin cards. */
-  const overviewWindow = (window) => Promise.all([timeOfDay(window), basal(window), mealSize(window), insulin(window)]);
+  /** The Low events card over one window, read when the Overview first shows it (#692). */
+  const lowEvents = (window) => once(`low-events ${window}`, async () => {
+    answers.overview.wearer.low_events[window] = lowEventFigures(served(`low-events ${window}`,
+      await client.fetchLowEvents(Number(window))));
+  });
+  /** What the Overview reads for a window it shows: its profile, its basal estimate, its Meal size, its Low
+   *  events card and its insulin cards. */
+  const overviewWindow = (window) => Promise.all([timeOfDay(window), basal(window), mealSize(window),
+    lowEvents(window), insulin(window)]);
   const outcomes = () => once('outcomes', async () => {
     const windows = await Promise.all(WINDOWS.map((w) => client.fetchOutcomes(Number(w))));
     served('outcomes', windows.find((answer) => answer?.input_data_age));
@@ -468,7 +491,8 @@ export function createLive({ client, glossary, memory = null,
       });
     },
       // The 30 d basal estimate is the Queue's analysis, so the Overview reads it again with its own.
-      keys: ['outcomes', 'analyze', ...WINDOWS.flatMap((w) => [`time-of-day ${w}`, `basal ${w}`, `meal-size ${w}`, `insulin ${w}`])] },
+      keys: ['outcomes', 'analyze', ...WINDOWS.flatMap((w) => [`time-of-day ${w}`, `basal ${w}`, `meal-size ${w}`,
+        `low-events ${w}`, `insulin ${w}`])] },
     // Day reads the engine's one target range, which every window's profile serves; the Overview's first.
     day: { read: () => Promise.all([navigator(), timeOfDay(FIRST_WINDOW)]),
       keys: ['navigator', `time-of-day ${FIRST_WINDOW}`] },
@@ -480,7 +504,7 @@ export function createLive({ client, glossary, memory = null,
   /** The answers `tab` draws now: the Overview's selected window, with every window's outcomes, which its
    *  control reads; the 30 d basal estimate is the analysis. */
   const drawnKeys = (tab) => (tab === 'overview'
-    ? ['outcomes', ...['time-of-day', 'basal', 'meal-size', 'insulin'].map((kind) => `${kind} ${shownWindow}`),
+    ? ['outcomes', ...['time-of-day', 'basal', 'meal-size', 'low-events', 'insulin'].map((kind) => `${kind} ${shownWindow}`),
       ...(shownWindow === DEFAULT_ANALYSIS ? ['analyze'] : [])]
     : TABS[tab].keys);
 
@@ -777,7 +801,8 @@ export function createLive({ client, glossary, memory = null,
   // a Prompts read begun after it saved, so a saved answer the engine still serves unanswered never comes
   // back. A refused one is held, with its prompt, until it is sent again. Once no answer is in flight, the
   // Prompts are read again, once for every answer made meanwhile, and each of them resolves: the day on
-  // screen stays drawn until the app reads it again, and the other days visited are read when next shown.
+  // screen stays drawn until the app reads it again, and the other days visited are read when next shown, as
+  // is every other read the answers change (ANSWER_CHANGES, #692).
   const answering = new Map();
   /** A Prompt's identity, as an answer names it: its detector and its anchor, so a low and a rise at one anchor are two. */
   const promptId = (prompt) => `${prompt.detector} ${prompt.anchorT}`;
@@ -788,9 +813,13 @@ export function createLive({ client, glossary, memory = null,
   let burst = null;
   const readAnswersBack = () => {
     const days = shownDays();
-    forget('prompts', ...days.map((iso) => `day ${iso}`));
+    // The navigator and each month read count Lows without the false lows the answers mark (#697): Day is on
+    // screen, so they are read again here, each drawn as it was until it lands (#692).
+    const months = Object.keys(answers.day.months);
+    forget('prompts', 'navigator', ...months.map((m) => `month ${m}`), ...days.map((iso) => `day ${iso}`),
+      ...ANSWER_CHANGES);
     days.filter((iso) => iso !== onScreen).forEach((iso) => { delete answers.day.days[iso]; });
-    return prompts().then(() => remember(), () => undefined);
+    return Promise.allSettled([prompts(), navigator(), ...months.map(month)]).then(() => remember());
   };
 
   const dayWrites = {
@@ -835,7 +864,7 @@ export function createLive({ client, glossary, memory = null,
     },
     grams: async (carbEntryId, grams) => {
       await write(() => client.updateCarb(carbEntryId, { grams, certainty: 'exact' }),
-        shownDays().map((iso) => `day ${iso}`), rereadDays);
+        [...shownDays().map((iso) => `day ${iso}`), ...CARB_CHANGES], rereadDays);
     },
     /** At `at`, the entry's whole time (`YYYY-MM-DD HH:MM`), as the Day screen held it. Its day is read
      *  again last, so it lands as the write resolves and the screen drops the entry it held in that
@@ -845,7 +874,8 @@ export function createLive({ client, glossary, memory = null,
       const entryDay = t.slice(0, 10);
       const others = shownDays().filter((iso) => iso !== entryDay);
       await write(() => client.createCarb({ t, grams, certainty: 'exact', source: 'manual' }),
-        [...others, entryDay].map((iso) => `day ${iso}`), () => Promise.allSettled(others.map(day)).then(() => day(entryDay)));
+        [...[...others, entryDay].map((iso) => `day ${iso}`), ...CARB_CHANGES],
+        () => Promise.allSettled(others.map(day)).then(() => day(entryDay)));
     },
   };
 
@@ -886,8 +916,8 @@ export function createLive({ client, glossary, memory = null,
     }),
     /** The weeks of one month (`YYYY-MM`), read once; Retry is a second call after a failure. */
     readMonth: remembering(month),
-    /** The Overview's profile, basal estimate, Meal size and insulin cards for the window it selected, which
-     *  is then the window on screen; a failure is the Overview's (#653). */
+    /** The Overview's profile, basal estimate, Meal size, Low events and insulin cards for the window it
+     *  selected, which is then the window on screen; a failure is the Overview's (#653). */
     readWindow: (window) => {
       shownWindow = window;
       const since = failures;

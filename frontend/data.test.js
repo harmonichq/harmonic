@@ -158,6 +158,15 @@ test('a request with no answer by its deadline rejects, and is cancelled (#653)'
   assert.equal(signal.aborted, true, 'the browser stops waiting for it too');
 });
 
+test('the low events read asks for its window, and one with no answer rejects with no status (#692)', async () => {
+  const { fetch, calls } = fakeFetch();
+  await makeDeps({ fetch }).fetchLowEvents(30);
+  assert.equal(calls[0].url, '/api/explore/low-events?days=30');
+  const unanswered = () => new Promise(() => {});
+  await assert.rejects(makeDeps({ fetch: unanswered, deadline: 5 }).fetchLowEvents(14),
+    (error) => error instanceof ApiTransportError && error.status === null);
+});
+
 test('a body that never finishes arriving is held to the same deadline (#653)', async () => {
   const fetch = async () => ({ ok: true, status: 200, json: () => new Promise(() => {}) });
   await assert.rejects(makeDeps({ fetch, deadline: 5 }).fetchOutcomes(14), ApiTransportError);

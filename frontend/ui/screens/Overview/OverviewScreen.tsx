@@ -1,8 +1,8 @@
 // The Overview screen (§1.1, §1.3), composed only from the library's
 // components: standard metrics over the selected window against the period of
 // the same length before it, its time-in-ranges bar, its glucose profile, the
-// basal estimate, the Meal size card (#501), and the Insulin summary and the
-// Bolus review (#634). Nothing to act on.
+// basal estimate, the Meal size card (#501), the Low events card (#692), and
+// the Insulin summary and the Bolus review (#634). Nothing to act on.
 //
 // The window control picks 14, 30 or 90 d (a window the served coverage falls
 // short of is disabled). The line under it is the window's date span and,
@@ -17,26 +17,33 @@
 // window switch and its date line, In range, the metrics and the profile — is
 // the first screenful, and the basal estimate follows it, then the Meal size
 // card (ADR 501), each card one height (§2.5, 2026-10-20 #564), then the
-// Insulin summary and the Bolus review (ADR 634). Phone: one column under the
-// fixed header, above the tab bar, with a shorter profile plot so the summary
-// fits, each card under the one before, Insulin summary then Bolus review.
+// insulin row: the Low events card (ADR 692), the Insulin summary and the
+// Bolus review (ADR 634). Phone: one column under the fixed header, above the
+// tab bar, with a shorter profile plot so the summary fits, each card under
+// the one before, Low events then Insulin summary then Bolus review.
 // Desktop: the rail and one pane, the metrics beside the profile, and beneath
 // both the basal estimate and Meal size each across a row of its own, then the
-// two insulin cards side by side in one row, as tall as the taller card's
-// content, never stretching the rows above it (§2.5, 2026-10-26 #634).
+// insulin row, never stretching the rows above it: from a 1120 px viewport its
+// three cards side by side, one height, as tall as the tallest card's content;
+// narrower, the Low events card across the row at its own content's height,
+// above the two insulin cards side by side (§2.5, 2026-10-26 #634; 2026-12-10
+// #692).
 //
 // The profile and the cards are read per window: choosing a window reports it
-// (`onWindow`), and until its answers land each shows its skeleton. Meal size
-// and the insulin cards follow the window as the estimates do (#565, #634).
+// (`onWindow`), and until its answers land each shows its skeleton. Meal size,
+// the Low events card and the insulin cards follow the window as the estimates
+// do (#565, #634, #692).
 import { useEffect, useState } from 'react';
 import { answers, sourced } from '../../answers';
 import {
-  basalEstimate, bolusReview, insulinSummary, mealSize, metric, period, profile, tirBands, type MetricKey, type Window,
+  basalEstimate, bolusReview, insulinSummary, lowEvents, mealSize, metric, period, profile, tirBands, type MetricKey,
+  type Window,
 } from '../../overview-model';
 import { BasalCard } from '../../components/BasalCard/BasalCard';
 import { BolusReviewCard } from '../../components/BolusReviewCard/BolusReviewCard';
 import { GlucoseProfile } from '../../components/GlucoseProfile/GlucoseProfile';
 import { InsulinSummaryCard } from '../../components/InsulinSummaryCard/InsulinSummaryCard';
+import { LowEventsCard } from '../../components/LowEventsCard/LowEventsCard';
 import { MealSizeCard } from '../../components/MealSizeCard/MealSizeCard';
 import { MetricFigure } from '../../components/MetricFigure/MetricFigure';
 import { NavBar, type NavHooks } from '../../components/NavBar/NavBar';
@@ -174,9 +181,11 @@ export function OverviewScreen({
       <MealSizeCard data={mealSize(store, window)} />
     </div>
   );
-  // A row of its own beside the estimates' grid, so its height is its own (ADR 634).
+  // A row of its own beside the estimates' grid, so its height is its own (ADR 634), the Low events card
+  // first (ADR 692).
   const insulin = (
     <div className="ui-overview__insulin">
+      <LowEventsCard data={lowEvents(store, window)} />
       <InsulinSummaryCard data={insulinSummary(store, window)} />
       <BolusReviewCard data={bolusReview(store, window)} />
     </div>

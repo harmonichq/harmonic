@@ -31,6 +31,7 @@ function client(reads: Record<string, (window: number) => Promise<unknown>> = {}
     fetchAnalysis: async () => ({ basal: [], ic_blocks: [] }),
     fetchMealSize: async () => ({ window: null, sizes: [] }),
     fetchInsulin: async () => ({ window: null, delivery_days: 0 }),
+    fetchLowEvents: async () => ({ window: null }),
     ...reads,
   };
   return new Proxy(answered, { get: (all, name: string) => all[name] ?? (() => new Promise(() => {})) });

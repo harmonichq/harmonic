@@ -121,7 +121,7 @@ consolidated brief from the first exploration (2026-10-12) as decision history.
 |---|---|---|
 | **Queue** | The ranked recommendations, from Patterns, Habits and Settings, and the Snoozed list. | No logging, no status, no counters. |
 | **Changes** | The current watched change (one Trial or one Focus) with what a Trial did to glucose in its block, and Previous: every earlier change (§2.5, 2026-10-14). | Nothing to act on but End. |
-| **Overview** | Standard metrics over 14, 30 or 90 days against the period of the same length before, the selected window's time-in-ranges bar and glucose profile, the basal estimate, Meal size, and the Insulin summary and Bolus review (§2.5, 2026-10-19; 2026-10-20 #564; 2026-10-26 #634). | No Queue items and nothing to act on. |
+| **Overview** | Standard metrics over 14, 30 or 90 days against the period of the same length before, the selected window's time-in-ranges bar and glucose profile, the basal estimate, Meal size, and the Low events card, the Insulin summary and Bolus review (§2.5, 2026-10-19; 2026-10-20 #564; 2026-10-26 #634; 2026-12-10 #692). | No Queue items and nothing to act on. |
 | **Day** | One day's glucose, insulin and carbs, the day navigator, carb logging and Prompts: Lows and Rises. | No aggregates beyond that day. |
 | **Settings** | Tandem Source (sync and account), Pump profile and the Glossary; under them the Token field, or Sign out for a signed-in browser (§2.5, 2026-11-28 #534). | No preferences the engine doesn't have. |
 
@@ -155,7 +155,7 @@ Each row lists a screen's states. Labels only; no state uses prose.
 | Queue · setting detail | current → estimate, range, n, chart | — | Chart skeleton | Unavailable | — (no queued ISF, §2.5 2026-10-20 #564) |
 | Changes | The current Trial (head, trace, ranges, Mean/GMI/CV, Basal vs Pump profile) or Focus, then the Previous row with its count | "No active change" label; no Previous row at 0 | Skeleton | Unavailable + Retry | Maturing, every module as its data forms, each glucose module with its Readings, each Δ green or red by its direction (§2.5, 2026-10-19, colour shows direction); first hours (an empty after: Meals after 0, each after blank) (§2.5, 2026-10-19); Matured (result pill); a carb ratio Trial (Meals before / after; its trace meal by meal under three meals); a whole-profile switch (each setting it moved); **End** (Focus: anytime; Trial: once matured) → confirm sheet → ended; Waiting for pump rows after a Done, between the current change and Previous (§2.5) |
 | Changes · Previous | Every previous change, newest first, no cutoff: setting and block, date, before → after per setting, the result where one was saved | Not reachable (the row is hidden at 0) | — | Unavailable + Retry | The change just ended, without its result until End is saved (§2.5, 2026-10-25) |
-| Overview | 14 d selected; one scrolling page, the summary (window switch, date span, In range, metrics, glucose profile) its first screenful, the basal estimate below, then Meal size, then the Insulin summary and Bolus review, populated (§2.5, 2026-10-19; 2026-10-20 #564; 2026-10-26 #634) | "No data" label per window, in the basal estimate when none is served, in Meal size when no meal is counted, and in the Insulin summary and Bolus review when the window holds no day with delivery | Skeleton; a window not yet read shows its profile's and the basal estimate's skeletons; Meal size, the Insulin summary and the Bolus review their skeletons until read | Unavailable + Retry | 30 d / 90 d selected; a previous period without data (the span alone, no changes); Meal size with a size of one meal, or of none ("–"), or with no At 3 h ("–"), and an At 3 h read from fewer than its size's meals ("n of N") (§2.5, 2026-10-20 #602) |
+| Overview | 14 d selected; one scrolling page, the summary (window switch, date span, In range, metrics, glucose profile) its first screenful, the basal estimate below, then Meal size, then the insulin row, the Low events card first, then the Insulin summary and Bolus review, populated (§2.5, 2026-10-19; 2026-10-20 #564; 2026-10-26 #634; 2026-12-10 #692) | "No data" label per window, in the basal estimate when none is served, in Meal size when no meal is counted, in the Low events card when the window holds no reading, and in the Insulin summary and Bolus review when the window holds no day with delivery | Skeleton; a window not yet read shows its profile's and the basal estimate's skeletons; Meal size, the Low events card, the Insulin summary and the Bolus review their skeletons until read | Unavailable + Retry | 30 d / 90 d selected; a previous period without data (the span alone, no changes); Meal size with a size of one meal, or of none ("–"), or with no At 3 h ("–"), and an At 3 h read from fewer than its size's meals ("n of N") (§2.5, 2026-10-20 #602); the Low events card not watched ("–" for Carbs eaten, No carbs, Not sure and Pre-empted lows), and with no change against a previous window partly recorded or with no Low count (§2.5, 2026-12-10 #692) |
 | Day | Latest day with data | "No data" for a day without readings | Chart skeleton | Unavailable + Retry | Stepping to the next or previous day (skeleton) (§2.5, 2026-10-23); mid-swipe, the adjacent day beside it (§2.5, 2026-10-23, the Day swipe follows the finger); month dropped down from the header's day; desktop: the selected week as a ribbon; the Lows row when its count > 0, and under it the Rises row when its count > 0 (§2.5, 2026-10-14 Rises) |
 | Day · Prompts | One prompt of the row's kind, a Low or a Rise, "n / N" among that kind, titled Lows or Rises | Not reachable (the row is hidden at 0) | — | Not saved + Retry | Yes → grams field and keyboard; mid-swipe Not sure; a Rise: Yes · No and Not sure, no False low |
 | Day · Log carbs | Grams field focused, Time = now | — | — | Not saved + Retry, in the bar (§2.5, 2026-10-25) | Time edited |
@@ -231,6 +231,10 @@ the system's own edge-swipe back is left to the platform, never overridden.
 | **At 3 h** | metric | Glucose 3 hours after a meal's bolus less the reading at the bolus, in mg/dL, for a meal no later meal began within those 3 hours. |
 | **Rise** | noun | Glucose above 250 mg/dL with no meal bolus in the 2.5 hours before it and no low or Suspend it climbed from: carbs the pump may not have been told about. |
 | **Yes / No / False low / Not sure** | answer | The answers to whether carbs were eaten for a low or a rise. False low marks a low's reading itself as invalid; a rise has none. |
+| **Low** | noun | Glucose at or under 70 mg/dL, counted once at its lowest reading. |
+| **Carbs eaten** | noun | Your Yes answers for the window's Lows, plus its Lows you logged carbs for on the Carb log and did not answer. |
+| **No carbs** | noun | Your No answers for the window's Lows. |
+| **Pre-empted low** | noun | A low a Carb log entry stopped before glucose reached 70, counted apart from the Lows. |
 | **Log carbs** | verb | Record carbs eaten without a bolus. |
 | **End** | verb | Stop watching the active change. |
 | **Recorded** | state | An answer or entry was saved. |
@@ -1942,6 +1946,48 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
       older than the window it reads N of N for good and says nothing. The
       card's last block is Pre-empted lows; a window the log never watched
       prints "–" for its counts (above).
+- **2026-12-10 — the low events card on the Overview (#692 piece 4).** The
+  Low events card, locked above, is on the Overview, first in its insulin
+  row, as the 2026-12-10 entry places it; §1.1 and §1.3 name it, and §1.5
+  gains its four rows in that entry's wording (Low, Carbs eaten, No carbs,
+  Pre-empted low). The row follows the Overview body's width, three across
+  from a 968 px body, which a 1120 px viewport gives (ADR 692,
+  `openspec/changes/overview-low-events-card/design.md`).
+  - **Must survive** (each shown in a render or a story's play), superseding
+    the 2026-10-26 #634 list, with the 2026-12-10 entry's additions and its
+    two amended items applied:
+    - the 14 / 30 / 90 d switch moves the basal estimate, Meal size, the Low
+      events card and the insulin cards together (`Screens/Overview` choose
+      30);
+    - the basal estimate's and Meal size's rows one height, none half empty,
+      on desktop (`Screens/Overview` Estimates Desktop);
+    - the insulin row's three cards one height with each other from a
+      1120 px viewport, the row as tall as its tallest card's content; from
+      768 to 1119 px the Low events card across the row above, at its own
+      content's height, and the two insulin cards one height with each other
+      (`Screens/Overview` Estimates Desktop, Laptop 1280, Edge 1120, Edge
+      1119, Tablet 1024, Tablet 768);
+    - the Low events card first in the insulin row (`Screens/Overview`
+      Estimates Desktop, Estimates Phone);
+    - the phone's one column in proportion, Meal size then Low events then
+      Insulin summary then Bolus review (`Screens/Overview` Estimates Phone);
+    - the basal estimate's and Meal size's states, and the Low events card's
+      and the insulin cards' No data and skeleton (`BasalCard`,
+      `MealSizeCard`, `LowEventsCard`, `InsulinSummaryCard`,
+      `BolusReviewCard`, `Screens/Overview` No data);
+    - no change drawn against a null or partly recorded previous window,
+      Pre-empted lows apart from the Lows, Carbs eaten one count, and "–",
+      never 0, for the Carb log's four counts in a window it never watched
+      (`LowEventsCard` stories; the live contract test);
+    - the Overview's Stale drawing its last answers, the Low events card's
+      among them, under Unavailable and Retry (`Screens/Overview` Stale
+      Phone, Stale Desktop);
+    - the Overview as one scrolling page, the summary its first screenful
+      (`Screens/Overview` Scrolled);
+    - the basal and carb ratio Setting cards with Done, Undo, Not on pump and
+      Snooze, and the Snoozed list's Restore (`Screens/Queue`);
+    - a correction-factor Trial on Changes, with its before → after and its
+      result pill (`Screens/Changes`).
 
 ### 2.6 Deferred (not cut)
 Not built in the current screens. The engine still serves what each needs, and

@@ -171,18 +171,18 @@ def _seed(path):
 
 
 # Every day with a Low, by the day of its nadir; every other day has none.
+def _d(month, day):
+    return date(2026, month, day)
+
+
 _LOWS_BY_DAY = {
-    "2026-03-05": 1, "2026-03-12": 1, "2026-03-20": 1,
-    "2026-03-27": 1,   # over the 14 days' opening: not on 26 Mar
-    "2026-04-01": 1,   # over the first of April: not on 31 Mar
-    "2026-04-03": 1,   # the dip to exactly 70; the dip to 72 is none
-    "2026-04-05": 2,   # the gapped stretch
-    "2026-04-08": 1,   # 7 Apr's flagged false low is none
+    _d(3, 5): 1, _d(3, 12): 1, _d(3, 20): 1,
+    _d(3, 27): 1,   # over the 14 days' opening: not on 26 Mar
+    _d(4, 1): 1,    # over the first of April: not on 31 Mar
+    _d(4, 3): 1,    # the dip to exactly 70; the dip to 72 is none
+    _d(4, 5): 2,    # the gapped stretch
+    _d(4, 8): 1,    # 7 Apr's flagged false low is none
 }
-
-
-def _day(iso):
-    return date.fromisoformat(iso)
 
 
 @unittest.skipUnless(_HAS_FASTAPI, "api extra not installed")
@@ -198,7 +198,7 @@ class DayMarksCountTheCardsLowsTest(unittest.TestCase):
     def _navigator(self, month):
         response = self.client.get("/api/day-navigator", params={"month": month})
         self.assertEqual(response.status_code, 200, response.text)
-        return {d["iso"]: d for d in response.json()["days"]}
+        return {date.fromisoformat(d["iso"]): d for d in response.json()["days"]}
 
     def _card(self, days):
         response = self.client.get("/api/explore/low-events", params={"days": days})
@@ -209,47 +209,47 @@ class DayMarksCountTheCardsLowsTest(unittest.TestCase):
         """Each served day's lows, taken once: March's days from March, April's
         from April."""
         march, april = self._navigator("2026-03"), self._navigator("2026-04")
-        return {iso: (march if iso < "2026-04-01" else april)[iso]["lows"]
-                for iso in {**march, **april}}
+        return {day: (march if day < _d(4, 1) else april)[day]["lows"]
+                for day in {**march, **april}}
 
     def test_each_day_counts_the_lows_whose_nadir_falls_on_it(self):
         served = self._lows_by_day()
-        self.assertEqual({iso: n for iso, n in served.items() if n}, _LOWS_BY_DAY)
+        self.assertEqual({day: n for day, n in served.items() if n}, _LOWS_BY_DAY)
 
     def test_two_months_serve_their_shared_days_the_same_count(self):
         march, april = self._navigator("2026-03"), self._navigator("2026-04")
         shared = sorted(set(march) & set(april))
-        self.assertEqual((shared[0], shared[-1]), ("2026-03-25", "2026-04-07"))
-        self.assertEqual(march["2026-03-31"]["lows"], 0)
-        self.assertEqual(march["2026-04-01"]["lows"], 1)
-        for iso in shared:
-            self.assertEqual(march[iso]["lows"], april[iso]["lows"], iso)
+        self.assertEqual((shared[0], shared[-1]), (_d(3, 25), _d(4, 7)))
+        self.assertEqual(march[_d(3, 31)]["lows"], 0)
+        self.assertEqual(march[_d(4, 1)]["lows"], 1)
+        for day in shared:
+            self.assertEqual(march[day]["lows"], april[day]["lows"], day)
 
     def test_the_day_marks_add_up_to_the_card(self):
         served = self._lows_by_day()
 
         def summed(first, last):
-            return sum(n for iso, n in served.items() if _day(first) <= _day(iso) <= _day(last))
+            return sum(n for day, n in served.items() if first <= day <= last)
 
         for days, window, previous, lows, previous_lows in (
-                (14, ("2026-03-27", "2026-04-09"), ("2026-03-13", "2026-03-26"), 6, 1),
-                (30, ("2026-03-11", "2026-04-09"), ("2026-02-09", "2026-03-10"), 8, 1)):
+                (14, (_d(3, 27), _d(4, 9)), (_d(3, 13), _d(3, 26)), 6, 1),
+                (30, (_d(3, 11), _d(4, 9)), (date(2026, 2, 9), _d(3, 10)), 8, 1)):
             card = self._card(days)
-            self.assertEqual(card["window"]["start"], f"{window[0]} 00:00:00")
-            self.assertEqual(card["previous"]["start"], f"{previous[0]} 00:00:00")
+            self.assertEqual(card["window"]["start"], f"{window[0].isoformat()} 00:00:00")
+            self.assertEqual(card["previous"]["start"], f"{previous[0].isoformat()} 00:00:00")
             self.assertEqual((card["lows"], card["previous"]["lows"]), (lows, previous_lows))
             self.assertEqual(summed(*window), lows, days)
             self.assertEqual(summed(*previous), previous_lows, days)
 
     def test_a_false_low_answer_removes_the_mark_and_clearing_it_restores_it(self):
         anchor = {"detector": "low", "anchor_t": _TO_FLAG_NADIR.strftime("%Y-%m-%d %H:%M:%S")}
-        self.assertEqual(self._navigator("2026-04")["2026-04-08"]["lows"], 1)
+        self.assertEqual(self._navigator("2026-04")[_d(4, 8)]["lows"], 1)
         response = self.client.post("/api/prompts/answer", json={**anchor, "answer": "false-low"})
         self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(self._navigator("2026-04")["2026-04-08"]["lows"], 0)
+        self.assertEqual(self._navigator("2026-04")[_d(4, 8)]["lows"], 0)
         response = self.client.request("DELETE", "/api/prompts/answer", json=anchor)
         self.assertEqual(response.json(), {"cleared": 1})
-        self.assertEqual(self._navigator("2026-04")["2026-04-08"]["lows"], 1)
+        self.assertEqual(self._navigator("2026-04")[_d(4, 8)]["lows"], 1)
 
 
 if __name__ == "__main__":

@@ -131,7 +131,7 @@ const EXPECTED = {
             ['control_iq', '12', '0.7']],
         },
       } },
-    day: { latest: '2024-06-30', insulin: 19.56, firstLowBg: 48,
+    day: { latest: '2024-06-30', insulin: 19.56,
       // The Day swipe's adjacent days (ADR 619): none after the latest. The served
       // weeks begin on 25 May, in May's last week without readings, so stepping
       // back from it names May to read; once read, its previous day is 24 May.
@@ -139,8 +139,9 @@ const EXPECTED = {
       // The Days tab's ▽ marks count the Overview card's Lows, each on the day of
       // its nadir (ADR 692): the showcase's five.
       lows: { '2024-06-26': 1, '2024-06-27': 1, '2024-06-28': 2, '2024-06-29': 1 } },
-    // Five lows and no rise: Day's Lows row alone.
-    prompts: { lows: 5, rises: [] },
+    // Its five lows sit more than a day before its last reading, so the Prompts
+    // ask about none of them (ADR 693).
+    prompts: { lows: 0, rises: [] },
     // The 22:00 low resolves after midnight: it is the 29th's finding.
     findings: {
       '2024-06-25': [['2024-06-25 12:00:00', 'meal', ['Carb undercount']]],
@@ -172,9 +173,9 @@ const EXPECTED = {
         ['2024-05-24 16:05:00', 'pattern', ['Correction stacking']]],
       '2024-05-27': [['2024-05-27 17:00:00', 'pattern', ['Missed / unannounced meal']]],
     },
-    // #529: the unannounced rise is Day's one Rise, asked at its 15:55 onset
-    // and drawn at its served 385 mg/dL peak at 17:00, beside two lows.
-    prompts: { lows: 2, rises: [{ anchorT: '2024-05-27 15:55:00', at: '2024-05-27 17:00:00', bg: 385 }] },
+    // Its two lows and its unannounced rise sit more than a day before its last
+    // reading, so the Prompts ask about none of them (ADR 693).
+    prompts: { lows: 0, rises: [] },
   },
   // A queued carb ratio: its card draws the block, current → suggested and range.
   // Its move strengthens the ratio, so it answers highs after meals and never
@@ -531,6 +532,10 @@ test(`the live adapter serves each tab's model from the ${CASE} store`, async (t
       const counts = () => [values(day.unanswered('wearer', 'low')), values(day.unanswered('wearer', 'rise'))];
       assert.deepEqual(counts(), [expected.prompts.lows, expected.prompts.rises.length]);
       assert.equal(values(day.unanswered('wearer')), expected.prompts.lows + expected.prompts.rises.length, 'the Day badge');
+      if (expected.prompts.low) {
+        const [low] = values(day.promptsOfKind('low'));
+        assert.deepEqual({ anchorT: low.anchorT, bg: low.bg }, expected.prompts.low, 'the first low');
+      }
       const rises = values(day.promptsOfKind('rise'));
       assert.deepEqual(rises.map((r) => ({ anchorT: r.anchorT, at: r.time, bg: r.bg })), expected.prompts.rises);
       for (const rise of rises) {
@@ -591,7 +596,6 @@ test(`the live adapter serves each tab's model from the ${CASE} store`, async (t
     assert.deepEqual(values(day.insulinBar(latest)).parts.map((p) => p.key),
       ['basal', 'meal', 'correction', 'control_iq_bolus']);
     assert.ok(values(day.dayChartOf(latest)).cgm.length > 0, 'the day chart has readings');
-    assert.equal(values(day.promptsOfKind('low'))[0].bg, expected.day.firstLowBg);
     if (expected.day.lows) {
       for (const [iso, lows] of Object.entries(expected.day.lows)) {
         assert.equal(values(overview.day(iso)).lows, lows, `the Days tab's lows on ${iso}`);

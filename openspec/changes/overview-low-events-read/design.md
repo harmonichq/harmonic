@@ -57,8 +57,8 @@ basal, CGM or bolus instant, outcomes.py:404-407, and already serves a
   for all three windows. The calendar windows share one end, so one pass over
   the history serves them, as `build_insulin_windows` does. Outcomes is keyed per
   window (api.py:895-898).
-- **A count of events adds up over days.** The Days tab and the Overview's day
-  ribbon list Lows per calendar day. A window of whole days lets a reader hold
+- **A count of events adds up over days.** The Days tab's day marks list Lows
+  per calendar day. A window of whole days lets a reader hold
   the card's count against the days it covers; a rolling window cuts a day in
   two at each end.
 - **Same-day answers count at once.** `observe` tallies an answer only when it
@@ -345,17 +345,20 @@ reviewer can tell an expected mismatch from a bug.
 | Count | Line | What ends a run | False lows | Window |
 |---|---|---|---|---|
 | Low (this read, the scenario engine, the prompt queue) | ≤ 70 | a reading above 70, or more than 30 min with no reading | dropped by this read and the engine; the prompt queue keeps the candidate (pending_prompts.py:455-459) and shows its `false-low` answer | calendar days, by nadir |
-| Day navigator `lows` (Overview day ribbon, Days) | < 70 | a reading at or above 70; a gap with no reading never ends it | kept | per calendar day, so a run over midnight counts on both days |
+| Day navigator `lows` (the Days tab's day marks) | < 70 | a reading at or above 70; a gap with no reading never ends it | kept | per calendar day, so a run over midnight counts on both days |
 | Harm layer printed lows | < 70 | sub-70 readings more than 30 min apart; a brief climb above 70 between them does not end it | dropped before it reads (analyze.py:176-182) | analysis window |
 
 Low: anchors.py:133-170; day navigator: day_navigator.py:29, 50-73; harm layer:
 harm.py:121-135, 190.
 
-Visible consequences on the Overview:
+Visible consequences:
 
-- The day ribbon's ▽ marks (DayRibbon.tsx:94, from `day_navigator.lows`) can
-  sum, over the window's days, above or below the Low count. A dip whose nadir
-  is exactly 70 is one Low here and no mark on the ribbon. A Low with a sensor
+- The Days tab's ▽ day marks (DayRibbon.tsx:94, from `day_navigator.lows`; the
+  Overview draws no days, live.test.js:828) can sum, over the window's days,
+  above or below the card's Low count. This holds only until the sibling change
+  `days-count-lows-as-the-card` (#692, which waits on this piece) lands and the
+  marks count Lows through `low_nadirs`. Until then: a dip whose nadir is
+  exactly 70 is one Low here and no mark. A Low with a sensor
   gap longer than 30 minutes inside it is two Lows here and one mark. A Low over
   midnight is one Low here and a mark on each day. A flagged false low is no
   Low here and still a mark.

@@ -95,9 +95,11 @@ the frontend derives none.
   - Answers are tallied by their anchor, not matched to a current Low, so an
     answer whose Low a later backfill re-anchored past the prompt tolerance
     still counts.
-  - The Overview's day ribbon counts sub-70 runs by the day navigator's rule
-    until the sibling piece lands, so its per-day marks can sum to a different
-    number than the Low count.
+  - The Days tab's day marks count sub-70 runs by the day navigator's rule, so
+    over a window they can sum to a different number than the card's Low count.
+    This holds only until the sibling change `days-count-lows-as-the-card`
+    (#692, which waits on this piece) lands and the marks count Lows through
+    `low_nadirs`.
 - **Unsupported:** a store with no readings (a null window and every figure
   null); a previous window with no reading (its Low count null).
 - **Evidence owed:**

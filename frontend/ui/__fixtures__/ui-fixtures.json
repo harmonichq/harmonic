@@ -29572,6 +29572,77 @@
           }
         }
       },
+      "low_events": {
+        "14": {
+          "answers": {
+            "confirmed_rescue": 0,
+            "explicit_no": 0,
+            "not_sure": 0
+          },
+          "carb_logged_lows": 0,
+          "lows": 13,
+          "observed_days": 0,
+          "preempted_lows": 0,
+          "previous": {
+            "data_days": 14,
+            "end": "2025-05-12 00:00:00",
+            "lows": 9,
+            "reading_days": 14,
+            "start": "2025-04-28 00:00:00"
+          },
+          "window": {
+            "data_days": 14,
+            "end": "2025-05-26 00:00:00",
+            "start": "2025-05-12 00:00:00"
+          }
+        },
+        "30": {
+          "answers": {
+            "confirmed_rescue": 0,
+            "explicit_no": 0,
+            "not_sure": 0
+          },
+          "carb_logged_lows": 0,
+          "lows": 25,
+          "observed_days": 0,
+          "preempted_lows": 0,
+          "previous": {
+            "data_days": 30,
+            "end": "2025-04-26 00:00:00",
+            "lows": 42,
+            "reading_days": 30,
+            "start": "2025-03-27 00:00:00"
+          },
+          "window": {
+            "data_days": 30,
+            "end": "2025-05-26 00:00:00",
+            "start": "2025-04-26 00:00:00"
+          }
+        },
+        "90": {
+          "answers": {
+            "confirmed_rescue": 0,
+            "explicit_no": 0,
+            "not_sure": 0
+          },
+          "carb_logged_lows": 0,
+          "lows": 101,
+          "observed_days": 0,
+          "preempted_lows": 0,
+          "previous": {
+            "data_days": 90,
+            "end": "2025-02-25 00:00:00",
+            "lows": null,
+            "reading_days": 0,
+            "start": "2024-11-27 00:00:00"
+          },
+          "window": {
+            "data_days": 90,
+            "end": "2025-05-26 00:00:00",
+            "start": "2025-02-25 00:00:00"
+          }
+        }
+      },
       "meal_size": {
         "14": {
           "horizon_hours": 3,
@@ -33206,6 +33277,77 @@
             "units": 66.53823333333325
           },
           "delivery_days": 5,
+          "window": {
+            "data_days": 90,
+            "end": "2025-03-08 00:00:00",
+            "start": "2024-12-08 00:00:00"
+          }
+        }
+      },
+      "low_events": {
+        "14": {
+          "answers": {
+            "confirmed_rescue": 0,
+            "explicit_no": 0,
+            "not_sure": 0
+          },
+          "carb_logged_lows": 0,
+          "lows": 5,
+          "observed_days": 0,
+          "preempted_lows": 0,
+          "previous": {
+            "data_days": 14,
+            "end": "2025-02-22 00:00:00",
+            "lows": null,
+            "reading_days": 0,
+            "start": "2025-02-08 00:00:00"
+          },
+          "window": {
+            "data_days": 14,
+            "end": "2025-03-08 00:00:00",
+            "start": "2025-02-22 00:00:00"
+          }
+        },
+        "30": {
+          "answers": {
+            "confirmed_rescue": 0,
+            "explicit_no": 0,
+            "not_sure": 0
+          },
+          "carb_logged_lows": 0,
+          "lows": 5,
+          "observed_days": 0,
+          "preempted_lows": 0,
+          "previous": {
+            "data_days": 30,
+            "end": "2025-02-06 00:00:00",
+            "lows": null,
+            "reading_days": 0,
+            "start": "2025-01-07 00:00:00"
+          },
+          "window": {
+            "data_days": 30,
+            "end": "2025-03-08 00:00:00",
+            "start": "2025-02-06 00:00:00"
+          }
+        },
+        "90": {
+          "answers": {
+            "confirmed_rescue": 0,
+            "explicit_no": 0,
+            "not_sure": 0
+          },
+          "carb_logged_lows": 0,
+          "lows": 5,
+          "observed_days": 0,
+          "preempted_lows": 0,
+          "previous": {
+            "data_days": 90,
+            "end": "2024-12-08 00:00:00",
+            "lows": null,
+            "reading_days": 0,
+            "start": "2024-09-09 00:00:00"
+          },
           "window": {
             "data_days": 90,
             "end": "2025-03-08 00:00:00",
@@ -36860,6 +37002,79 @@
         }
       }
     },
+    "wearer-rescue-log": {
+      "low_events": {
+        "14": {
+          "answers": {
+            "confirmed_rescue": 1,
+            "explicit_no": 1,
+            "not_sure": 1
+          },
+          "carb_logged_lows": 6,
+          "lows": 13,
+          "observed_days": 13,
+          "preempted_lows": 1,
+          "previous": {
+            "data_days": 14,
+            "end": "2025-05-12 00:00:00",
+            "lows": 9,
+            "reading_days": 14,
+            "start": "2025-04-28 00:00:00"
+          },
+          "window": {
+            "data_days": 14,
+            "end": "2025-05-26 00:00:00",
+            "start": "2025-05-12 00:00:00"
+          }
+        },
+        "30": {
+          "answers": {
+            "confirmed_rescue": 1,
+            "explicit_no": 1,
+            "not_sure": 1
+          },
+          "carb_logged_lows": 6,
+          "lows": 25,
+          "observed_days": 13,
+          "preempted_lows": 1,
+          "previous": {
+            "data_days": 30,
+            "end": "2025-04-26 00:00:00",
+            "lows": 42,
+            "reading_days": 30,
+            "start": "2025-03-27 00:00:00"
+          },
+          "window": {
+            "data_days": 30,
+            "end": "2025-05-26 00:00:00",
+            "start": "2025-04-26 00:00:00"
+          }
+        },
+        "90": {
+          "answers": {
+            "confirmed_rescue": 1,
+            "explicit_no": 1,
+            "not_sure": 1
+          },
+          "carb_logged_lows": 6,
+          "lows": 101,
+          "observed_days": 13,
+          "preempted_lows": 1,
+          "previous": {
+            "data_days": 90,
+            "end": "2025-02-25 00:00:00",
+            "lows": null,
+            "reading_days": 0,
+            "start": "2024-11-27 00:00:00"
+          },
+          "window": {
+            "data_days": 90,
+            "end": "2025-05-26 00:00:00",
+            "start": "2025-02-25 00:00:00"
+          }
+        }
+      }
+    },
     "wearer-unsynced": {
       "guidance": {
         "disposition": "unavailable"
@@ -37058,6 +37273,35 @@
             "units": null
           },
           "delivery_days": 0,
+          "window": null
+        }
+      },
+      "low_events": {
+        "14": {
+          "answers": null,
+          "carb_logged_lows": null,
+          "lows": null,
+          "observed_days": null,
+          "preempted_lows": null,
+          "previous": null,
+          "window": null
+        },
+        "30": {
+          "answers": null,
+          "carb_logged_lows": null,
+          "lows": null,
+          "observed_days": null,
+          "preempted_lows": null,
+          "previous": null,
+          "window": null
+        },
+        "90": {
+          "answers": null,
+          "carb_logged_lows": null,
+          "lows": null,
+          "observed_days": null,
+          "preempted_lows": null,
+          "previous": null,
           "window": null
         }
       },

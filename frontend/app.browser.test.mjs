@@ -3,9 +3,10 @@
 // size and draws each screen's primary content, with no screen left loading or
 // Unavailable. What each tab draws is the live adapter's contract tests' job
 // (frontend/ui/app/live.contract.test.mjs); this proves the shell, the router
-// and the screens put it on the page. Two more hold the shell's own checks,
-// which no story can make (#682): on a phone the document never scrolls, and
-// on a screen shorter than the rail nothing is cut off.
+// and the screens put it on the page. Three more hold the shell's own checks,
+// which no story can make (#682, #696): on a phone the document never scrolls,
+// on a laptop screen it never scrolls either, and on a screen shorter than the
+// rail nothing is cut off.
 //
 //   uv run python scripts/smoke_app.py --then node --test frontend/app.browser.test.mjs
 //
@@ -127,6 +128,34 @@ test('on a phone the document never scrolls as a sheet rises', async (t) => {
         return last;
       });
       assert.deepEqual(seen, { scrolled: 0, overflow: 0 }, `the document scrolled under the rising ${sheet} sheet`);
+    });
+  }
+});
+
+// On a laptop screen the rail layout fits, so the document has nothing to
+// scroll: the rail stays put and only a pane scrolls (#696). A box a pane
+// does not contain, such as a screen-reader-only row placed against the page,
+// once made the Overview's document taller than the screen, and scrolling it
+// carried the rail off and left the screen below it undrawn.
+test('on a laptop screen the document never scrolls', async (t) => {
+  assert.ok(BASE, 'HARMONIC_URL is unset: run this under scripts/smoke_app.py --then');
+  const browser = await chromium().launch();
+  t.after(() => browser.close());
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 },
+    extraHTTPHeaders: { Connection: 'close' } });
+  const page = await context.newPage();
+  await page.goto(BASE);
+  await page.getByRole('button', { name: 'Understood' }).click({ timeout: 30_000 });
+  for (const { tab, path, primary } of TABS) {
+    await t.test(tab, async () => {
+      await page.goto(`${BASE}${path}`);
+      await page.locator(primary).first().waitFor({ state: 'visible', timeout: 30_000 });
+      await page.waitForFunction(() => !document.querySelector('.ui-skeleton'), null, { timeout: 30_000 });
+      const overflow = await page.evaluate(() => {
+        const root = document.scrollingElement;
+        return { height: root.scrollHeight - root.clientHeight, width: root.scrollWidth - root.clientWidth };
+      });
+      assert.deepEqual(overflow, { height: 0, width: 0 }, `${tab}'s document overflows the screen`);
     });
   }
 });

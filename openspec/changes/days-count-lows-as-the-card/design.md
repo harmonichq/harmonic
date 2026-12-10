@@ -100,10 +100,24 @@ The navigator stays on the warm roster where it is (api.py:2021), outside
 `cgm_readings()` took 0.023 s. The false-low drop plus `collect_anchors` over
 it took 0.001 s.
 
-Theory: the bounded read adds about two days of readings and one prompt-answer
-read to the navigator's month, a few milliseconds. A whole-history read per
-month would grow with the history, by roughly 0.5 s for two years extrapolated
-from the probe. That growth is why the read is bounded.
+Measured, the bounded read costs about as much as the navigator did before it.
+`build_day_navigator` cold, opened with `Store.open_readonly`, seven runs each,
+first and median:
+
+| Store | Before | After |
+|---|---|---|
+| Wearer fixture, 2025-05 | 0.0313 s / 0.0302 s | 0.0629 s / 0.0606 s |
+| Showcase, 2024-06 | 0.0310 s / 0.0297 s | 0.0679 s / 0.0607 s |
+
+The cause is a second read of the month's CGM. `low_nadirs` reads the padded
+month itself (median 0.032 s on the wearer), and one month's `cgm_readings` is
+0.029 s of that. The navigator cannot hand it the readings it already holds
+without a second, caller-shaped entry point in the read's module. The cost,
+about 2× or 30 ms per month, is accepted. The navigator is a cached in-process
+result, computed once per month per revision, and a seam built for one caller's
+convenience is not worth that. A whole-history read per month would grow with
+the history, by roughly 0.5 s for two years extrapolated from the probe. That
+growth is why the read is bounded.
 
 Measured in tasks 1.3, with both numbers recorded in the pull request:
 

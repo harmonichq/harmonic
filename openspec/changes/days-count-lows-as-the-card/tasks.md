@@ -6,7 +6,7 @@
 
 - [x] 1.1 `build_day_navigator` calls `low_events.low_nadirs(store, win_start, win_end)` once for the padded span it already reads and serves each day's `lows` as the count of nadirs on that day; days with no readings keep `lows: 0`
 - [x] 1.2 `_day_stats` keeps highs and time in range and loses its low branch; `_LOW` stays for time in range only
-- [ ] 1.3 Time `build_day_navigator` cold on the wearer fixture store and on a scratch copy of the showcase before and after (read-only open), and record both in the pull request body; if the wearer's time more than doubles, stop and report (ADR 692, cost)
+- [x] 1.3 Time `build_day_navigator` cold on the wearer fixture store and on a scratch copy of the showcase before and after (read-only open), and record both in the pull request body; if the wearer's time more than doubles, stop and report (ADR 692, cost)
 - [x] 1.4 The module docstring names the Low, ADR 692 and the one path; the stale `day-chart.js` / `nav-chart.js` claims go
 
 ## 2. Tests

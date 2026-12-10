@@ -100,6 +100,14 @@ Status: **exploring** (#481).
   signed-in browser, to be built by #534's Settings piece. The operator,
   handing the gate to the coordinating session that locked it: "keep working,
   unattended, on everything please" (2026-11-28).
+- **Low events locked 2026-12-10** (#692, §2.5): Storybook `LowEventsCard`
+  and its placement mocks (`PlacementMockDesktop`, `PlacementMockTablet`,
+  `PlacementMockPhone`) at commit `a3efa3b6`: Lows with its change, Carbs
+  eaten, No carbs, Not sure and Pre-empted lows, "–" for the Carb log's
+  counts in a window it never watched, first in the insulin row, three
+  across from 1120 px and across the row from 768 to 1119 px, to be put on
+  the locked Overview by #692's piece 4. The operator, after replaying the
+  renders: "lock it and build it" (2026-12-10).
 
 This document is the durable record of the redesign. Sections 1–3 are what the
 build will be checked against once they are approved. The appendix keeps the
@@ -1793,9 +1801,9 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
   held-answer rule above after the build's review found that a browser once
   signed in could be left with Sign out and no Token field on a server that no
   longer signs people in.
-- **2026-12-10 — Low events for the Overview (#692).** *Not locked until the
-  operator says "locked" on the pull request, after the replay; his five
-  votes of 2026-12-10 are applied (below).* The operator asked (#692) for a
+- **2026-12-10 — Low events for the Overview (#692).** *Locked 2026-12-10
+  after the replay: "lock it and build it". His votes of 2026-12-10 are
+  applied (below).* The operator asked (#692) for a
   card that counts the selected window's low events, compares the count with
   the window before it, and splits it by how each low was treated, because
   "Time in range hides lows that are treated quickly", and "The card must not
@@ -1887,8 +1895,9 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
   - **Words.** "Low events", "Carbs eaten", "No carbs" and "Pre-empted
     lows" are admitted to the library card ahead of their §1.5
     rows, as the insulin cards' words were (2026-10-25); Not sure is §1.5's
-    answer already, and Lows the plain plural of the Low row below. The rows
-    piece 4 adds to §1.5 with the card on the Overview, in this wording:
+    answer already, and Lows the plain plural of the Low row below. The §1.5
+    rows, approved in this wording with the lock and added to the §1.5 table
+    by piece 4 with the card on the Overview:
     **Low**, glucose at or under 70 mg/dL, counted once at its lowest
     reading; **Carbs eaten**, your Yes answers for the window's Lows, plus
     its Lows you logged carbs for on the Carb log and did not answer; **No
@@ -1917,8 +1926,9 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
     - **a. Placement**: the insulin row, three across, the card first:
       "option two, but first in the list of three on the bottom". On the
       phone directly above the Insulin summary. The 768–1119 px fallback
-      above is this session's, by measurement, for him to confirm at the
-      replay.
+      above came from this session's measurement; he saw it at the replay
+      (`placement-tablet-768-card`) and raised no objection, so it is
+      confirmed with the lock.
     - **b. Labels**: "Spelled out", the recorded set (Carbs eaten, No carbs,
       Not sure), not the Prompt's answer words.
     - **c. Direction**: "green and red": fewer Lows drawn as good, as Below
@@ -1961,7 +1971,7 @@ BasalCard joined, §2.5 2026-10-14; the Delta joined, §2.5 2026-10-13 and
 2026-10-19; the MealSizeCard joined, §2.5 2026-10-19; the IsfCard retired,
 §2.5 2026-10-20 #564; the InsulinSummaryCard and the BolusReviewCard join,
 §2.5 2026-10-25, locked 2026-10-26; the LowEventsCard joins, §2.5 2026-12-10,
-voted, not yet locked). Screens are composed only from these. Every state listed
+locked 2026-12-10). Screens are composed only from these. Every state listed
 gets a Storybook story in step 3. "Fields" are the only served data a component
 may display; derived values name their formula in the provenance table.
 
@@ -2298,7 +2308,7 @@ unless noted. Loading is a skeleton of the component's own shape.
       the row from a 1120 px viewport, half of it from 768 to 1119 px (§2.5,
       2026-10-26 #634; amended by the operator's vote a, §2.5 2026-12-10).
     - Phone: below the InsulinSummaryCard, the Overview's last card.
-31. **LowEventsCard** (§2.5, 2026-12-10, voted, not yet locked): the
+31. **LowEventsCard** (§2.5, 2026-12-10, locked 2026-12-10): the
     selected window's Lows and what was eaten for them, as counts, titled
     "Low events". Two blocks, every row label, value and change: Lows at
     the §4.1 title size with its Delta against the previous window (fewer

@@ -1,7 +1,7 @@
 ## 0. Before the session
 
 - [x] 0.1 Piece 2 (`overview-low-events-read`) is merged on `main`, and this branch is rebased onto it; the session starts no earlier
-- [ ] 0.2 Embodiment: the Overview is shipped, so piece 3 runs `revise`; "before" renders come from the permitted offline QA serve only (AGENTS.md), never `harmonic serve` without `--no-fetch` and `--token ''`
+- [ ] 0.2 Embodiment: the Overview is shipped, so piece 3 runs `revise`; "before" renders come from the permitted offline QA serve only (AGENTS.md), never `harmonic serve` without `--no-fetch` and `--token ''` — not taken: another worker's full gate held the machine's serves throughout, and this piece changes no shipped screen (the placement is shown as a mock on today's Overview in the library; piece 4 takes the before renders when it changes the screen)
 
 ## 1. The structure (no pixels)
 
@@ -20,10 +20,10 @@
 - [x] 3.2 The card under `frontend/ui/components/<Name>/` (tsx, css, stories), in the library's idiom (InsulinSummaryCard, MealSizeCard), tokens only from `frontend/ui/tokens.css`; if the change takes a direction, its row in `frontend/ui/direction.ts` and §4.2 Delta's table
 - [x] 3.3 Stories, each with a play, at 390 and at the desktop width its placement sets, each on the store design.md names: Populated (`wearer-rescue-log`), Not watched (`wearer`), Previous partly recorded, No previous Lows (`wearer-first-days`), No Lows, No data (`wearer-unsynced`), Loading; plays assert each printed number's source, that the carb-logged Lows are printed, that no Pre-empted low is drawn inside the Low count, that no percentage, rate or remainder is printed, and that no change is drawn against a null or partly recorded previous window as like for like
 - [x] 3.4 `npm run test:ui` clean for every new story (`UI_STORY=<name>` while iterating)
-- [ ] 3.5 The ui-craft cold critique: a fresh read-only reviewer given only the lock doc (with this change's amendment) and the rendered stories, reporting violations of the lock, the design-rules bans and a persona walk; its confirmed findings fixed and the prechecks re-run before 4.1
+- [x] 3.5 The ui-craft cold critique: a fresh read-only reviewer given only the lock doc (with this change's amendment) and the rendered stories, reporting violations of the lock, the design-rules bans and a persona walk; its confirmed findings fixed and the prechecks re-run before 4.1 — run by the coordinating session's reviewer; its one blocker, Carbs eaten's population worded as distinct Lows, fixed in 6ff1bcf3, its notes in 03d1ad8d, and the card's stories re-run
 
 ## 4. The replay
 
-- [ ] 4.1 Render every story at both frames from synthetic fixtures and attach the renders to the pull request, which names every default and open item and asks Connor to replay and say "locked"
-- [ ] 4.2 After "locked" (in revise): the header's locked line quoting him, with the commit; any default he changed, applied and re-rendered; piece 3 named as the build on #692
+- [x] 4.1 Render every story at both frames from synthetic fixtures and attach the renders to the pull request, which names every default and open item and asks Connor to replay and say "locked" — the renders were put to Connor through the coordinating session, which replayed them with him
+- [x] 4.2 After "locked" (in revise): the header's locked line quoting him, with the commit; any default he changed, applied and re-rendered; piece 3 named as the build on #692 — "lock it and build it" (2026-12-10), at `a3efa3b6`; his votes and "Drop the row" applied and re-rendered; the header names #692's next piece as the build
 - [ ] 4.3 The full pull-request gate (AGENTS.md) once, on the commit that will be pushed

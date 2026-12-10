@@ -135,7 +135,10 @@ const EXPECTED = {
       // The Day swipe's adjacent days (ADR 619): none after the latest. The served
       // weeks begin on 25 May, in May's last week without readings, so stepping
       // back from it names May to read; once read, its previous day is 24 May.
-      adjacent: { next: null, previous: '2024-06-29', first: '2024-05-25', read: '2024-05', then: '2024-05-24' } },
+      adjacent: { next: null, previous: '2024-06-29', first: '2024-05-25', read: '2024-05', then: '2024-05-24' },
+      // The Days tab's ▽ marks count the Overview card's Lows, each on the day of
+      // its nadir (ADR 692): the showcase's five.
+      lows: { '2024-06-26': 1, '2024-06-27': 1, '2024-06-28': 2, '2024-06-29': 1 } },
     // Five lows and no rise: Day's Lows row alone.
     prompts: { lows: 5, rises: [] },
     // The 22:00 low resolves after midnight: it is the 29th's finding.
@@ -589,6 +592,11 @@ test(`the live adapter serves each tab's model from the ${CASE} store`, async (t
       ['basal', 'meal', 'correction', 'control_iq_bolus']);
     assert.ok(values(day.dayChartOf(latest)).cgm.length > 0, 'the day chart has readings');
     assert.equal(values(day.promptsOfKind('low'))[0].bg, expected.day.firstLowBg);
+    if (expected.day.lows) {
+      for (const [iso, lows] of Object.entries(expected.day.lows)) {
+        assert.equal(values(overview.day(iso)).lows, lows, `the Days tab's lows on ${iso}`);
+      }
+    }
     if (expected.day.adjacent) {
       const { next, previous, first, read, then } = expected.day.adjacent;
       assert.equal(day.adjacentDay(latest, 1), next, 'no day with readings after the latest');

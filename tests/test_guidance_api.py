@@ -1233,7 +1233,7 @@ class StateTokenTest(unittest.TestCase):
         path, client = self._client(self._basal(0.48))
         drawn = next(row for row in client.get("/api/guidance").json()["candidates"]
                      if row["subject"] == "setting:basal_rate")
-        # A sync re-reads the lane's deliveries at 0.50 U/h: the suggestion moves.
+        # A sync re-reads the lane's deliveries at a higher clean rate: the suggestion moves.
         with Store.open(path) as store:
             _materialize_basal_coverage(store, clean_rate=0.50, include_settings=False)
         guidance = client.get("/api/guidance").json()

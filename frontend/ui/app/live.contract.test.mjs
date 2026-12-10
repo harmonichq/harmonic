@@ -342,6 +342,8 @@ test(`the live adapter serves each tab's model from the ${CASE} store`, async (t
   const client = makeDeps({ fetch });
   const live = createLive({ client, glossary: [] });
   serve(live.answers);
+  /** The state token the Queue drew `subject`'s card with, which a write on it names (ADR 702). */
+  const drawn = (subject) => queue.ranking('wearer').find((item) => item.subject === subject).token;
 
   await t.test('Queue', async () => {
     await live.readTab('queue');
@@ -484,7 +486,16 @@ test(`the live adapter serves each tab's model from the ${CASE} store`, async (t
       return;
     }
     const { subject, waiting } = expected.done;
-    await live.queueWrites.done(subject);
+    // A Done that names another card's token is refused, and records no Plan (ADR 702).
+    const other = queued().find((s) => s !== subject);
+    if (other) {
+      await assert.rejects(live.queueWrites.done(subject, drawn(other)),
+        (error) => error.status === 412 && error.detail?.code === 'superseded_suggestion');
+      assert.ok(queued().includes(subject), 'a refused Done leaves the card in the Queue');
+      await live.readTab('changes');
+      assert.deepEqual(values(changes.waiting('wearer')), [], 'a refused Done records no Plan');
+    }
+    await live.queueWrites.done(subject, drawn(subject));
     assert.ok(!queued().includes(subject), 'Done takes the card out of the Queue');
     // A Queue write leaves Changes to read its own answer (ADR 610).
     await live.readTab('changes');
@@ -502,7 +513,7 @@ test(`the live adapter serves each tab's model from the ${CASE} store`, async (t
     await t.test('Focus a habit, then End it', async () => {
       const { subject, focus } = expected.pin;
       const card = () => values(queue.ranking('wearer')).find((i) => i.subject === subject).data;
-      await live.queueWrites.pin(subject);
+      await live.queueWrites.pin(subject, undefined, drawn(subject));
       assert.equal(card().pinned, true, 'the card shows the Focus pill');
       await live.readTab('changes');
       const active = values(changes.change('wearer'));
@@ -520,7 +531,7 @@ test(`the live adapter serves each tab's model from the ${CASE} store`, async (t
     await t.test('Focus a cause, then End it', async () => {
       const { key, pin } = expected.drillDown;
       const subject = `pattern:${key}`;
-      await live.queueWrites.pin(subject, pin.lever);
+      await live.queueWrites.pin(subject, pin.lever, drawn(subject));
       const card = values(queue.pattern('wearer', key));
       assert.deepEqual([card.pinned, card.focusedCause], [true, pin.focusedCause]);
       assert.deepEqual(values(queue.causes('wearer', key)).filter((c) => c.pinned).map((c) => c.lever), [pin.lever]);

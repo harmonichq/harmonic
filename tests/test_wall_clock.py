@@ -113,9 +113,11 @@ class _ApiCase(unittest.TestCase):
         return self.client.get("/api/guidance", headers=self.headers).json()
 
     def pin_focus(self, source):
+        from tests.test_api import _token
         response = self.client.post("/api/focus", headers=self.headers, json={
             "request_id": "pin", "input_revision": source["input_revision"], "lever": "missed_meal",
-            "subject": "habit:missed_meal", "analysis_generation": source["analysis_generation"]})
+            "subject": "habit:missed_meal", "analysis_generation": source["analysis_generation"],
+            "state_token": _token(source, "habit:missed_meal")})
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()
 
@@ -156,12 +158,13 @@ class StampsOnThePumpClockTest(_ApiCase):
         assert_near(self, applied.json()["applied_at"], pump_now())
 
     def test_guidance_set_aside(self):
-        from tests.test_api import _guidance_client
+        from tests.test_api import _guidance_client, _token
         client = _guidance_client(self, "behavioral-carb-undercount")
         subject = "pattern:highs_after_meals"
         current = client.get("/api/guidance").json()
         saved = client.put(f"/api/guidance/preferences/{subject}",
-                           json={"generation": current["analysis_generation"]})
+                           json={"generation": current["analysis_generation"],
+                                 "state_token": _token(current, subject)})
         self.assertEqual(saved.status_code, 200, saved.text)
         served = client.get("/api/guidance").json()
         row = next(row for row in served["candidates"] + served["alternatives"] if row["subject"] == subject)

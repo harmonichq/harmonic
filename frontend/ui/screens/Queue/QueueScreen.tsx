@@ -144,13 +144,15 @@ export type DrillDownHooks<D = DrillDown> = {
 /** A refused Queue write, held until it saves (#610). */
 export type Refused = { kind: 'snooze' | 'restore' | 'done' | 'undoDone' | 'pin'; subject: string; lever?: string };
 
-/** Each resolves once the engine's answers are read again, and rejects when the write was not saved. */
+/** Each resolves once the engine's answers are read again, and rejects when the write was not saved. A Snooze, a
+ *  Focus and a Done name the card they were made on by its `token`, the state token it was drawn with, passed on
+ *  as served (ADR 702). */
 export type QueueWrites = {
-  snooze: (subject: string) => Promise<void>;
+  snooze: (subject: string, token: string) => Promise<void>;
   restore: (subject: string) => Promise<void>;
   /** A Focus on the item, or on its cause `lever` (ADR 594). */
-  pin: (subject: string, lever?: string) => Promise<void>;
-  done: (subject: string) => Promise<void>;
+  pin: (subject: string, lever: string | undefined, token: string) => Promise<void>;
+  done: (subject: string, token: string) => Promise<void>;
   undoDone: (subject: string) => Promise<void>;
   /** The newest write in flight on each subject, the Focus in flight, the refused writes, and each restored
    *  Pattern's case file while it is read, settling once it lands (ADR 629). */
@@ -313,7 +315,8 @@ export function QueueScreen({
     written.catch(() => setLiveBar((now) => (now === bar ? null : now)));
   };
   const ignored = () => undefined;
-  const liveSnooze = (subject: string) => raise({ kind: 'snoozed', subject }, writes!.snooze(subject));
+  const liveSnooze = (item: QueueItem) =>
+    raise({ kind: 'snoozed', subject: item.subject }, writes!.snooze(item.subject, item.token));
   const liveRestore = (subject: string) => {
     setLiveBar(null);
     writes!.restore(subject).catch(ignored);
@@ -324,7 +327,8 @@ export function QueueScreen({
     setSelected(subject);
     writes!.restore(subject).catch(ignored);
   };
-  const liveDone = (subject: string) => raise({ kind: 'waiting', subject }, writes!.done(subject));
+  const liveDone = (item: QueueItem) =>
+    raise({ kind: 'waiting', subject: item.subject }, writes!.done(item.subject, item.token));
   const liveUndoDone = (subject: string) => {
     setLiveBar(null);
     setSelected(subject);
@@ -338,10 +342,11 @@ export function QueueScreen({
       setLiveBar(last?.kind === 'done' ? { kind: 'waiting', subject: last.subject } : last ? { kind: 'focused' } : null);
     });
   };
-  const livePin = (subject: string, lever?: string) => raise({ kind: 'focused' }, writes!.pin(subject, lever));
+  const livePin = (item: QueueItem, lever?: string) =>
+    raise({ kind: 'focused' }, writes!.pin(item.subject, lever, item.token));
   const changes = nav?.onSelect && (() => nav.onSelect!('changes'));
   const actions = (item: QueueItem): CardActions | undefined => writes && {
-    onPin: () => livePin(item.subject),
+    onPin: () => livePin(item),
     onChanges: changes,
     reading: held.reading.has(item.subject),
   };
@@ -357,9 +362,10 @@ export function QueueScreen({
   // What was open before a snooze, which Undo opens again.
   const [before, setBefore] = useState<string>();
   /** Snooze an item: the open one (its Snooze, or S), or a row swiped on the phone. */
-  const doSnooze = (subject = current?.subject) => {
+  const doSnooze = (item = current) => {
+    const subject = item?.subject;
     if (writes) {
-      if (subject) liveSnooze(subject);
+      if (item) liveSnooze(item);
       return;
     }
     if (!snooze || subject !== snooze.subject) return;
@@ -369,12 +375,12 @@ export function QueueScreen({
   };
   const undo = () => { setSnoozedNow(false); setSelected(before ?? snooze?.subject); };
   /** Done on the open Setting card (#518). */
-  const doDone = (subject: string) => {
+  const doDone = (item: QueueItem) => {
     if (writes) {
-      liveDone(subject);
+      liveDone(item);
       return;
     }
-    if (!done || subject !== done.subject) return;
+    if (!done || item.subject !== done.subject) return;
     setDoneNow(true);
     setSelected(ranking(done.after)[0]?.subject);
   };
@@ -430,7 +436,7 @@ export function QueueScreen({
         data={held.focus?.subject === drilled.subject && held.focus.lever === cause.lever
           ? { ...cause, pinned: true } : cause}
         focusable={focusable(shown, held) && cause.pinnable}
-        onPin={writes && (() => livePin(drilled.subject, cause.lever))} />
+        onPin={writes && (() => livePin(drilled, cause.lever))} />
     ));
 
   const footer = snoozedTotal && snoozedTotal.value > 0 && (
@@ -452,8 +458,8 @@ export function QueueScreen({
               grows={item.subject === expanded} swiping={item.subject === swiping} focusable={focusable(shown, held, item.subject)}
               onOpen={() => go('causes', item.subject)}
               onSelect={() => { setClosed(false); setSelected(item.subject); setExpanded(item.subject); }}
-              onSnooze={() => doSnooze(item.subject)} onCollapse={() => setClosed(true)}
-              onDone={() => doDone(item.subject)} actions={actions(item)} />
+              onSnooze={() => doSnooze(item)} onCollapse={() => setClosed(true)}
+              onDone={() => doDone(item)} actions={actions(item)} />
           : <Row key={item.subject} item={item} layout={layout} selected={item.subject === current?.subject}
               onSelect={() => select(item.subject)} />));
 
@@ -518,7 +524,7 @@ export function QueueScreen({
             {ready && current && (
               <div key="detail" className="ui-queue__detail ui-push">
                 <Card item={current} focusable={focusable(shown, held, current.subject)} onOpen={() => go('causes', current.subject)}
-                  onSnooze={() => doSnooze()} onDone={() => doDone(current.subject)} actions={actions(current)} />
+                  onSnooze={() => doSnooze()} onDone={() => doDone(current)} actions={actions(current)} />
               </div>
             )}
           </>

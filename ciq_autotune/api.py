@@ -147,6 +147,7 @@ _REFUSAL_MESSAGES = {
     "late_conclusion_mismatch": "A different later conclusion is already recorded for this Trial.",
     "stale_input_revision": "New pump or sensor data arrived since this page was read.",
     "stale_source": "The findings changed since this page was read.",
+    "superseded_suggestion": "The suggestion changed since this page was read.",
     "ineligible_source": "This finding is not offering an action from the current read.",
     "occupied_admission": "Another change is already being watched.",
     "missing_source_profile": "No pump profile has been read to record this Done against.",
@@ -1057,19 +1058,24 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
     def set_guidance_preference_endpoint(subject: str, payload: dict = Body(...),
                                          _: None = Depends(require_caller)) -> dict:
         from .watched_change import write_unreconciled_state
+        from .store import FollowUpConflict
         generation, reason = payload.get("generation"), payload.get("reason")
         if not isinstance(generation, str):
             raise HTTPException(status_code=400, detail="generation is required")
         if reason is not None and not isinstance(reason, str):
             raise HTTPException(status_code=400, detail="reason must be a string")
+        required_state_token(payload)
         current = guidance_or_unavailable()
         if generation != current["analysis_generation"]:
             raise HTTPException(status_code=409, detail="guidance changed; read it again")
         candidate = next((row for row in current["candidates"] if row["subject"] == subject), None)
         if candidate is None or candidate.get("absent"):
             raise HTTPException(status_code=404, detail="unknown current guidance subject")
-        baseline = baseline_for(candidate)
         with Store.open(db_path) as store:
+            try:
+                baseline = baseline_for(drawn_candidate(store, current, payload, subject))
+            except FollowUpConflict as error:
+                raise HTTPException(status_code=412, detail=coded_refusal(store, error.reason)) from error
             try:
                 write_unreconciled_state(store, lambda: store.save_guidance_preference(
                     subject, decided_at=wall_clock_now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -1565,6 +1571,28 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
         return {"input_revision": store.input_data_revision(),
                 "admission": follow_up_admission(store, now=store.latest_data_instant() or datetime.now())}
 
+    def coded_refusal(store, code):
+        """A refused follow-up write's detail: its code, its sentence (ADR 450) and the read to retry on."""
+        return {"code": code, "message": _REFUSAL_MESSAGES.get(code, code), **follow_up_read(store)}
+
+    def required_state_token(payload):
+        """A Done, a Snooze and every Focus name the state token of the card they were made on (ADR 702)."""
+        token = payload.get("state_token")
+        if not isinstance(token, str) or not token.strip() or len(token) > 512:
+            raise HTTPException(status_code=422, detail="state_token required")
+
+    def drawn_candidate(store, source, payload, subject):
+        """The current candidate for ``subject``, when it is the suggestion the card
+        drew: its served state token is the one the write sent (ADR 702). A write
+        whose subject has no current candidate, or whose card drew another
+        suggestion, is refused as superseded, and records nothing."""
+        from .store import FollowUpConflict
+        candidate = next((row for row in source["candidates"]
+                          if row["subject"] == subject and not row.get("absent")), None)
+        if candidate is None or candidate["state_token"] != payload["state_token"]:
+            raise FollowUpConflict("superseded_suggestion", store.input_data_revision())
+        return candidate
+
     def durable_request(payload, *, creation=False, required=False):
         payload = payload or {}
         fields = {"request_id", "input_revision", "subject", "analysis_generation"}
@@ -1703,10 +1731,12 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
                     follow_up_written()
             return result
         except (FollowUpConflict, FocusAlreadyActive, sqlite3.IntegrityError) as error:
-            with Store.open_queryonly(db_path) as store:
-                current = follow_up_read(store)
             code = getattr(error, "reason", "lifecycle_conflict")
-            detail = {"code": code, "message": _REFUSAL_MESSAGES.get(code, code), **current}
+            with Store.open_queryonly(db_path) as store:
+                detail = coded_refusal(store, code)
+            # A superseded suggestion is no conflict: sending it again cannot save it (ADR 702).
+            if code == "superseded_suggestion":
+                raise HTTPException(status_code=412, detail=detail)
             raise HTTPException(status_code=409, detail=detail if durable else str(error))
         except ValueError as error:
             raise HTTPException(status_code=400, detail=str(error))
@@ -1729,8 +1759,8 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
         from .store import FollowUpConflict
         if durable and (payload["subject"] != subject or payload["analysis_generation"] != source["analysis_generation"]):
             raise FollowUpConflict("stale_source", store.input_data_revision())
-        candidate = next((row for row in source["candidates"] if row["subject"] == subject), None)
-        if candidate is None or not candidate.get("action") or candidate.get("preference", {}).get("set_aside"):
+        candidate = drawn_candidate(store, source, payload, subject)
+        if not candidate.get("action") or candidate.get("preference", {}).get("set_aside"):
             raise FollowUpConflict("ineligible_source", store.input_data_revision())
         return candidate
 
@@ -1744,6 +1774,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
         from .store import FollowUpConflict
         payload = payload or {}
         durable_request(payload, creation=True, required=True)
+        required_state_token(payload)
 
         def apply(store, admission, source, now, at):
             candidate = selected_source(store, source, payload, payload["subject"], True)
@@ -1844,6 +1875,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
         from .watched_change import is_pinnable
         from .follow_up_comparison import capture_comparison_context
         durable = durable_request(payload, creation=True)
+        required_state_token(payload)
         lever, pattern_key = payload.get("lever"), payload.get("pattern_key")
         scope = payload.get("outcome_window")
         if pattern_key is not None:
@@ -1902,17 +1934,13 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
             if not admission["focus_pin"]["available"]:
                 raise FollowUpConflict("occupied_admission", store.input_data_revision())
             subject = f"pattern:{pattern_key}" if pattern_key else "habit:" + lever
-            if pattern_key is None:
-                candidate = next((row for row in source["candidates"]
-                                  if row.get("kind") == "pattern" and any(
-                                      member["subject"] == subject
-                                      for member in row["members"])), None)
-                if candidate is None:
-                    candidate = selected_source(store, source, payload, subject, durable)
-            else:
-                candidate = selected_source(store, source, payload, subject, durable)
-                if candidate["readiness"]["verdict"] != "ready":
-                    raise FollowUpConflict("ineligible_source", store.input_data_revision())
+            # The decision context is the sent subject's own candidate, the one its
+            # card drew. A habit a Pattern owns has no candidate of its own
+            # (guidance.candidates drops it), so its pin is refused as superseded,
+            # never recorded against the Pattern (ADR 702).
+            candidate = selected_source(store, source, payload, subject, durable)
+            if pattern_key is not None and candidate["readiness"]["verdict"] != "ready":
+                raise FollowUpConflict("ineligible_source", store.input_data_revision())
             focus = store.pin_focus(lever, at.strftime("%Y-%m-%d %H:%M:%S"), pattern_key)
             # A Focus keeps its own key (ADR 528): its Pattern's, or a standalone habit's.
             return store.save_follow_up_record({"kind": "focus", "id": focus["id"], "version": "386:1", **focus,

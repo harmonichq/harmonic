@@ -38088,6 +38088,7 @@
             "priority": 97,
             "queued": true,
             "set_aside": false,
+            "state_token": "202bd6b8c62126b97bb66d1fbee4e13a876143d6f758e7f9d54bb9ad1d1d204a",
             "subject": "setting:basal_rate",
             "title": "Basal",
             "units": "U/h"
@@ -38100,6 +38101,7 @@
             "priority": 91,
             "queued": true,
             "set_aside": false,
+            "state_token": "6fc46ca7793b1dc7b1e33fa8af195f1eb78e3b7880a19c3c355b8e1856a75238",
             "subject": "setting:carb_ratio",
             "title": "Carb ratio",
             "units": "g/U"
@@ -38112,6 +38114,7 @@
             "priority": 91,
             "queued": true,
             "set_aside": false,
+            "state_token": "a8c51cda5a5858c18bb6fa6ccf505d54563106cb75e759fb60914fd9f73a7dea",
             "subject": "pattern:highs_after_meals",
             "title": "Highs after meals",
             "units": null
@@ -38124,6 +38127,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "baec8cb35a76f065092a8f4b78c036cd79152fefad6f6f06da0480792d7d1f88",
             "subject": "pattern:lows_after_meals",
             "title": "Lows after meals",
             "units": null
@@ -38136,6 +38140,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "b9232e312180429d6f5e8a2f15c37ff87ef39937a7e17fe16543f9ed12066383",
             "subject": "pattern:highs_after_treating_lows",
             "title": "Highs after treating lows",
             "units": null
@@ -38148,6 +38153,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "b9232e312180429d6f5e8a2f15c37ff87ef39937a7e17fe16543f9ed12066383",
             "subject": "pattern:lows_after_correcting_highs",
             "title": "Lows after correcting highs",
             "units": null
@@ -40515,6 +40521,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "67e934051ebd76802bd78fb140f63dc0c2410a69df3f7b3f9b560960beef8676",
             "subject": "setting:carb_ratio",
             "title": "Carb ratio",
             "units": "g/U"
@@ -40527,6 +40534,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "baec8cb35a76f065092a8f4b78c036cd79152fefad6f6f06da0480792d7d1f88",
             "subject": "pattern:highs_after_meals",
             "title": "Highs after meals",
             "units": null
@@ -40539,6 +40547,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "baec8cb35a76f065092a8f4b78c036cd79152fefad6f6f06da0480792d7d1f88",
             "subject": "pattern:lows_after_meals",
             "title": "Lows after meals",
             "units": null
@@ -40551,6 +40560,7 @@
             "priority": 14,
             "queued": true,
             "set_aside": false,
+            "state_token": "5a1a7a28d6678af0857cfd7f40a1e2ddfe3d8d52e188d19fe57bd1a1c71008ed",
             "subject": "pattern:highs_after_treating_lows",
             "title": "Highs after treating lows",
             "units": null
@@ -40563,6 +40573,7 @@
             "priority": 32,
             "queued": true,
             "set_aside": false,
+            "state_token": "23dda4bf0b0ab7e52f630d68876cc12af3ef238dc95e68dbe41551561f5bb139",
             "subject": "pattern:lows_after_correcting_highs",
             "title": "Lows after correcting highs",
             "units": null
@@ -42943,6 +42954,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "67e934051ebd76802bd78fb140f63dc0c2410a69df3f7b3f9b560960beef8676",
             "subject": "setting:carb_ratio",
             "title": "Carb ratio",
             "units": "g/U"
@@ -42955,6 +42967,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "baec8cb35a76f065092a8f4b78c036cd79152fefad6f6f06da0480792d7d1f88",
             "subject": "pattern:highs_after_meals",
             "title": "Highs after meals",
             "units": null
@@ -42967,6 +42980,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "baec8cb35a76f065092a8f4b78c036cd79152fefad6f6f06da0480792d7d1f88",
             "subject": "pattern:lows_after_meals",
             "title": "Lows after meals",
             "units": null
@@ -42979,6 +42993,7 @@
             "priority": 10,
             "queued": true,
             "set_aside": false,
+            "state_token": "5a1a7a28d6678af0857cfd7f40a1e2ddfe3d8d52e188d19fe57bd1a1c71008ed",
             "subject": "pattern:highs_after_treating_lows",
             "title": "Highs after treating lows",
             "units": null
@@ -42991,6 +43006,7 @@
             "priority": 22,
             "queued": true,
             "set_aside": false,
+            "state_token": "23dda4bf0b0ab7e52f630d68876cc12af3ef238dc95e68dbe41551561f5bb139",
             "subject": "pattern:lows_after_correcting_highs",
             "title": "Lows after correcting highs",
             "units": null
@@ -47931,6 +47947,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "67e934051ebd76802bd78fb140f63dc0c2410a69df3f7b3f9b560960beef8676",
             "subject": "setting:carb_ratio",
             "title": "Carb ratio",
             "units": "g/U"
@@ -47943,6 +47960,7 @@
             "priority": 19,
             "queued": true,
             "set_aside": false,
+            "state_token": "e79021b55e3a6abd91b1747ccccb856ae70d2f95e16fac5334b576eae4b86e9b",
             "subject": "pattern:highs_after_meals",
             "title": "Highs after meals",
             "units": null
@@ -47955,6 +47973,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "baec8cb35a76f065092a8f4b78c036cd79152fefad6f6f06da0480792d7d1f88",
             "subject": "pattern:lows_after_meals",
             "title": "Lows after meals",
             "units": null
@@ -47967,6 +47986,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "b9232e312180429d6f5e8a2f15c37ff87ef39937a7e17fe16543f9ed12066383",
             "subject": "pattern:highs_after_treating_lows",
             "title": "Highs after treating lows",
             "units": null
@@ -47979,6 +47999,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "b9232e312180429d6f5e8a2f15c37ff87ef39937a7e17fe16543f9ed12066383",
             "subject": "pattern:lows_after_correcting_highs",
             "title": "Lows after correcting highs",
             "units": null
@@ -52927,6 +52948,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "67e934051ebd76802bd78fb140f63dc0c2410a69df3f7b3f9b560960beef8676",
             "subject": "setting:carb_ratio",
             "title": "Carb ratio",
             "units": "g/U"
@@ -52939,6 +52961,7 @@
             "priority": 19,
             "queued": true,
             "set_aside": false,
+            "state_token": "e79021b55e3a6abd91b1747ccccb856ae70d2f95e16fac5334b576eae4b86e9b",
             "subject": "pattern:highs_after_meals",
             "title": "Highs after meals",
             "units": null
@@ -52951,6 +52974,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "baec8cb35a76f065092a8f4b78c036cd79152fefad6f6f06da0480792d7d1f88",
             "subject": "pattern:lows_after_meals",
             "title": "Lows after meals",
             "units": null
@@ -52963,6 +52987,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "b9232e312180429d6f5e8a2f15c37ff87ef39937a7e17fe16543f9ed12066383",
             "subject": "pattern:highs_after_treating_lows",
             "title": "Highs after treating lows",
             "units": null
@@ -52975,6 +53000,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "b9232e312180429d6f5e8a2f15c37ff87ef39937a7e17fe16543f9ed12066383",
             "subject": "pattern:lows_after_correcting_highs",
             "title": "Lows after correcting highs",
             "units": null
@@ -53764,6 +53790,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "67e934051ebd76802bd78fb140f63dc0c2410a69df3f7b3f9b560960beef8676",
             "subject": "setting:carb_ratio",
             "title": "Carb ratio",
             "units": "g/U"
@@ -53776,6 +53803,7 @@
             "priority": 37,
             "queued": true,
             "set_aside": false,
+            "state_token": "2c742a91d622b7e9017ad3b5d4597ca4f9f8a1cc7951b275c7527b221da82c1c",
             "subject": "habit:missed_meal",
             "title": "Missed / unannounced meal",
             "units": null
@@ -53788,6 +53816,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "baec8cb35a76f065092a8f4b78c036cd79152fefad6f6f06da0480792d7d1f88",
             "subject": "pattern:highs_after_meals",
             "title": "Highs after meals",
             "units": null
@@ -53800,6 +53829,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "baec8cb35a76f065092a8f4b78c036cd79152fefad6f6f06da0480792d7d1f88",
             "subject": "pattern:lows_after_meals",
             "title": "Lows after meals",
             "units": null
@@ -53812,6 +53842,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "b9232e312180429d6f5e8a2f15c37ff87ef39937a7e17fe16543f9ed12066383",
             "subject": "pattern:highs_after_treating_lows",
             "title": "Highs after treating lows",
             "units": null
@@ -53824,6 +53855,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "b9232e312180429d6f5e8a2f15c37ff87ef39937a7e17fe16543f9ed12066383",
             "subject": "pattern:lows_after_correcting_highs",
             "title": "Lows after correcting highs",
             "units": null
@@ -54621,6 +54653,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "67e934051ebd76802bd78fb140f63dc0c2410a69df3f7b3f9b560960beef8676",
             "subject": "setting:carb_ratio",
             "title": "Carb ratio",
             "units": "g/U"
@@ -54633,6 +54666,7 @@
             "priority": 37,
             "queued": true,
             "set_aside": false,
+            "state_token": "2c742a91d622b7e9017ad3b5d4597ca4f9f8a1cc7951b275c7527b221da82c1c",
             "subject": "habit:missed_meal",
             "title": "Missed / unannounced meal",
             "units": null
@@ -54645,6 +54679,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "baec8cb35a76f065092a8f4b78c036cd79152fefad6f6f06da0480792d7d1f88",
             "subject": "pattern:highs_after_meals",
             "title": "Highs after meals",
             "units": null
@@ -54657,6 +54692,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "baec8cb35a76f065092a8f4b78c036cd79152fefad6f6f06da0480792d7d1f88",
             "subject": "pattern:lows_after_meals",
             "title": "Lows after meals",
             "units": null
@@ -54669,6 +54705,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "b9232e312180429d6f5e8a2f15c37ff87ef39937a7e17fe16543f9ed12066383",
             "subject": "pattern:highs_after_treating_lows",
             "title": "Highs after treating lows",
             "units": null
@@ -54681,6 +54718,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "b9232e312180429d6f5e8a2f15c37ff87ef39937a7e17fe16543f9ed12066383",
             "subject": "pattern:lows_after_correcting_highs",
             "title": "Lows after correcting highs",
             "units": null
@@ -65697,6 +65735,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "bc622e845664d193e720af6aa0e26c4a529ae6ecacc25705fafe70827b1e43c5",
             "subject": "setting:basal_rate",
             "title": "Basal",
             "units": "U/h"
@@ -65709,6 +65748,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "21ab6f679bae0f86b268bb5297ec34e642c9e587ff7c70904d2a23e764b7663a",
             "subject": "setting:carb_ratio",
             "title": "Carb ratio",
             "units": "g/U"
@@ -65721,6 +65761,7 @@
             "priority": 38,
             "queued": true,
             "set_aside": false,
+            "state_token": "e6e73b3b454190c53b3281a27af165e3ff02609e35cdba8b955f7c923d2052f7",
             "subject": "pattern:highs_after_meals",
             "title": "Highs after meals",
             "units": null
@@ -65733,6 +65774,7 @@
             "priority": 10,
             "queued": true,
             "set_aside": false,
+            "state_token": "e0a00e1aad67fa6a2cbe3be6583993e9a43188067ecd1dfffbeaed58cccb2b8e",
             "subject": "pattern:lows_after_meals",
             "title": "Lows after meals",
             "units": null
@@ -65745,6 +65787,7 @@
             "priority": 38,
             "queued": true,
             "set_aside": false,
+            "state_token": "99d0518be052da8d0364ea3e7f38cad3c23e2c81dd40708a3c82da882c932d39",
             "subject": "pattern:highs_after_treating_lows",
             "title": "Highs after treating lows",
             "units": null
@@ -65757,6 +65800,7 @@
             "priority": 8,
             "queued": true,
             "set_aside": false,
+            "state_token": "df66f2ad1a1799c74c8859e98a46499ae4b4520713878f39941a62e03b02efad",
             "subject": "pattern:lows_after_correcting_highs",
             "title": "Lows after correcting highs",
             "units": null
@@ -77471,6 +77515,7 @@
             "priority": 81,
             "queued": true,
             "set_aside": false,
+            "state_token": "6fea65d0228a049646e2f3700bdad5afa98dcacf6e807f1495f76ea47f04c2db",
             "subject": "setting:basal_rate",
             "title": "Basal",
             "units": "U/h"
@@ -77483,6 +77528,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "21ab6f679bae0f86b268bb5297ec34e642c9e587ff7c70904d2a23e764b7663a",
             "subject": "setting:carb_ratio",
             "title": "Carb ratio",
             "units": "g/U"
@@ -77495,6 +77541,7 @@
             "priority": 39,
             "queued": true,
             "set_aside": false,
+            "state_token": "e6e73b3b454190c53b3281a27af165e3ff02609e35cdba8b955f7c923d2052f7",
             "subject": "pattern:highs_after_meals",
             "title": "Highs after meals",
             "units": null
@@ -77507,6 +77554,7 @@
             "priority": 9,
             "queued": true,
             "set_aside": false,
+            "state_token": "e0a00e1aad67fa6a2cbe3be6583993e9a43188067ecd1dfffbeaed58cccb2b8e",
             "subject": "pattern:lows_after_meals",
             "title": "Lows after meals",
             "units": null
@@ -77519,6 +77567,7 @@
             "priority": 30,
             "queued": true,
             "set_aside": false,
+            "state_token": "e9c447ee56a9170f8850a42076f3684fd082965636150c3db4b7ba9810fa162d",
             "subject": "pattern:highs_after_treating_lows",
             "title": "Highs after treating lows",
             "units": null
@@ -77531,6 +77580,7 @@
             "priority": 5,
             "queued": true,
             "set_aside": false,
+            "state_token": "df66f2ad1a1799c74c8859e98a46499ae4b4520713878f39941a62e03b02efad",
             "subject": "pattern:lows_after_correcting_highs",
             "title": "Lows after correcting highs",
             "units": null
@@ -89253,6 +89303,7 @@
             "priority": 81,
             "queued": false,
             "set_aside": false,
+            "state_token": "6fea65d0228a049646e2f3700bdad5afa98dcacf6e807f1495f76ea47f04c2db",
             "subject": "setting:basal_rate",
             "title": "Basal",
             "units": "U/h"
@@ -89265,6 +89316,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "21ab6f679bae0f86b268bb5297ec34e642c9e587ff7c70904d2a23e764b7663a",
             "subject": "setting:carb_ratio",
             "title": "Carb ratio",
             "units": "g/U"
@@ -89277,6 +89329,7 @@
             "priority": 39,
             "queued": true,
             "set_aside": false,
+            "state_token": "e6e73b3b454190c53b3281a27af165e3ff02609e35cdba8b955f7c923d2052f7",
             "subject": "pattern:highs_after_meals",
             "title": "Highs after meals",
             "units": null
@@ -89289,6 +89342,7 @@
             "priority": 9,
             "queued": true,
             "set_aside": false,
+            "state_token": "e0a00e1aad67fa6a2cbe3be6583993e9a43188067ecd1dfffbeaed58cccb2b8e",
             "subject": "pattern:lows_after_meals",
             "title": "Lows after meals",
             "units": null
@@ -89301,6 +89355,7 @@
             "priority": 30,
             "queued": true,
             "set_aside": false,
+            "state_token": "e9c447ee56a9170f8850a42076f3684fd082965636150c3db4b7ba9810fa162d",
             "subject": "pattern:highs_after_treating_lows",
             "title": "Highs after treating lows",
             "units": null
@@ -89313,6 +89368,7 @@
             "priority": 5,
             "queued": true,
             "set_aside": false,
+            "state_token": "df66f2ad1a1799c74c8859e98a46499ae4b4520713878f39941a62e03b02efad",
             "subject": "pattern:lows_after_correcting_highs",
             "title": "Lows after correcting highs",
             "units": null
@@ -96327,6 +96383,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "67e934051ebd76802bd78fb140f63dc0c2410a69df3f7b3f9b560960beef8676",
             "subject": "setting:basal_rate",
             "title": "Basal",
             "units": "U/h"
@@ -96339,6 +96396,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "923ff4f1e38c151906014541325644f7b08f616135a8a4a9879e48421486b1b3",
             "subject": "setting:carb_ratio",
             "title": "Carb ratio",
             "units": "g/U"
@@ -96351,6 +96409,7 @@
             "priority": 36,
             "queued": false,
             "set_aside": true,
+            "state_token": "8560eea664ae063e0b267adc70028db42436df8f6c7605bc5aedb2b4f6e8c48b",
             "subject": "pattern:highs_after_meals",
             "title": "Highs after meals",
             "units": null
@@ -96363,6 +96422,7 @@
             "priority": 12,
             "queued": false,
             "set_aside": true,
+            "state_token": "e0a00e1aad67fa6a2cbe3be6583993e9a43188067ecd1dfffbeaed58cccb2b8e",
             "subject": "pattern:lows_after_meals",
             "title": "Lows after meals",
             "units": null
@@ -96375,6 +96435,7 @@
             "priority": 39,
             "queued": false,
             "set_aside": true,
+            "state_token": "99d0518be052da8d0364ea3e7f38cad3c23e2c81dd40708a3c82da882c932d39",
             "subject": "pattern:highs_after_treating_lows",
             "title": "Highs after treating lows",
             "units": null
@@ -96387,6 +96448,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "b9232e312180429d6f5e8a2f15c37ff87ef39937a7e17fe16543f9ed12066383",
             "subject": "pattern:lows_after_correcting_highs",
             "title": "Lows after correcting highs",
             "units": null
@@ -96399,6 +96461,7 @@
             "priority": null,
             "queued": false,
             "set_aside": true,
+            "state_token": null,
             "subject": "setting:isf",
             "title": "Correction factor",
             "units": null
@@ -105330,6 +105393,7 @@
             "priority": 83,
             "queued": true,
             "set_aside": false,
+            "state_token": "01497a8f14e09c7496934d751a8f7b1537063a2d381c22d1285bfa2cfb9ba8a5",
             "subject": "setting:basal_rate",
             "title": "Basal",
             "units": "U/h"
@@ -105342,6 +105406,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "21ab6f679bae0f86b268bb5297ec34e642c9e587ff7c70904d2a23e764b7663a",
             "subject": "setting:carb_ratio",
             "title": "Carb ratio",
             "units": "g/U"
@@ -105354,6 +105419,7 @@
             "priority": 60,
             "queued": true,
             "set_aside": false,
+            "state_token": "b11676f5331b7d31ffcb419a970b9462e9a14f5768463e1f5303b17644b3df2c",
             "subject": "habit:missed_meal",
             "title": "Missed / unannounced meal",
             "units": null
@@ -105366,6 +105432,7 @@
             "priority": 30,
             "queued": true,
             "set_aside": false,
+            "state_token": "d4cb21d4ff0d8dafde4eda645c8bfb48e9b4ea2aa3f8ce9cd5ffda5da1c4cc15",
             "subject": "pattern:highs_after_meals",
             "title": "Highs after meals",
             "units": null
@@ -105378,6 +105445,7 @@
             "priority": 18,
             "queued": true,
             "set_aside": false,
+            "state_token": "e0a00e1aad67fa6a2cbe3be6583993e9a43188067ecd1dfffbeaed58cccb2b8e",
             "subject": "pattern:lows_after_meals",
             "title": "Lows after meals",
             "units": null
@@ -105390,6 +105458,7 @@
             "priority": 31,
             "queued": true,
             "set_aside": false,
+            "state_token": "e9c447ee56a9170f8850a42076f3684fd082965636150c3db4b7ba9810fa162d",
             "subject": "pattern:highs_after_treating_lows",
             "title": "Highs after treating lows",
             "units": null
@@ -105402,6 +105471,7 @@
             "priority": 14,
             "queued": true,
             "set_aside": false,
+            "state_token": "df66f2ad1a1799c74c8859e98a46499ae4b4520713878f39941a62e03b02efad",
             "subject": "pattern:lows_after_correcting_highs",
             "title": "Lows after correcting highs",
             "units": null
@@ -117089,6 +117159,7 @@
             "priority": 79,
             "queued": true,
             "set_aside": false,
+            "state_token": "6fea65d0228a049646e2f3700bdad5afa98dcacf6e807f1495f76ea47f04c2db",
             "subject": "setting:basal_rate",
             "title": "Basal",
             "units": "U/h"
@@ -117101,6 +117172,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "21ab6f679bae0f86b268bb5297ec34e642c9e587ff7c70904d2a23e764b7663a",
             "subject": "setting:carb_ratio",
             "title": "Carb ratio",
             "units": "g/U"
@@ -117113,6 +117185,7 @@
             "priority": 39,
             "queued": true,
             "set_aside": false,
+            "state_token": "e6e73b3b454190c53b3281a27af165e3ff02609e35cdba8b955f7c923d2052f7",
             "subject": "pattern:highs_after_meals",
             "title": "Highs after meals",
             "units": null
@@ -117125,6 +117198,7 @@
             "priority": 9,
             "queued": true,
             "set_aside": false,
+            "state_token": "e0a00e1aad67fa6a2cbe3be6583993e9a43188067ecd1dfffbeaed58cccb2b8e",
             "subject": "pattern:lows_after_meals",
             "title": "Lows after meals",
             "units": null
@@ -117137,6 +117211,7 @@
             "priority": 30,
             "queued": true,
             "set_aside": false,
+            "state_token": "e9c447ee56a9170f8850a42076f3684fd082965636150c3db4b7ba9810fa162d",
             "subject": "pattern:highs_after_treating_lows",
             "title": "Highs after treating lows",
             "units": null
@@ -117149,6 +117224,7 @@
             "priority": 5,
             "queued": true,
             "set_aside": false,
+            "state_token": "df66f2ad1a1799c74c8859e98a46499ae4b4520713878f39941a62e03b02efad",
             "subject": "pattern:lows_after_correcting_highs",
             "title": "Lows after correcting highs",
             "units": null
@@ -128852,6 +128928,7 @@
             "priority": 81,
             "queued": true,
             "set_aside": false,
+            "state_token": "6fea65d0228a049646e2f3700bdad5afa98dcacf6e807f1495f76ea47f04c2db",
             "subject": "setting:basal_rate",
             "title": "Basal",
             "units": "U/h"
@@ -128864,6 +128941,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "21ab6f679bae0f86b268bb5297ec34e642c9e587ff7c70904d2a23e764b7663a",
             "subject": "setting:carb_ratio",
             "title": "Carb ratio",
             "units": "g/U"
@@ -128876,6 +128954,7 @@
             "priority": 39,
             "queued": true,
             "set_aside": false,
+            "state_token": "e6e73b3b454190c53b3281a27af165e3ff02609e35cdba8b955f7c923d2052f7",
             "subject": "pattern:highs_after_meals",
             "title": "Highs after meals",
             "units": null
@@ -128888,6 +128967,7 @@
             "priority": 9,
             "queued": true,
             "set_aside": false,
+            "state_token": "e0a00e1aad67fa6a2cbe3be6583993e9a43188067ecd1dfffbeaed58cccb2b8e",
             "subject": "pattern:lows_after_meals",
             "title": "Lows after meals",
             "units": null
@@ -128900,6 +128980,7 @@
             "priority": 30,
             "queued": true,
             "set_aside": false,
+            "state_token": "e9c447ee56a9170f8850a42076f3684fd082965636150c3db4b7ba9810fa162d",
             "subject": "pattern:highs_after_treating_lows",
             "title": "Highs after treating lows",
             "units": null
@@ -128912,6 +128993,7 @@
             "priority": 5,
             "queued": true,
             "set_aside": false,
+            "state_token": "df66f2ad1a1799c74c8859e98a46499ae4b4520713878f39941a62e03b02efad",
             "subject": "pattern:lows_after_correcting_highs",
             "title": "Lows after correcting highs",
             "units": null
@@ -140615,6 +140697,7 @@
             "priority": 81,
             "queued": true,
             "set_aside": false,
+            "state_token": "6fea65d0228a049646e2f3700bdad5afa98dcacf6e807f1495f76ea47f04c2db",
             "subject": "setting:basal_rate",
             "title": "Basal",
             "units": "U/h"
@@ -140627,6 +140710,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "21ab6f679bae0f86b268bb5297ec34e642c9e587ff7c70904d2a23e764b7663a",
             "subject": "setting:carb_ratio",
             "title": "Carb ratio",
             "units": "g/U"
@@ -140639,6 +140723,7 @@
             "priority": 39,
             "queued": true,
             "set_aside": false,
+            "state_token": "e6e73b3b454190c53b3281a27af165e3ff02609e35cdba8b955f7c923d2052f7",
             "subject": "pattern:highs_after_meals",
             "title": "Highs after meals",
             "units": null
@@ -140651,6 +140736,7 @@
             "priority": 9,
             "queued": false,
             "set_aside": true,
+            "state_token": "e0a00e1aad67fa6a2cbe3be6583993e9a43188067ecd1dfffbeaed58cccb2b8e",
             "subject": "pattern:lows_after_meals",
             "title": "Lows after meals",
             "units": null
@@ -140663,6 +140749,7 @@
             "priority": 30,
             "queued": true,
             "set_aside": false,
+            "state_token": "e9c447ee56a9170f8850a42076f3684fd082965636150c3db4b7ba9810fa162d",
             "subject": "pattern:highs_after_treating_lows",
             "title": "Highs after treating lows",
             "units": null
@@ -140675,6 +140762,7 @@
             "priority": 5,
             "queued": true,
             "set_aside": false,
+            "state_token": "df66f2ad1a1799c74c8859e98a46499ae4b4520713878f39941a62e03b02efad",
             "subject": "pattern:lows_after_correcting_highs",
             "title": "Lows after correcting highs",
             "units": null
@@ -150179,6 +150267,7 @@
             "priority": 78,
             "queued": true,
             "set_aside": false,
+            "state_token": "e070b50e02f30241eb62e0d498d64a8da47eabb528ef99dfb57492e0f4b0ba1a",
             "subject": "setting:basal_rate",
             "title": "Basal",
             "units": "U/h"
@@ -150191,6 +150280,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "21ab6f679bae0f86b268bb5297ec34e642c9e587ff7c70904d2a23e764b7663a",
             "subject": "setting:carb_ratio",
             "title": "Carb ratio",
             "units": "g/U"
@@ -150203,6 +150293,7 @@
             "priority": 36,
             "queued": true,
             "set_aside": false,
+            "state_token": "e6e73b3b454190c53b3281a27af165e3ff02609e35cdba8b955f7c923d2052f7",
             "subject": "pattern:highs_after_meals",
             "title": "Highs after meals",
             "units": null
@@ -150215,6 +150306,7 @@
             "priority": 14,
             "queued": true,
             "set_aside": false,
+            "state_token": "e0a00e1aad67fa6a2cbe3be6583993e9a43188067ecd1dfffbeaed58cccb2b8e",
             "subject": "pattern:lows_after_meals",
             "title": "Lows after meals",
             "units": null
@@ -150227,6 +150319,7 @@
             "priority": 35,
             "queued": true,
             "set_aside": false,
+            "state_token": "99d0518be052da8d0364ea3e7f38cad3c23e2c81dd40708a3c82da882c932d39",
             "subject": "pattern:highs_after_treating_lows",
             "title": "Highs after treating lows",
             "units": null
@@ -150239,6 +150332,7 @@
             "priority": 0,
             "queued": false,
             "set_aside": false,
+            "state_token": "b9232e312180429d6f5e8a2f15c37ff87ef39937a7e17fe16543f9ed12066383",
             "subject": "pattern:lows_after_correcting_highs",
             "title": "Lows after correcting highs",
             "units": null

@@ -223,23 +223,7 @@ export function createLive({ client, glossary, memory = null,
 
   // --- The answers, each read once ------------------------------------------
 
-  /** gen_ui_fixtures._queue_store's candidate: preference and decision flattened, and the Queue's order rule
-   *  (queue-order.js). */
-  const guidance = () => once('guidance', async () => {
-    const answer = served('guidance', await client.fetchGuidance());
-    answers.queue.wearer.guidance = {
-      candidates: answer.candidates.map((c) => {
-        const flat = {
-          ...c,
-          set_aside: c.preference.set_aside,
-          decided_at: c.decision?.decided_at ?? null,
-          acknowledgment: c.acknowledgment ?? null,
-        };
-        return { ...flat, queued: queued(flat) };
-      }),
-    };
-    return answer;
-  });
+  const guidance = () => once('guidance', async () => served('guidance', await client.fetchGuidance()));
   const findings = () => once('findings', async () => served('findings', await client.fetchDiagnoseFindings()));
   /** The analysis at the engine's default window, 30 days: the Queue's, and the Overview's 30 d basal estimate. */
   const analyze = () => once('analyze', async () => served('analyze', await client.fetchAnalysis()));
@@ -364,9 +348,22 @@ export function createLive({ client, glossary, memory = null,
     const restored = [...inFlight]
       .filter(([subject, write]) => write.kind === 'restore' && subject.startsWith('pattern:'))
       .map(([subject]) => subject.replace(/^pattern:/, '')).filter((key) => kept[key]);
+    // The guidance lands with the rest of this read, never before it, so no card is drawn from two reads (ADR 702).
     answers.queue.wearer = {
       findings: { outcome_patterns: served.outcome_patterns, rows },
-      guidance: answers.queue.wearer.guidance,
+      // gen_ui_fixtures._queue_store's candidate: preference and decision flattened, and the Queue's order rule
+      // (queue-order.js).
+      guidance: {
+        candidates: guided.candidates.map((c) => {
+          const flat = {
+            ...c,
+            set_aside: c.preference.set_aside,
+            decided_at: c.decision?.decided_at ?? null,
+            acknowledgment: c.acknowledgment ?? null,
+          };
+          return { ...flat, queued: queued(flat) };
+        }),
+      },
       analyze: { basal: stagedSlots(analysis.basal), ic_blocks: icBlocks(analysis.ic_blocks) },
       trials: roster,
       focus: focused,
@@ -625,18 +622,20 @@ export function createLive({ client, glossary, memory = null,
   const shownDays = () => Object.keys(answers.day.days);
   const rereadDays = () => Promise.all(shownDays().map(day));
 
-  /** Each Queue write's request, on the guidance (and Focus list) it reads as it is sent. */
+  /** Each Queue write's request, on the guidance (and Focus list) it reads as it is sent. A Done, a Snooze and a
+   *  Focus also name the card they were made on by its `token`, the state token the screen drew it with, sent
+   *  verbatim however long the write waits: the engine refuses one whose suggestion has since changed (ADR 702). */
   const SENDS = {
-    snooze: async (subject) => {
+    snooze: async (subject, _lever, token) => {
       const { analysis_generation: generation } = await guidance();
-      await client.setGuidancePreference(subject, { generation });
+      await client.setGuidancePreference(subject, { generation, state_token: token });
     },
     restore: (subject) => client.restoreGuidancePreference(subject),
     /** Done on a Setting card (#518): the subject's served suggestion is on the pump. */
-    done: async (subject) => {
+    done: async (subject, _lever, token) => {
       const guided = await guidance();
       await client.recordDone({ subject, request_id: requestId(`done ${subject}`),
-        input_revision: guided.input_revision, analysis_generation: guided.analysis_generation });
+        input_revision: guided.input_revision, analysis_generation: guided.analysis_generation, state_token: token });
       identities.delete(`done ${subject}`);
     },
     /** Undo a Done: withdraw the subject's acknowledgment while it still waits for the pump. */
@@ -650,7 +649,7 @@ export function createLive({ client, glossary, memory = null,
     /** Start a Focus on a Pattern, on one of its causes (`lever`, ADR 594), or on a standalone habit itself,
      *  whose Focus is its own, with no Pattern and no outcome window (ADR 528). A cause's request identity
      *  names its lever, so a Retry never reuses another cause's. */
-    pin: async (subject, lever) => {
+    pin: async (subject, lever, token) => {
       const [guided, focused] = await Promise.all([guidance(), focus()]);
       const candidate = guided.candidates.find((c) => c.subject === subject);
       const target = candidate?.kind === 'habit' ? { lever: candidate.lever }
@@ -659,7 +658,7 @@ export function createLive({ client, glossary, memory = null,
       const intent = lever ? `pin ${subject} ${lever}` : `pin ${subject}`;
       await client.pinFocus({
         ...target, request_id: requestId(intent), input_revision: focused.input_revision, subject,
-        analysis_generation: guided.analysis_generation,
+        analysis_generation: guided.analysis_generation, state_token: token,
       });
       identities.delete(intent);
     },
@@ -737,7 +736,9 @@ export function createLive({ client, glossary, memory = null,
     const run = queueTail.then(async () => {
       const retried = refused.some(same(write));
       try {
-        if (resent || !unsent.delete(`${write.subject} ${nth}`)) await SENDS[write.kind](write.subject, write.lever);
+        if (resent || !unsent.delete(`${write.subject} ${nth}`)) {
+          await SENDS[write.kind](write.subject, write.lever, write.token);
+        }
         refused = refused.filter((r) => !same(write)(r));
       } catch (error) {
         // A refusal is held until it saves, or until Retry is refused outright, as when its subject is no
@@ -764,12 +765,14 @@ export function createLive({ client, glossary, memory = null,
     queueTail = run.catch(() => undefined);
     return run;
   }
+  // A Snooze, a Done and a Focus hold the state token of the card they were made on, so a Retry re-sends that
+  // token, never another card's (ADR 702).
   const queueWrites = {
-    snooze: (subject) => queueWrite({ kind: 'snooze', subject }),
+    snooze: (subject, token) => queueWrite({ kind: 'snooze', subject, token }),
     restore: (subject) => queueWrite({ kind: 'restore', subject }),
-    done: (subject) => queueWrite({ kind: 'done', subject }),
+    done: (subject, token) => queueWrite({ kind: 'done', subject, token }),
     undoDone: (subject) => queueWrite({ kind: 'undoDone', subject }),
-    pin: (subject, lever) => queueWrite({ kind: 'pin', subject, ...(lever ? { lever } : {}) }),
+    pin: (subject, lever, token) => queueWrite({ kind: 'pin', subject, ...(lever ? { lever } : {}), token }),
     /** The newest write in flight on each subject, with its kind and when it was made; the Focus in flight;
      *  the refused writes, in the order made; and each restored Pattern's case file while it is read, which
      *  settles once it lands (ADR 629). */

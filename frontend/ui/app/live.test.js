@@ -162,7 +162,7 @@ test('Retry and a write read again only what they change', async () => {
   await live.readTab('queue');
   const outcomes = fake.count('outcomes');
   const rosters = fake.count('trials');
-  await live.queueWrites.snooze('pattern:p0');
+  await live.queueWrites.snooze('pattern:p0', 't');
   assert.equal(fake.count('guidance'), 2, 'the snooze reads the guidance again');
   assert.equal(fake.count('trials'), rosters, 'and not the roster (ADR 610)');
   assert.equal(fake.count('outcomes'), outcomes, 'nor the Overview');
@@ -194,7 +194,7 @@ test('two snoozes fired without waiting both save, each on a guidance read made 
   };
   const live = createLive({ client: fake.client, glossary: [] });
   await live.readTab('queue');
-  await Promise.all([live.queueWrites.snooze('pattern:p0'), live.queueWrites.snooze('pattern:p1')]);
+  await Promise.all([live.queueWrites.snooze('pattern:p0', 't'), live.queueWrites.snooze('pattern:p1', 't')]);
   assert.deepEqual(sent, [['pattern:p0', 'g1'], ['pattern:p1', 'g2']], 'in the order made, each on its own generation');
   assert.deepEqual(live.queueWrites.held().refused, []);
 });
@@ -205,22 +205,22 @@ test('the adapter holds a Queue write in flight, and a refused one until Retry s
   fake.client.setGuidancePreference = () => new Promise((resolve, reject) => { answer = { resolve, reject }; });
   const live = createLive({ client: fake.client, glossary: [] });
   await live.readTab('queue');
-  const first = live.queueWrites.snooze('pattern:p0');
+  const first = live.queueWrites.snooze('pattern:p0', 't');
   assert.deepEqual([...live.queueWrites.held().inFlight.keys()], ['pattern:p0'], 'in flight from the moment it is made');
   await landed();
   answer.reject(refusal(409));
   await assert.rejects(first);
   assert.equal(live.queueWrites.held().inFlight.size, 0);
-  assert.deepEqual(live.queueWrites.held().refused, [{ kind: 'snooze', subject: 'pattern:p0' }]);
+  assert.deepEqual(live.queueWrites.held().refused, [{ kind: 'snooze', subject: 'pattern:p0', token: 't' }]);
   const retried = live.queueWrites.retry();
   await landed();
   assert.deepEqual([...live.queueWrites.held().inFlight.keys()], ['pattern:p0'], 'Retry sends it again');
   assert.equal(live.queueWrites.held().refused.length, 1, 'held until it saves');
   answer.resolve({});
-  assert.deepEqual(await retried, [{ kind: 'snooze', subject: 'pattern:p0' }], 'Retry names the writes it saved');
+  assert.deepEqual(await retried, [{ kind: 'snooze', subject: 'pattern:p0', token: 't' }], 'Retry names the writes it saved');
   assert.deepEqual(live.queueWrites.held(), { inFlight: new Map(), focus: null, refused: [], reading: new Map() }, 'saved, it leaves');
   // A refusal whose subject the engine no longer serves is dropped when Retry is answered 404.
-  const second = live.queueWrites.snooze('pattern:p1');
+  const second = live.queueWrites.snooze('pattern:p1', 't');
   await landed();
   answer.reject(refusal(409));
   await assert.rejects(second);
@@ -264,7 +264,7 @@ test('a Queue write is held with its kind and the time it was made, the newest p
   const guidance = stallable(fake);
   const live = createLive({ client: fake.client, glossary: [] });
   await live.readTab('queue');
-  const snoozing = live.queueWrites.snooze('pattern:p0');
+  const snoozing = live.queueWrites.snooze('pattern:p0', 't');
   const snoozed = live.queueWrites.held().inFlight.get?.('pattern:p0');
   assert.equal(snoozed?.kind, 'snooze', 'a snooze is held with its kind from the moment it is made');
   assert.match(snoozed.at, WALL_CLOCK, 'and the wall-clock time it was made');
@@ -297,10 +297,10 @@ test('a Focus in flight is held apart, and a later write on its subject leaves i
   fake.client.pinFocus = pin.send;
   const live = createLive({ client: fake.client, glossary: [] });
   await live.readTab('queue');
-  const pinning = live.queueWrites.pin('pattern:p1');
+  const pinning = live.queueWrites.pin('pattern:p1', undefined, 't');
   assert.deepEqual(live.queueWrites.held().focus, { subject: 'pattern:p1' });
   assert.equal(live.queueWrites.held().inFlight.size, 0, 'a Focus is no write in the subjects\' map');
-  const snoozing = live.queueWrites.snooze('pattern:p1');
+  const snoozing = live.queueWrites.snooze('pattern:p1', 't');
   assert.deepEqual(live.queueWrites.held().focus, { subject: 'pattern:p1' }, 'a later snooze leaves it held');
   assert.equal(live.queueWrites.held().inFlight.get('pattern:p1').kind, 'snooze');
   await landed();
@@ -320,7 +320,7 @@ test('a write refused after the person undid it holds no refusal, and its Undo i
   fake.client.withdrawDone = (body) => { withdrawn.push(body); return Promise.resolve({}); };
   const live = createLive({ client: fake.client, glossary: [] });
   await live.readTab('queue');
-  const snoozing = live.queueWrites.snooze('pattern:p0');
+  const snoozing = live.queueWrites.snooze('pattern:p0', 't');
   const undoing = live.queueWrites.restore('pattern:p0');
   await landed();
   snooze.refuse(409);
@@ -329,18 +329,18 @@ test('a write refused after the person undid it holds no refusal, and its Undo i
   await undoing;
   assert.deepEqual(restore.calls, [], 'and its restore is not sent');
   // A Done refused after its Undo was pressed likewise leaves nothing, and sends no withdrawal.
-  const doing = live.queueWrites.done('pattern:p1');
+  const doing = live.queueWrites.done('pattern:p1', 't');
   const undoingDone = live.queueWrites.undoDone('pattern:p1');
   await assert.rejects(doing);
   await undoingDone;
   assert.deepEqual(live.queueWrites.held().refused, []);
   assert.deepEqual(withdrawn, []);
   // A snooze refused with no newer write on its subject is held as before (#610).
-  const alone = live.queueWrites.snooze('pattern:p2');
+  const alone = live.queueWrites.snooze('pattern:p2', 't');
   await landed();
   snooze.refuse(409);
   await assert.rejects(alone);
-  assert.deepEqual(live.queueWrites.held().refused, [{ kind: 'snooze', subject: 'pattern:p2' }]);
+  assert.deepEqual(live.queueWrites.held().refused, [{ kind: 'snooze', subject: 'pattern:p2', token: 't' }]);
 });
 
 test('a Retry\'s re-sends are no newer write: a Done refused again stays held, and a later Undo is sent (ADR 629)', async () => {
@@ -364,16 +364,16 @@ test('a Retry\'s re-sends are no newer write: a Done refused again stays held, a
   const live = createLive({ client: fake.client, glossary: [] });
   await live.readTab('queue');
   // A Done refused, then a Snooze on the same card refused: both are held.
-  await assert.rejects(live.queueWrites.done(subject));
-  await assert.rejects(live.queueWrites.snooze(subject));
-  const both = [{ kind: 'done', subject }, { kind: 'snooze', subject }];
+  await assert.rejects(live.queueWrites.done(subject, 't'));
+  await assert.rejects(live.queueWrites.snooze(subject, 't'));
+  const both = [{ kind: 'done', subject, token: 't' }, { kind: 'snooze', subject, token: 't' }];
   assert.deepEqual(live.queueWrites.held().refused, both);
   // Retry sends both again and the engine refuses both: Retry made no newer write, so both stay held.
   assert.deepEqual(await live.queueWrites.retry(), []);
   assert.deepEqual(live.queueWrites.held().refused, both);
   // A Done that then saves, and its Undo: the Undo is sent.
   saving = true;
-  await live.queueWrites.done(subject);
+  await live.queueWrites.done(subject, 't');
   await live.queueWrites.undoDone(subject);
   assert.equal(withdrawn.length, 1, 'the Undo of a saved Done withdraws it');
 });
@@ -384,13 +384,13 @@ test('only a write\'s own Undo cancels its refusal: a Focus refused after a Snoo
   fake.client.pinFocus = pin.send;
   const live = createLive({ client: fake.client, glossary: [] });
   await live.readTab('queue');
-  const pinning = live.queueWrites.pin('pattern:p0');
-  const snoozing = live.queueWrites.snooze('pattern:p0');
+  const pinning = live.queueWrites.pin('pattern:p0', undefined, 't');
+  const snoozing = live.queueWrites.snooze('pattern:p0', 't');
   await landed();
   pin.refuse(409);
   await assert.rejects(pinning);
   await snoozing;
-  assert.deepEqual(live.queueWrites.held().refused, [{ kind: 'pin', subject: 'pattern:p0' }],
+  assert.deepEqual(live.queueWrites.held().refused, [{ kind: 'pin', subject: 'pattern:p0', token: 't' }],
     'a Snooze does not undo a Focus, so its refusal shows "Not saved" with Retry');
 });
 
@@ -400,19 +400,19 @@ test('a write the engine refused outright holds "Not saved" only until a later w
   const live = createLive({ client: fake.client, glossary: [] });
   await live.readTab('queue');
   // Refused outright: shown, with Retry, and a Retry the engine refuses again leaves nothing held.
-  await assert.rejects(live.queueWrites.pin('pattern:p0'));
-  assert.deepEqual(live.queueWrites.held().refused, [{ kind: 'pin', subject: 'pattern:p0' }]);
+  await assert.rejects(live.queueWrites.pin('pattern:p0', undefined, 't'));
+  assert.deepEqual(live.queueWrites.held().refused, [{ kind: 'pin', subject: 'pattern:p0', token: 't' }]);
   assert.deepEqual(await live.queueWrites.retry(), []);
   assert.deepEqual(live.queueWrites.held().refused, [], 'Retry cannot save it, so it is not held');
   // Refused outright again, then a Snooze on another card: the Snooze's own bar and Undo are not hidden.
-  await assert.rejects(live.queueWrites.pin('pattern:p0'));
-  await live.queueWrites.snooze('pattern:p1');
+  await assert.rejects(live.queueWrites.pin('pattern:p0', undefined, 't'));
+  await live.queueWrites.snooze('pattern:p1', 't');
   assert.deepEqual(live.queueWrites.held().refused, [], 'a later write leaves no outright refusal held');
   // A conflict is still held across a later write, for Retry to win (ADR 629).
   fake.client.pinFocus = () => Promise.reject(refusal(409));
-  await assert.rejects(live.queueWrites.pin('pattern:p0'));
-  await live.queueWrites.snooze('pattern:p2');
-  assert.deepEqual(live.queueWrites.held().refused, [{ kind: 'pin', subject: 'pattern:p0' }]);
+  await assert.rejects(live.queueWrites.pin('pattern:p0', undefined, 't'));
+  await live.queueWrites.snooze('pattern:p2', 't');
+  assert.deepEqual(live.queueWrites.held().refused, [{ kind: 'pin', subject: 'pattern:p0', token: 't' }]);
 });
 
 test('the Undo pairs cancel refusals both ways: a Snooze after a refused Restore is sent, a Done after a refused Undo is not (ADR 629)', async () => {
@@ -425,7 +425,7 @@ test('the Undo pairs cancel refusals both ways: a Snooze after a refused Restore
   await live.readTab('queue');
   // A Restore from the Snoozed list, and the item snoozed again before the engine answers.
   const restoring = live.queueWrites.restore('pattern:p5');
-  const snoozing = live.queueWrites.snooze('pattern:p5');
+  const snoozing = live.queueWrites.snooze('pattern:p5', 't');
   await landed();
   restore.refuse(409);
   await assert.rejects(restoring);
@@ -439,9 +439,9 @@ test('the Undo pairs cancel refusals both ways: a Snooze after a refused Restore
   fake.client.fetchGuidance = () => Promise.resolve({ analysis_generation: 'g1', input_revision: 7,
     candidates: history().candidates.map((c) => (c.subject === 'pattern:p0'
       ? { ...c, acknowledgment: { state: 'waiting', applied_at: '2026-01-02 00:00:00' } } : c)) });
-  await live.queueWrites.done('pattern:p0');
+  await live.queueWrites.done('pattern:p0', 't');
   const undoing = live.queueWrites.undoDone('pattern:p0');
-  const again = live.queueWrites.done('pattern:p0');
+  const again = live.queueWrites.done('pattern:p0', 't');
   await assert.rejects(undoing);
   await again;
   assert.deepEqual(live.queueWrites.held().refused, [], 'the Done made after it undoes the refused Undo');
@@ -462,7 +462,7 @@ test('an Undo pressed while its snooze is unanswered keeps the Pattern\'s case f
   const live = createLive({ client: fake.client, glossary: [] });
   await live.readTab('queue');
   assert.ok(live.answers.queue.wearer.cases.p0, 'a ranked Pattern\'s case file is read with the Queue');
-  const snoozing = live.queueWrites.snooze('pattern:p0');
+  const snoozing = live.queueWrites.snooze('pattern:p0', 't');
   const undoing = live.queueWrites.restore('pattern:p0');
   await landed();
   snooze.answer();
@@ -504,7 +504,7 @@ test('a Queue write reads no Trial roster, and leaves Changes to read its own af
   await live.readTab('changes');
   const rosters = () => fake.count('trials', (c) => !detail(c));
   assert.equal(rosters(), 1);
-  await live.queueWrites.snooze('pattern:p0');
+  await live.queueWrites.snooze('pattern:p0', 't');
   assert.equal(rosters(), 1, 'the snooze resolves with no roster read');
   assert.equal(fake.count('trials', detail), 1, 'nor a read of the active change\'s detail');
   assert.equal(fake.count('guidance'), 2, 'the Queue\'s own answers are read again');
@@ -540,7 +540,7 @@ test('a Changes read a Queue write crosses reads again, and lands only the roste
   stall = true;
   const reading = live.retryTab('changes');
   await landed();
-  await live.queueWrites.snooze('pattern:p0');
+  await live.queueWrites.snooze('pattern:p0', 't');
   const remembered = () => createLive({ client: fakeClient().client, glossary: [],
     memory: createMemory({ storage, build: 'build-1', token: () => 'token-a' }) }).remembered('changes');
   assert.equal(remembered(), false, 'Changes is not landed while its read is in flight');
@@ -571,7 +571,7 @@ test('a Changes read made while a Queue write waits for its answer reads again (
   });
   const live = createLive({ client: fake.client, glossary: [] });
   await live.readTab('queue');
-  const written = live.queueWrites.snooze('pattern:p0');
+  const written = live.queueWrites.snooze('pattern:p0', 't');
   await landed();
   // The roster is read while the snooze is made but not answered, and lands after it is.
   stall = true;
@@ -595,7 +595,7 @@ test('Changes never lands without its answer, though a Queue write drops it whil
   const reading = live.readTab('changes');
   await landed();
   assert.ok(live.answers.changes.wearer, 'its roster has landed; the Prompts have not');
-  await live.queueWrites.snooze('pattern:p0');
+  await live.queueWrites.snooze('pattern:p0', 't');
   release();
   await reading;
   assert.ok(live.answers.changes.wearer, 'Changes resolves with an answer to draw');
@@ -615,7 +615,7 @@ test('a Retry pressed while one is in flight sends nothing more (#610)', async (
   };
   const live = createLive({ client: fake.client, glossary: [] });
   await live.readTab('queue');
-  const first = live.queueWrites.snooze('pattern:p0');
+  const first = live.queueWrites.snooze('pattern:p0', 't');
   await landed();
   answer.reject(refusal(409));
   await assert.rejects(first);
@@ -798,10 +798,10 @@ test('Done records the card\'s subject from the read it was made on, and a waiti
   const live = createLive({ client: fake.client, glossary: [], memory });
   await live.readTab('queue');
   assert.equal(live.answers.queue.wearer.guidance.candidates[0].queued, true);
-  await live.queueWrites.done('setting:basal_rate');
+  await live.queueWrites.done('setting:basal_rate', 't');
   const [{ args: [done] }] = fake.calls.filter((c) => c.name === 'done');
   assert.deepEqual({ ...done, request_id: typeof done.request_id },
-    { subject: 'setting:basal_rate', request_id: 'string', input_revision: 7, analysis_generation: 'g1' });
+    { subject: 'setting:basal_rate', request_id: 'string', input_revision: 7, analysis_generation: 'g1', state_token: 't' });
   assert.equal(live.answers.queue.wearer.guidance.candidates[0].queued, false, 'a waiting Setting is not queued');
   // Changes reads its own answer after the Done (ADR 610), and serves the Setting waiting.
   await live.readTab('changes');
@@ -819,6 +819,171 @@ test('Done records the card\'s subject from the read it was made on, and a waiti
   assert.equal(live.answers.queue.wearer.guidance.candidates[0].queued, true, 'Undo queues it again');
   await live.readTab('changes');
   assert.deepEqual(live.answers.changes.wearer.waiting, []);
+});
+
+// A Queue write names the card it was pressed on (#702, ADR 702). The engine serves each candidate with its
+// state token and refuses a write whose token is not its current candidate's outright (412), recording nothing.
+const BEFORE_SYNC = { revision: 6, covers_to: '2026-01-01 00:00:00' };
+const setting = (subject, token, recommended) => ({ subject, kind: 'setting', parameter: subject.split(':')[1],
+  title: 'Setting', units: 'U/h', priority: 1, admitted: true, preference: { set_aside: false }, decision: null,
+  acknowledgment: null, state_token: token, action: [{ start_min: 180, end_min: 210, recommended }] });
+const settingSlots = (recommended) => [{ slot: 6, label: '03:00', current: 1, recommended,
+  estimate: { value: 1, lo: 0.9, hi: 1.1 }, days: 9, asserts_move: true, evidence: { night_roster: [] } }];
+
+/** The engine across a sync: before it, a labelled predecessor (#579) whose basal suggestion is 1.10 under
+ *  token t1; after it, the current answer, 1.20 under t2. `sync(stall)` lands the sync, and with `stall` the
+ *  findings read waits for `release()`, so the Queue's composed read cannot land. */
+function drawnEngine() {
+  const fake = fakeClient();
+  let after = false;
+  let stalled = null;
+  let open;
+  const plans = [];
+  const sent = [];
+  fake.client.fetchGuidance = (...args) => {
+    fake.calls.push({ name: 'guidance', args });
+    return Promise.resolve(after
+      ? { analysis_generation: 'guidance:1:4:r8', input_revision: 8, candidates: [setting('setting:basal_rate', 't2', 1.2)] }
+      : { analysis_generation: 'guidance:1:3:before:6:r7', input_revision: 7,
+        candidates: [setting('setting:basal_rate', 't1', 1.1)], input_data_age: BEFORE_SYNC });
+  };
+  fake.client.fetchDiagnoseFindings = (...args) => {
+    fake.calls.push({ name: 'findings', args });
+    return stalled ?? Promise.resolve({ outcome_patterns: [], rows: [], ...(after ? {} : { input_data_age: BEFORE_SYNC }) });
+  };
+  fake.client.fetchAnalysis = () => Promise.resolve(after ? { basal: settingSlots(1.2), ic_blocks: [] }
+    : { basal: settingSlots(1.1), ic_blocks: [], input_data_age: BEFORE_SYNC });
+  fake.client.recordDone = (body) => {
+    sent.push(body);
+    if (body.state_token !== (after ? 't2' : 't1')) return Promise.reject(refusal(412));
+    plans.push(body);
+    return Promise.resolve({});
+  };
+  return { fake, client: fake.client, plans, sent,
+    sync: (stall) => {
+      after = true;
+      if (stall) stalled = new Promise((resolve) => { open = () => resolve({ outcome_patterns: [], rows: [] }); });
+    },
+    release: () => { stalled = null; open(); } };
+}
+
+for (const path of ['catch-up', 'Retry']) {
+  test(`${path}: a Done pressed while the Queue still draws its earlier card names that card's token (#702)`, async () => {
+    const engine = drawnEngine();
+    const live = createLive({ client: engine.client, glossary: [], pause: () => Promise.resolve() });
+    await live.readTab('queue');
+    engine.sync(true);
+    const reading = path === 'catch-up' ? live.catchUp('queue') : live.retryTab('queue');
+    await landed();
+    const done = live.queueWrites.done('setting:basal_rate', 't1');
+    await landed();
+    engine.release();
+    await Promise.allSettled([reading, done]);
+    assert.equal(engine.sent[0].state_token, 't1', 'the drawn card\'s token, verbatim');
+    assert.deepEqual(engine.plans, [], 'which the engine refuses, so nothing is recorded');
+  });
+}
+
+test('the Queue\'s guidance lands only with the rest of its composed read, so no card is drawn from two reads (#702)', async () => {
+  const engine = drawnEngine();
+  const live = createLive({ client: engine.client, glossary: [], pause: () => Promise.resolve() });
+  await live.readTab('queue');
+  engine.sync(true);
+  const reading = live.catchUp('queue');
+  await landed();
+  assert.equal(engine.fake.count('guidance'), 2, 'the new guidance has landed');
+  assert.equal(live.answers.queue.wearer.guidance.candidates[0].state_token, 't1',
+    'the Queue still draws the earlier card, its findings read in flight');
+  assert.equal(live.answers.queue.wearer.analyze.basal[0].recommended, 1.1);
+  engine.release();
+  await reading;
+  assert.equal(live.answers.queue.wearer.guidance.candidates[0].state_token, 't2', 'then the whole read lands');
+  assert.equal(live.answers.queue.wearer.analyze.basal[0].recommended, 1.2);
+});
+
+test('a Done on a superseded card is refused outright; its Retry re-sends its own token, is refused again and dropped, and nothing is recorded (#702)', async () => {
+  const engine = drawnEngine();
+  const live = createLive({ client: engine.client, glossary: [] });
+  await live.readTab('queue');
+  engine.sync(false);
+  await assert.rejects(live.queueWrites.done('setting:basal_rate', 't1'));
+  assert.deepEqual(live.queueWrites.held().refused, [{ kind: 'done', subject: 'setting:basal_rate', token: 't1' }],
+    'held: "Not saved" with Retry');
+  assert.equal(live.answers.queue.wearer.guidance.candidates[0].state_token, 't2', 'the Queue draws the current card');
+  assert.deepEqual(await live.queueWrites.retry(), [], 'Retry saves nothing');
+  assert.deepEqual(engine.sent.map((body) => body.state_token), ['t1', 't1'], 'a Retry never re-points the write');
+  assert.deepEqual(live.queueWrites.held().refused, [], 'refused again outright, it is dropped (ADR 666)');
+  assert.deepEqual(engine.plans, []);
+  await live.queueWrites.done('setting:basal_rate', 't2');
+  assert.deepEqual(engine.plans.map((body) => body.state_token), ['t2'], 'a Done on the redrawn card is its own press');
+});
+
+test('Queue writes made in a burst each send their own card\'s token beside a fresh read\'s generation, and each saves (#702)', async () => {
+  for (const burst of [[['done', 'setting:basal_rate', 'tb'], ['done', 'setting:carb_ratio', 'tc']],
+    [['snooze', 'setting:carb_ratio', 'tc'], ['done', 'setting:carb_ratio', 'tc']]]) {
+    const fake = fakeClient();
+    // Every saved write advances the generation and the revision; no follow-up write changes a token.
+    let generation = 1;
+    const tokens = { 'setting:basal_rate': 'tb', 'setting:carb_ratio': 'tc' };
+    fake.client.fetchGuidance = () => Promise.resolve({ analysis_generation: `g${generation}`,
+      input_revision: generation, candidates: Object.entries(tokens).map(([s, t]) => setting(s, t, 1.2)) });
+    const sent = [];
+    const engine = (subject, body) => {
+      sent.push(body);
+      if (body.state_token !== tokens[subject]) return Promise.reject(refusal(412));
+      if ((body.generation ?? body.analysis_generation) !== `g${generation}`) return Promise.reject(refusal(409));
+      generation += 1;
+      return Promise.resolve({});
+    };
+    fake.client.recordDone = (body) => engine(body.subject, body);
+    fake.client.setGuidancePreference = (subject, body) => engine(subject, body);
+    const live = createLive({ client: fake.client, glossary: [] });
+    await live.readTab('queue');
+    await Promise.all(burst.map(([kind, subject, token]) => live.queueWrites[kind](subject, token)));
+    assert.deepEqual(sent.map((body) => [body.state_token, body.generation ?? body.analysis_generation]),
+      [[burst[0][2], 'g1'], [burst[1][2], 'g2']], 'each its own card\'s token, the second on a read after the first');
+    assert.deepEqual(live.queueWrites.held().refused, []);
+  }
+});
+
+test('a Focus sends its card\'s token with its cause or its habit, and an Undo pressed before its Done is answered sends the Done\'s acknowledgment (#702)', async () => {
+  const fake = fakeClient();
+  let served = [setting('setting:basal_rate', 'tb', 1.2),
+    { subject: 'habit:missed_meal', kind: 'habit', lever: 'missed_meal', title: 'Habit', units: null, priority: 1,
+      admitted: true, preference: { set_aside: false }, decision: null, state_token: 'th' },
+    { subject: 'pattern:p0', pattern_key: 'p0', kind: 'pattern', title: 'Pattern', units: null, priority: 0,
+      admitted: true, preference: { set_aside: false }, decision: null, state_token: 'tp' }];
+  fake.client.fetchGuidance = () => Promise.resolve({ analysis_generation: 'g1', input_revision: 7, candidates: served });
+  const pinned = [];
+  fake.client.pinFocus = (body) => { pinned.push(body); return Promise.resolve({}); };
+  const live = createLive({ client: fake.client, glossary: [] });
+  await live.readTab('queue');
+  await live.queueWrites.pin('pattern:p0', 'late_bolus', 'tp');
+  await live.queueWrites.pin('habit:missed_meal', undefined, 'th');
+  assert.deepEqual(pinned.map(({ request_id: _, ...body }) => body), [
+    { pattern_key: 'p0', lever: 'late_bolus', outcome_window: { start_min: 0, end_min: 1440 }, subject: 'pattern:p0',
+      input_revision: 7, analysis_generation: 'g1', state_token: 'tp' },
+    { lever: 'missed_meal', subject: 'habit:missed_meal', input_revision: 7, analysis_generation: 'g1',
+      state_token: 'th' }]);
+  // The Undo is made while its Done waits for an answer; it reads the acknowledgment the Done left when sent.
+  const done = byHand();
+  fake.client.recordDone = (body) => {
+    const answered = done.send(body);
+    return answered.then(() => {
+      served = served.map((c) => (c.subject === 'setting:basal_rate'
+        ? { ...c, acknowledgment: { state: 'waiting', applied_at: '2026-01-02 00:00:00' } } : c));
+    });
+  };
+  const withdrawn = [];
+  fake.client.withdrawDone = (body) => { withdrawn.push(body); return Promise.resolve({}); };
+  const doing = live.queueWrites.done('setting:basal_rate', 'tb');
+  const undoing = live.queueWrites.undoDone('setting:basal_rate');
+  await landed();
+  assert.equal(done.calls[0][0].state_token, 'tb');
+  done.answer();
+  await Promise.all([doing, undoing]);
+  assert.deepEqual(withdrawn.map((body) => body.applied_at), ['2026-01-02 00:00:00']);
+  assert.equal('state_token' in withdrawn[0], false, 'an Undo names no suggestion');
 });
 
 test('the Overview reads each window\'s profile and basal estimate once, the first window first and the others behind it, shared with the Queue and Day', async () => {
@@ -1563,12 +1728,13 @@ test('Focus on a standalone habit pins its lever under the habit\'s own subject,
   fake.client.finishTrial = () => Promise.resolve({});
   const live = createLive({ client: fake.client, glossary: [] });
   await live.readTab('queue');
-  await live.queueWrites.pin('habit:missed_meal');
-  await live.queueWrites.pin('pattern:p0');
+  await live.queueWrites.pin('habit:missed_meal', undefined, 't');
+  await live.queueWrites.pin('pattern:p0', undefined, 't');
   const [habit, pattern] = pinned.map(({ request_id: id, ...rest }) => (assert.match(id, /^[0-9a-f]{32}$/), rest));
-  assert.deepEqual(habit, { lever: 'missed_meal', subject: 'habit:missed_meal', input_revision: 7, analysis_generation: 'g1' });
+  assert.deepEqual(habit, { lever: 'missed_meal', subject: 'habit:missed_meal', input_revision: 7, analysis_generation: 'g1',
+    state_token: 't' });
   assert.deepEqual(pattern, { pattern_key: 'p0', outcome_window: { start_min: 0, end_min: 1440 }, subject: 'pattern:p0',
-    input_revision: 7, analysis_generation: 'g1' });
+    input_revision: 7, analysis_generation: 'g1', state_token: 't' });
 });
 
 test('a cause\'s Focus sends its lever with the Pattern, under a request identity naming both (ADR 594)', async () => {
@@ -1583,18 +1749,18 @@ test('a cause\'s Focus sends its lever with the Pattern, under a request identit
   const live = createLive({ client: fake.client, glossary: [] });
   await live.readTab('queue');
   // Late bolus is refused, then Carb undercount is pressed, then Late bolus retried.
-  await assert.rejects(live.queueWrites.pin('pattern:p0', 'late_bolus'));
-  await live.queueWrites.pin('pattern:p0', 'carb_undercount');
-  await live.queueWrites.pin('pattern:p0', 'late_bolus');
+  await assert.rejects(live.queueWrites.pin('pattern:p0', 'late_bolus', 't'));
+  await live.queueWrites.pin('pattern:p0', 'carb_undercount', 't');
+  await live.queueWrites.pin('pattern:p0', 'late_bolus', 't');
   const [late, carb, retried] = sent;
   const { request_id: id, ...body } = late;
   assert.deepEqual(body, { pattern_key: 'p0', lever: 'late_bolus', outcome_window: { start_min: 0, end_min: 1440 },
-    subject: 'pattern:p0', input_revision: 7, analysis_generation: 'g1' });
+    subject: 'pattern:p0', input_revision: 7, analysis_generation: 'g1', state_token: 't' });
   assert.equal(carb.lever, 'carb_undercount');
   assert.notEqual(carb.request_id, late.request_id, 'two causes of one Pattern, two identities');
   assert.equal(retried.request_id, late.request_id, 'a Retry keeps its own cause\'s identity');
   // Without a lever, the Pattern's Focus is sent as before.
-  await live.queueWrites.pin('pattern:p1');
+  await live.queueWrites.pin('pattern:p1', undefined, 't');
   assert.equal('lever' in sent.at(-1), false);
 });
 
@@ -1811,7 +1977,7 @@ test('a Done after a Day write is sent on the guidance the drawn card came from 
     const live = createLive({ client: fake.client, glossary: [] });
     await live.readTab('queue');
     await write(live);
-    await live.queueWrites.done('pattern:p0').catch(() => undefined);
+    await live.queueWrites.done('pattern:p0', 't').catch(() => undefined);
     assert.equal(sent[0].analysis_generation, 'g1', `${kind}: the drawn card's guidance`);
   }
 });

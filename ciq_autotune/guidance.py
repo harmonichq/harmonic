@@ -1,6 +1,8 @@
 """ADR 383 selection, citations, and bounded preference comparison."""
 from __future__ import annotations
 
+import hashlib
+import json
 from copy import deepcopy
 
 from .analyzers.scenario.outcome_patterns import _GATES, build_outcome_patterns, setting_move_fits
@@ -429,6 +431,7 @@ def build_guidance(*, analysis, exposures, scenarios, preferences=(), acknowledg
                 "unavailable": "Required analysis inputs are unavailable.", "candidates": [], "alternatives": []}
     all_candidates, stored = candidates(analysis, exposures, scenarios), {row["subject"]: row for row in preferences}
     for row in all_candidates:
+        row["state_token"] = state_token(row)
         row["preference"] = preference_status(row, stored.get(row["subject"]))
         row["admitted"] = row.get("action") is not None
         if row["kind"] == "setting":
@@ -528,6 +531,18 @@ def baseline_for(candidate):
     if candidate is None or candidate.get("absent"):
         raise KeyError("unknown guidance subject")
     return {"comparison_version": COMPARISON_VERSION, "state": _state(candidate)}
+
+
+def state_token(candidate):
+    """The candidate's identity as a write records it (ADR 702): a digest of its
+    Snooze baseline and, for a Setting with action rows, the Plan items a Done
+    records. A Done, a Snooze and a Focus name the token of the card they were
+    made on, and the engine records nothing when it is not this one."""
+    items = (done_items(candidate) if candidate["kind"] == "setting" and candidate.get("action")
+             else [])
+    canonical = json.dumps({"baseline": baseline_for(candidate), "items": items},
+                           sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode()).hexdigest()
 
 
 def plan_deliverable(segments, items):

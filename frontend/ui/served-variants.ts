@@ -182,8 +182,8 @@ export function ServedAfter({ focused, then, ...props }: QueueScreenProps & {
   useEffect(() => { if (then) setState(then); }, [then]);
   const writes = props.writes && focused ? {
     ...props.writes,
-    pin: async (subject: string, lever?: string) => {
-      await props.writes!.pin(subject, lever);
+    pin: async (subject: string, lever: string | undefined, token: string) => {
+      await props.writes!.pin(subject, lever, token);
       setStore(focused);
     },
   } : props.writes;

@@ -637,7 +637,8 @@ def fixtures() -> dict:
         queue["meal-two-causes"] = _queue_store(two_causes_client)
         _post(two_causes_client, "/api/focus", {
             "pattern_key": TWO_CAUSES_PATTERN, "lever": TWO_CAUSES_PINNED_LEVER,
-            "outcome_window": {"start_min": 0, "end_min": 1440}})
+            "outcome_window": {"start_min": 0, "end_min": 1440},
+            "state_token": _token(_get(two_causes_client, "/api/guidance"), f"pattern:{TWO_CAUSES_PATTERN}")})
         queue["meal-two-causes-pinned"] = _queue_store(two_causes_client)
         queue["correction-collapse"] = _queue_store(_serve(_case_store(scratch, COLLAPSE_CASE)))
         queue["correction-collapse-ready"] = _queue_store(_serve(_collapse_ready_store(scratch)))
@@ -770,7 +771,8 @@ def _snooze(client: TestClient, *, pinned_pattern: str) -> dict:
     candidate = next(c for c in answer["candidates"] if c["kind"] == "pattern" and c["admitted"]
                      and not c["preference"]["set_aside"] and c["subject"] != f"pattern:{pinned_pattern}")
     response = client.put(f"/api/guidance/preferences/{candidate['subject']}",
-                          json={"generation": answer["analysis_generation"]})
+                          json={"generation": answer["analysis_generation"],
+                                "state_token": candidate["state_token"]})
     response.raise_for_status()
     after = next(c for c in _get(client, "/api/guidance")["candidates"] if c["subject"] == candidate["subject"])
     return {"subject": after["subject"], "title": after["title"],
@@ -801,7 +803,8 @@ def _snooze_all(client: TestClient) -> None:
     for candidate in answer["candidates"]:
         if candidate["admitted"] and not candidate["preference"]["set_aside"]:
             client.put(f"/api/guidance/preferences/{candidate['subject']}",
-                       json={"generation": answer["analysis_generation"]}).raise_for_status()
+                       json={"generation": answer["analysis_generation"],
+                             "state_token": candidate["state_token"]}).raise_for_status()
             answer = _get(client, "/api/guidance")
 
 
@@ -1114,12 +1117,18 @@ def _changes_store(client: TestClient) -> dict:
     }
 
 
+def _token(answer: dict, subject: str) -> str:
+    """The state token ``subject``'s card is served with, which a write on it names (ADR 702)."""
+    return next(c["state_token"] for c in answer["candidates"] if c["subject"] == subject)
+
+
 def _done(client: TestClient, subject: str) -> None:
     """The person presses Done on ``subject``'s Setting card (#518)."""
     answer = _get(client, "/api/guidance")
     _post(client, "/api/plan/apply", {"subject": subject, "request_id": f"done {subject}",
                                        "input_revision": answer["input_revision"],
-                                       "analysis_generation": answer["analysis_generation"]})
+                                       "analysis_generation": answer["analysis_generation"],
+                                       "state_token": _token(answer, subject)})
 
 
 def _unchanged_sync(database: pathlib.Path) -> None:
@@ -1490,6 +1499,7 @@ def _pin(client: TestClient) -> None:
         response = client.post("/api/focus", json={
             "pattern_key": candidate["pattern_key"],
             "outcome_window": {"start_min": 0, "end_min": 1440},
+            "state_token": candidate["state_token"],
         })
         if response.status_code == 200:
             return
@@ -1500,7 +1510,7 @@ def _pin_habit(client: TestClient) -> None:
     """Start a Focus on the first standalone habit the Queue holds (ADR 528)."""
     habit = next(c for c in _get(client, "/api/guidance")["candidates"]
                  if c["kind"] == "habit" and c["admitted"])
-    _post(client, "/api/focus", {"lever": habit["lever"]})
+    _post(client, "/api/focus", {"lever": habit["lever"], "state_token": habit["state_token"]})
 
 
 ROW_FIELDS = ("id", "kind", "title", "chips", "claimed_by", "lever", "parameter",
@@ -1540,6 +1550,8 @@ def _queue_store(client: TestClient) -> dict:
             "candidates": [
                 {"subject": c["subject"], "kind": c["kind"], "title": c["title"], "units": c["units"],
                  "priority": c["priority"], "admitted": c["admitted"],
+                 # The card's identity, which its writes name (ADR 702); an absent row has none.
+                 "state_token": c.get("state_token"),
                  "set_aside": c["preference"]["set_aside"],
                  "decided_at": (c.get("decision") or {}).get("decided_at"),
                  "acknowledgment": c.get("acknowledgment"),

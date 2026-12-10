@@ -618,8 +618,16 @@ export const SnoozedDrillDownDesktop: Story = {
 // ways (and kept after any other later write), which of those Undos is sent, a
 // Retry's re-sends counting as no later write, a Retry pressed while one is in
 // flight sending nothing more, and a restored Pattern's case file kept through
-// the Queue's re-reads.
-type Sends = Partial<Record<Refused['kind'], (subject: string, lever?: string) => Promise<unknown>>>;
+// the Queue's re-reads. A Snooze, a Focus and a Done send the token of the card
+// they were made on, and a Retry the engine refuses outright again (a 4xx that
+// is no conflict, as when the card has since changed) drops the refusal, as the
+// adapter does (ADR 666, ADR 702).
+type Sends = Partial<Record<Refused['kind'], (subject: string, lever?: string, token?: string) => Promise<unknown>>>;
+type Made = Refused & { token?: string };
+const refusedOutright = (error: unknown) => {
+  const status = (error as { status?: number })?.status ?? 0;
+  return status >= 400 && status < 500 && status !== 409;
+};
 const pad = (n: number) => String(n).padStart(2, '0');
 /** Now on the browser's wall clock, as the adapter stamps a write (`YYYY-MM-DD HH:MM:SS`). */
 const wallClock = (d = new Date()) =>
@@ -634,7 +642,7 @@ export function heldWrites(sends: Sends = {}, redraw = () => {}, saved = (_write
   let refused: Refused[] = [];
   let tail = Promise.resolve();
   const same = (a: Refused) => (b: Refused) => a.kind === b.kind && a.subject === b.subject && a.lever === b.lever;
-  const write = (made: Refused) => {
+  const write = (made: Made) => {
     const pinned = made.kind === 'pin' ? { subject: made.subject, ...(made.lever ? { lever: made.lever } : {}) } : null;
     const held = made.kind === 'pin' ? null : { kind: made.kind, at: at(made) };
     if (pinned) focus = pinned;
@@ -644,12 +652,14 @@ export function heldWrites(sends: Sends = {}, redraw = () => {}, saved = (_write
     }
     redraw();
     const run = tail.then(async () => {
+      const retried = refused.some(same(made));
       try {
-        await send[made.kind](made.subject, made.lever);
+        await send[made.kind](made.subject, made.lever, made.token);
         refused = refused.filter((r) => !same(made)(r));
         saved(made);
       } catch (error) {
-        if (!refused.some(same(made))) refused = [...refused, made];
+        if (retried && refusedOutright(error)) refused = refused.filter((r) => !same(made)(r));
+        else if (!retried) refused = [...refused, made];
         throw error;
       } finally {
         if (pinned && focus === pinned) focus = null;
@@ -661,10 +671,10 @@ export function heldWrites(sends: Sends = {}, redraw = () => {}, saved = (_write
     return run;
   };
   return {
-    snooze: (subject) => write({ kind: 'snooze', subject }),
+    snooze: (subject, token) => write({ kind: 'snooze', subject, token }),
     restore: (subject) => write({ kind: 'restore', subject }),
-    pin: (subject, lever) => write({ kind: 'pin', subject, ...(lever ? { lever } : {}) }),
-    done: (subject) => write({ kind: 'done', subject }),
+    pin: (subject, lever, token) => write({ kind: 'pin', subject, ...(lever ? { lever } : {}), token }),
+    done: (subject, token) => write({ kind: 'done', subject, token }),
     undoDone: (subject) => write({ kind: 'undoDone', subject }),
     held: () => ({ inFlight: new Map(inFlight), focus, refused, reading: new Map(reading) }),
     retry: () => Promise.all(refused.map((r) => write(r).then(() => r, () => null)))
@@ -830,6 +840,34 @@ const liveDonePlay: Story['play'] = async ({ canvasElement }) => {
 const LIVE_DONE = { store: 'wearer-before-done', open: 'setting:basal_rate' } as QueueScreenProps;
 export const LiveDoneNotSavedPhone = live('phone', LIVE_DONE, liveDonePlay);
 export const LiveDoneNotSavedDesktop = live('desktop', LIVE_DONE, liveDonePlay);
+
+// Live (#702): a Done on a card the engine has since changed is refused
+// outright (412). It sends the token the card was drawn with, the card is back
+// with "Not saved", and Retry sends the same token, is refused again, and the
+// bar leaves with nothing saved: no "Waiting for pump", the card still there.
+const supersededSends: (string | undefined)[] = [];
+const superseded = async (_subject: string, _lever?: string, token?: string) => {
+  supersededSends.push(token);
+  throw Object.assign(new Error('superseded_suggestion'), { status: 412 });
+};
+const liveDoneSupersededPlay: Story['play'] = async ({ canvasElement }) => {
+  const canvas = within(canvasElement);
+  const drawn = ranking('wearer-before-done').find((item) => item.subject === 'setting:basal_rate')!.token;
+  await userEvent.click(canvas.getByRole('button', { name: 'Done' }));
+  await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent(/Not saved/));
+  await expect(basalCard(canvas)).toBeInTheDocument();
+  await userEvent.click(canvas.getByRole('button', { name: 'Retry' }));
+  await waitFor(() => expect(canvas.queryByText(/Not saved/)).toBeNull());
+  await expect(canvas.queryByText('Waiting for pump')).toBeNull();
+  await expect(basalCard(canvas)).toBeInTheDocument();
+  await expect(supersededSends.slice(-2)).toEqual([drawn, drawn]);
+};
+const liveDoneSuperseded = (layout: 'phone' | 'desktop'): Story => ({
+  ...story(layout, LIVE_DONE), render: (props) => <LiveQueue {...props} sends={{ done: superseded }} />,
+  play: liveDoneSupersededPlay,
+});
+export const LiveDoneSupersededPhone = liveDoneSuperseded('phone');
+export const LiveDoneSupersededDesktop = liveDoneSuperseded('desktop');
 
 // Retry's bar is its own (#610): a snooze refused, then a Done that saves under
 // "Not saved", then Retry saves the snooze: the bar leaves, since Retry saved no

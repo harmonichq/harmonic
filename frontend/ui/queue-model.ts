@@ -412,9 +412,11 @@ export function settingState(name: SettingState): SettingData {
 
 // --- The Queue screen --------------------------------------------------------
 
+/** A Queue item, with `token`, the state token its candidate is served with, which a write on its card names
+ *  (ADR 702). */
 export type QueueItem =
-  | { subject: string; kind: 'pattern' | 'habit'; data: PatternData }
-  | { subject: string; kind: 'setting'; data: SettingData };
+  | { subject: string; token: string; kind: 'pattern' | 'habit'; data: PatternData }
+  | { subject: string; token: string; kind: 'setting'; data: SettingData };
 
 /** A candidate as its Queue component draws it, or null for one no Queue
  *  component draws (a kind the app does not know, or a correction factor,
@@ -423,13 +425,15 @@ export type QueueItem =
  *  the Queue cannot draw is left out, never fatal to the screen. */
 function item(name: QueueStore, candidate: Candidate): QueueItem | null {
   const s = store(name);
+  // Only an absent row is served without a token, and its kind is none, so no Queue component draws it.
+  const drawnAs = { subject: candidate.subject, token: candidate.state_token as string };
   if (candidate.kind === 'pattern') {
     const key = candidate.subject.split(':')[1];
-    return patternRow(name, key).row ? { subject: candidate.subject, kind: 'pattern', data: pattern(name, key) } : null;
+    return patternRow(name, key).row ? { ...drawnAs, kind: 'pattern', data: pattern(name, key) } : null;
   }
   if (candidate.kind === 'habit') {
     const data = habit(name, candidate.subject);
-    return data ? { subject: candidate.subject, kind: 'habit', data } : null;
+    return data ? { ...drawnAs, kind: 'habit', data } : null;
   }
   if (candidate.subject === 'setting:basal_rate') {
     // The basal Setting opens on its admitted block, the earliest in the day.
@@ -438,11 +442,11 @@ function item(name: QueueStore, candidate: Candidate): QueueItem | null {
     if (starts.length === 0) return null;
     const start = Math.min(...starts);
     return s.analyze.basal.some((b) => b.slot === start / 30)
-      ? { subject: candidate.subject, kind: 'setting', data: basalSetting(name, start) } : null;
+      ? { ...drawnAs, kind: 'setting', data: basalSetting(name, start) } : null;
   }
   if (candidate.subject === 'setting:carb_ratio') {
     const data = carbRatioSetting(name);
-    return data ? { subject: candidate.subject, kind: 'setting', data } : null;
+    return data ? { ...drawnAs, kind: 'setting', data } : null;
   }
   return null;
 }

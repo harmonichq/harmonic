@@ -1,12 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useLayoutEffect, useRef, useState } from 'react';
-import { createPortal, flushSync } from 'react-dom';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { expect } from 'storybook/test';
 import { answers } from '../../answers';
 import { lowEvents, type LowEventsData, type OverviewStore, type Window } from '../../overview-model';
 import { formatValue } from '../../provenance.js';
-import { OverviewScreen } from '../../screens/Overview/OverviewScreen';
 import { LowEventsCard, lowEventsLines } from './LowEventsCard';
 
 // §4.2 LowEventsCard (§2.5 2026-12-10, ADR 692), each state a store the
@@ -24,7 +22,8 @@ import { LowEventsCard, lowEventsLines } from './LowEventsCard';
 // - No Lows: wearer-no-lows at 14 d, no reading under 80 mg/dL.
 // - No data: the unsynced store, no window. Loading: not yet read.
 // Phone at 390; desktop at the width the insulin row gives each of its three
-// cards at 1440 and up, 357 px (§2.5 2026-12-10, placement).
+// cards at 1440 and up, 357 px (§2.5 2026-12-10, placement). Its place on the
+// Overview is the Overview screen's own stories' (Screens/Overview).
 const meta = {
   title: 'LowEventsCard',
   component: LowEventsCard,
@@ -169,98 +168,3 @@ export const NoData: Story = { args: { data: noData }, play: none };
 export const NoDataDesktop: Story = { args: { data: noData }, parameters: COLUMN, play: none };
 export const Loading: Story = { args: { data: null }, play: loading };
 export const LoadingDesktop: Story = { args: { data: null }, parameters: COLUMN, play: loading };
-
-/** The locked placement (§2.5 2026-12-10), drawn on today's Overview as a mock
- *  until the screen takes it (#692 piece 4): the card first in the insulin row,
- *  before the Insulin summary and the Bolus review. On desktop from a 1120 px
- *  viewport, three across; below it, where a third of the row is too narrow
- *  for "Pre-empted lows" on one line, the card across the row above the two
- *  insulin cards, which keep today's halves; on the phone stacked, directly
- *  above the Insulin summary. The screen is otherwise unchanged. Framed as the
- *  Overview screen's own stories frame it, the app's viewport, so the rail
- *  stays and only the pane, or the phone's page, scrolls. */
-type Row = 'stacked' | 'three' | 'spanning';
-function Placed({ layout, row: shape }: { layout: 'phone' | 'desktop'; row: Row }) {
-  const page = useRef<HTMLDivElement>(null);
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    const row = page.current!.querySelector<HTMLElement>('.ui-overview__insulin')!;
-    const host = row.insertAdjacentElement('afterbegin', document.createElement('div')) as HTMLElement;
-    host.className = 'placement-mock';
-    host.style.display = 'grid';
-    if (shape === 'three') row.style.gridTemplateColumns = 'repeat(3, minmax(0, 1fr))';
-    if (shape === 'spanning') host.style.gridColumn = '1 / -1';
-    setSlot(host);
-    return () => {
-      host.remove();
-      row.style.gridTemplateColumns = '';
-    };
-  }, [shape]);
-  // A holder with no box of its own: the screen sits in the frame as the
-  // Overview screen's stories put it there.
-  return (
-    <div ref={page} style={{ display: 'contents' }}>
-      <OverviewScreen layout={layout} store="wearer" />
-      {slot && createPortal(<LowEventsCard data={populated} />, slot)}
-    </div>
-  );
-}
-/** The card is first in the insulin row, then the Insulin summary and the Bolus
- *  review: three side by side; or the card across the row above the two side
- *  by side; or on the phone each under the last. No title, label or value in
- *  the row wraps. And the screen keeps the app's frame: it is the frame's
- *  height, the document no taller, and its pane (or phone page) scrolls. */
-const placed = (shape: Row): Story['play'] => async ({ canvasElement }) => {
-  const row = canvasElement.querySelector('.ui-overview__insulin')!;
-  await expect([...row.children].map((child) => child.querySelector('h2')?.textContent))
-    .toEqual(['Low events', 'Insulin summary', 'Bolus review (daily average)']);
-  const [card, summary, review] = [...row.children].map((child) => child.getBoundingClientRect());
-  if (shape === 'three') {
-    await expect([summary.top, review.top].map(Math.round)).toEqual([Math.round(card.top), Math.round(card.top)]);
-    await expect(card.right).toBeLessThan(summary.left);
-    await expect(summary.right).toBeLessThan(review.left);
-  } else if (shape === 'spanning') {
-    await expect(card.bottom).toBeLessThan(summary.top);
-    await expect(Math.round(summary.top)).toBe(Math.round(review.top));
-    await expect(Math.round(card.width)).toBe(Math.round(review.right - summary.left));
-  } else {
-    await expect(card.bottom).toBeLessThan(summary.top);
-    await expect(summary.bottom).toBeLessThan(review.top);
-  }
-  // A line box per text: rects that overlap vertically are one line.
-  const lines = (el: Element) => {
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    let count = 0;
-    let bottom = -Infinity;
-    for (const r of [...range.getClientRects()].filter((r) => r.width > 0).sort((a, b) => a.top - b.top)) {
-      if (r.top >= bottom - 2) count += 1;
-      bottom = Math.max(bottom, r.bottom);
-    }
-    return count;
-  };
-  const texts = [...row.querySelectorAll('h2, [role="rowheader"], [role="columnheader"], [role="cell"]')]
-    .filter((el) => el.textContent!.trim());
-  await expect(texts.filter((el) => lines(el) > 1).map((el) => el.textContent)).toEqual([]);
-  const screen = canvasElement.querySelector('.ui-overview')!;
-  const shot = canvasElement.closest<HTMLElement>('[data-shot]') ?? canvasElement.querySelector<HTMLElement>('[data-shot]')!;
-  await expect(Math.round(screen.getBoundingClientRect().height)).toBe(Math.round(shot.getBoundingClientRect().height));
-  await expect(document.documentElement.scrollHeight)
-    .toBeLessThanOrEqual(Math.max(innerHeight, Math.round(shot.getBoundingClientRect().bottom)));
-  const scroller = canvasElement.querySelector<HTMLElement>('[data-scroll="page"]')!;
-  await expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
-};
-// The Overview screen's own story frames (OverviewScreen.stories.tsx FRAMES,
-// and its tablet frame for the narrowest desktop width).
-export const PlacementMockPhone: Story = {
-  args: { data: populated }, parameters: { frame: { width: 390, height: 844, padding: 0 } },
-  render: () => <Placed layout="phone" row="stacked" />, play: placed('stacked'),
-};
-export const PlacementMockDesktop: Story = {
-  args: { data: populated }, parameters: { frame: { width: 1440, height: 900, padding: 0 } },
-  render: () => <Placed layout="desktop" row="three" />, play: placed('three'),
-};
-export const PlacementMockTablet: Story = {
-  args: { data: populated }, parameters: { frame: { width: 768, height: 1024, padding: 0 } },
-  render: () => <Placed layout="desktop" row="spanning" />, play: placed('spanning'),
-};

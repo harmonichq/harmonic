@@ -33,16 +33,19 @@
    desktop the basal estimate across the first row and the Meal size card across
    the second, every row the same height (#559; §2.5, 2026-10-20 #564). */
 .ui-overview__estimates { display: grid; gap: 24px; margin-top: 24px; }
-/* The Insulin summary and the Bolus review: after Meal size, one column on the
-   phone; on desktop one row of two beside the estimates' grid, not in it, so
-   the row is as tall as its taller card's content and the two are one height,
-   while the rows above keep theirs (§2.5, 2026-10-26 #634). */
+/* The insulin row, the Low events card first, then the Insulin summary and the
+   Bolus review: after Meal size, one column on the phone; on desktop a row
+   beside the estimates' grid, not in it, so its height is its own while the
+   rows above keep theirs (§2.5, 2026-10-26 #634; 2026-12-10 #692). */
 .ui-overview__insulin { display: grid; gap: 24px; margin-top: 24px; }
 
 /* Desktop: the rail and one pane that scrolls as a whole; the metrics beside
    the profile, the cards beneath both. */
 .ui-overview--desktop { display: grid; grid-template-columns: auto 1fr; height: 100%; }
 .ui-overview__pane { box-sizing: border-box; min-height: 0; overflow-y: auto; padding: 24px 32px; }
+/* The body is the container the insulin row's widths follow, so a story frame
+   draws the row as the app does (ADR 692). */
+.ui-overview--desktop .ui-overview__body { container: overview-body / inline-size; }
 .ui-overview--desktop .ui-header,
 .ui-overview--desktop .ui-overview__body { max-width: 1120px; }
 .ui-overview--desktop .ui-overview__control { max-width: 320px; }
@@ -62,7 +65,20 @@
   align-items: stretch;
   margin-top: 40px;
 }
+/* Narrower than 968 px, the Low events card across the row at its own content's
+   height, above the two insulin cards in today's halves, one height with each
+   other; a third is too narrow there for "Pre-empted lows" on one line. From a
+   968 px body, which a 1120 px viewport gives (1120 less the 88 px rail and the
+   pane's 2 × 32 px padding), three across, the card first, each a third: 307 px
+   at 1120, 357 px from 1272, where the body holds at 1120 px. Stretched, the
+   three are one height, the row as tall as its tallest card's content (§2.5,
+   2026-12-10 #692; ADR 692). */
 .ui-overview--desktop .ui-overview__insulin {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: stretch;
+}
+.ui-overview--desktop .ui-overview__insulin > .ui-low-events { grid-column: 1 / -1; }
+@container overview-body (min-width: 968px) {
+  .ui-overview--desktop .ui-overview__insulin { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ui-overview--desktop .ui-overview__insulin > .ui-low-events { grid-column: auto; }
 }

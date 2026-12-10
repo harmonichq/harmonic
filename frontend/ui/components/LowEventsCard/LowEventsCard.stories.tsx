@@ -214,6 +214,8 @@ const placed = (shape: Row): Story['play'] => async ({ canvasElement }) => {
   const row = canvasElement.querySelector('.ui-overview__insulin')!;
   await expect([...row.children].map((child) => child.querySelector('h2')?.textContent))
     .toEqual(['Low events', 'Insulin summary', 'Bolus review (daily average)']);
+  // Measured in the face the screen draws in, not the fallback it swaps from.
+  await document.fonts.ready;
   const [card, summary, review] = [...row.children].map((child) => child.getBoundingClientRect());
   if (shape === 'three') {
     await expect([summary.top, review.top].map(Math.round)).toEqual([Math.round(card.top), Math.round(card.top)]);

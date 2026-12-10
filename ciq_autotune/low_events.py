@@ -9,9 +9,9 @@ the ones beside it read one population.
 or under 70 ended by a reading above 70 or by more than 30 minutes with no reading,
 counted once at its nadir. Every ``false-low`` excursion's readings are dropped
 first, as every analysis drops them. :func:`low_nadirs` is the one path from
-readings to Lows, and this read takes every Low count from it. The Days tab's low
-marks will count the same Lows by day once the change
-``days-count-lows-as-the-card`` makes them its second caller.
+readings to Lows, and this read takes every Low count from it. Its second caller
+is the day navigator: the Days tab's low marks count the same Lows, each on the
+day of its nadir.
 
 **Per window** it serves the count of Lows whose nadir falls in it, and the count in
 the same-length window just before it, null when that window holds no reading; the

@@ -27090,7 +27090,7 @@
             "has_data": true,
             "highs": 3,
             "iso": "2025-05-14",
-            "lows": 0,
+            "lows": 1,
             "tir": 84
           },
           {
@@ -27874,7 +27874,7 @@
             "has_data": true,
             "highs": 4,
             "iso": "2025-05-18",
-            "lows": 1,
+            "lows": 2,
             "tir": 72
           },
           {
@@ -28276,7 +28276,7 @@
             "has_data": true,
             "highs": 4,
             "iso": "2025-05-20",
-            "lows": 1,
+            "lows": 2,
             "tir": 59
           },
           {
@@ -28477,7 +28477,7 @@
             "has_data": true,
             "highs": 4,
             "iso": "2025-05-21",
-            "lows": 1,
+            "lows": 0,
             "tir": 88
           },
           {

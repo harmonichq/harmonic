@@ -4,16 +4,17 @@
 
 The component library's low events card SHALL print, for one window of the
 served low events answer (`/api/explore/low-events?days=N`), the window's Low
-count and its change against the previous window of the same length, the
-confirmed rescue, explicit no and not sure tallies, the count of Lows a
-hand-logged Carb log entry covers, the Observed rescue coverage as observed
-days of the window's days, and the window's Pre-empted lows as a count apart
-from the Low count. Every number the card prints SHALL be a field of that
-answer, or a sum or difference of printed fields. The card SHALL print no rate,
+count and its change against the previous window of the same length, fewer
+Lows drawn as the good way; one count of the confirmed rescue tally and the
+Lows a hand-logged Carb log entry covers, summed; the explicit no and not sure
+tallies; the Observed rescue coverage as observed days of the window's days;
+and the window's Pre-empted lows as a count apart from the Low count. Every
+number the card prints SHALL be a field of that answer, or a sum or difference
+of its fields. The card SHALL print no rate,
 no percentage, no number divided by a rescue or answer count, no remainder of
 Lows with no record, and no word that reads a Low with no answer as untreated.
-It SHALL draw no change against a previous window whose Low count is null, and
-none as like for like against a previous window that is only partly recorded.
+It SHALL draw no change and print no previous count against a previous window
+whose Low count is null or that is only partly recorded.
 A null window SHALL show "No data". The card SHALL carry no control.
 
 #### Scenario: A populated window
@@ -21,9 +22,9 @@ A null window SHALL show "No data". The card SHALL carry no control.
 - **GIVEN** the served low events answer for `wearer-rescue-log` at 14 days
 - **WHEN** the card renders
 - **THEN** each printed value equals its served field in its format, the
-  change equals the printed Low count less the printed previous count, the
-  carb-logged Lows are printed as a count, and no printed text holds a percent
-  sign
+  change equals the served Low count less the served previous count, the
+  confirmed rescues and the carb-logged Lows are printed as one count, their
+  sum, and no printed text holds a percent sign
 
 #### Scenario: Pre-empted lows stand apart
 
@@ -53,7 +54,7 @@ A null window SHALL show "No data". The card SHALL carry no control.
 - **GIVEN** a served answer whose previous window holds fewer reading days than
   days, and more than none
 - **WHEN** the card renders
-- **THEN** it draws no change as if the two windows were alike
+- **THEN** it draws no change and prints no previous count
 
 #### Scenario: No data
 

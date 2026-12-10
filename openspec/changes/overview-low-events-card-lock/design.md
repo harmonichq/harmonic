@@ -71,14 +71,15 @@ shape"):
 | `previous.reading_days`, `previous.data_days` | Whether the previous window is fully recorded (`reading_days` equal to `data_days`), partly recorded, or holds no reading |
 | `previous.start`, `previous.end` | No consumer, for the same reason as the window's bounds |
 | `answers.confirmed_rescue`, `answers.explicit_no`, `answers.not_sure` | The three answer tallies |
-| `carb_logged_lows` | The Lows a hand-logged Carb log entry covers (open item 1) |
+| `carb_logged_lows` | The Lows a hand-logged Carb log entry covers, summed with `answers.confirmed_rescue` as Carbs eaten (Connor's vote d, 2026-12-10) |
 | `observed_days` | The observed days |
 | `preempted_lows` | The Pre-empted low count, apart from the Low count |
 
 Every number the lock expects has a producer above: the Low count, its change,
 the three tallies, the carb-logged count, the observed days and the days in the
 window, and the Pre-empted low count. The previous window's reading days print
-only if Connor chooses that in open item 2. Only the Low count carries a
+nowhere: Connor chose no change and no previous count for a partly recorded
+window (vote e, 2026-12-10). Only the Low count carries a
 change: the read serves no tallies, carb-logged count, coverage or Pre-empted
 count for the previous window (piece 2's ADR "The previous window carries only
 its Low count").
@@ -208,8 +209,8 @@ it adds, and never redefines it.
 - **(e)** Every visible number sits in a `[data-source]` naming its fixture
   field, or a formula over fields in its `data-format`, and equals it as
   printed. The change traces as `lows − previous.lows`; the coverage line as
-  `observed_days` and `window.data_days`; a sum of two counts, if Connor
-  chooses one, as `answers.confirmed_rescue + carb_logged_lows`
+  `observed_days` and `window.data_days`; Carbs eaten, the sum Connor chose
+  (vote d, 2026-12-10), as `answers.confirmed_rescue + carb_logged_lows`
   (`frontend/ui/provenance.js:70-95`).
 - **(f)** Nothing scrolls inside the card.
 - **(g)–(n)**, the keyboard walk and contrast: a card with no control has no

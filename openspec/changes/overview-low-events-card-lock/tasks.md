@@ -5,8 +5,8 @@
 
 ## 1. The structure (no pixels)
 
-- [ ] 1.1 `docs/design/recommendations-redesign.md`: a dated §2.5 amendment "<date> — Low events for the Overview (#692)" recording the request, rules 1–6 of ADR 692, the states, the placement on today's page, the words admitted to the library card ahead of their §1.5 rows, the §1.5 rows piece 3 adds, Connor's answers to the open items, and the must-survive items piece 3 adds to the 2026-10-26 #634 list; §4.2 entry 31 with its states, served fields, desktop and phone placement, "Nothing to act on"; the §4 count sentence. §1.1, §1.3 and §1.5 are not edited here
-- [ ] 1.2 Put the session's open questions to Connor in one numbered round (placement, the tallies' labels, the change's direction, how the carb-logged Lows print, and how a partly recorded previous window shows), echo his answers back as a numbered list, and record each as a default or a decision
+- [x] 1.1 `docs/design/recommendations-redesign.md`: a dated §2.5 amendment "<date> — Low events for the Overview (#692)" recording the request, rules 1–6 of ADR 692, the states, the placement on today's page, the words admitted to the library card ahead of their §1.5 rows, the §1.5 rows piece 3 adds, Connor's answers to the open items, and the must-survive items piece 3 adds to the 2026-10-26 #634 list; §4.2 entry 31 with its states, served fields, desktop and phone placement, "Nothing to act on"; the §4 count sentence. §1.1, §1.3 and §1.5 are not edited here
+- [x] 1.2 Put the session's open questions to Connor in one numbered round (placement, the tallies' labels, the change's direction, how the carb-logged Lows print, and how a partly recorded previous window shows), echo his answers back as a numbered list, and record each as a default or a decision
 - [x] 1.3 Quote only words Connor wrote on #692 or the pull request, or that the coordinating session relays as his verbatim words
 
 ## 2. The fixtures

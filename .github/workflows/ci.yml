@@ -251,9 +251,10 @@ jobs:
       # active basal Trial in Changes, a maturing carb ratio Trial retained by an
       # earlier release (#554), Day findings of five kinds, a queued carb ratio,
       # a Pattern served as its habit whose count its habit's own count would
-      # understate, a standalone habit's card pinned into a Focus and ended, and
-      # a Pattern that keeps its row with two causes.
-      - name: Contract-test the live adapter on active Trials, Day findings, a queued I:C, a collapsed Pattern and a two-cause Pattern
+      # understate, a standalone habit's card pinned into a Focus and ended, a
+      # Pattern that keeps its row with two causes, and Day's Prompts asked for
+      # their last day only.
+      - name: Contract-test the live adapter on active Trials, Day findings, a queued I:C, a collapsed Pattern, a two-cause Pattern and the Prompts' day
         run: |
           uv run python scripts/smoke_app.py --case c3-trial --then node --test frontend/ui/app/live.contract.test.mjs
           uv run python scripts/smoke_app.py --case c3-ic-trial --then node --test frontend/ui/app/live.contract.test.mjs
@@ -262,6 +263,7 @@ jobs:
           uv run python scripts/smoke_app.py --case pattern-correction-collapse --then node --test frontend/ui/app/live.contract.test.mjs
           uv run python scripts/smoke_app.py --case behavioral-missed-meal --then node --test frontend/ui/app/live.contract.test.mjs
           uv run python scripts/smoke_app.py --case pattern-meal-two-causes --then node --test frontend/ui/app/live.contract.test.mjs
+          uv run python scripts/smoke_app.py --case prompt-last-day --then node --test frontend/ui/app/live.contract.test.mjs
 
   docker-pr:
     name: build + smoke-test image

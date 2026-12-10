@@ -13,8 +13,9 @@ Two committed outputs, one generator, one ``--check``:
   - ``wearer`` changes the 03:00 basal on the simulator's Trial day, which the
     engine detects as a Trial. The person also logs a few treated lows in the
     manual carb log and answers one prompt, through ``POST /api/carbs`` and
-    ``POST /api/prompts/answer``. Every top-level block (status, prompts,
-    outcomes, guidance) is read from this store.
+    ``POST /api/prompts/answer``. Every top-level block (status, outcomes,
+    guidance) but ``prompts`` is read from this store; ``prompts`` is read from
+    the Day Prompts' store below (ADR 693).
   - ``wearer-pinned`` is the same history without the profile change, with a
     Focus pinned through ``POST /api/focus`` (one change is active at a time,
     so the Trial and the Focus cannot share a store).
@@ -87,15 +88,20 @@ Two committed outputs, one generator, one ``--check``:
   store withholds (ADR 519), with each day's ``/api/model-view`` trimmed to what the Day chart marks: every
   episode's habit and every anchor's time, kind, state, glucose and matched
   verdicts. ``day.prompts``
-  holds ``/api/prompts`` for the Day screen's Prompts: ``wearer-pending``, read
-  before the person answers the one prompt the top-level ``prompts`` shows
-  answered, and ``wearer-answered``, read after every other read of the wearer
-  once the person answers the rest Yes. With the top-level answer they serve
-  two, one and no unanswered lows. ``rises-pending``, ``rises`` and
-  ``rises-answered`` are Day's Rises (#529): the same wearer with two lunches
-  in the last week never bolused for, its lows answered but the latest, read
-  before any rise is answered, after one No, and once the other is answered
-  Yes, so they serve two, one and no unanswered rises beside one low. Every
+  holds ``/api/prompts`` for the Day screen's Prompts. The queue asks about the
+  last day only (ADR 693), and the shared wearer's prompted lows sit more than
+  a day before its last reading, so the Prompts come from two stores of their
+  own whose last day holds them. ``wearer-pending`` and ``wearer-answered`` come
+  from the wearer cut part-way through the day after its two prompted lows:
+  read before the person answers the one prompt the top-level ``prompts`` shows
+  answered, and once they answer the rest Yes. With the top-level answer they
+  serve two, one and no unanswered lows. ``rises-pending``, ``rises`` and
+  ``rises-answered`` are Day's Rises (#529): the wearer with a lunch and a
+  dinner on its last day never bolused for, its lows answered but the latest,
+  read before any rise is answered, after one No, and once the other is
+  answered Yes, so they serve two, one and no unanswered rises beside one low.
+  The other stores' recipe answers pick their prompts at a week's reach, the
+  queue's reach before ADR 693, so they keep the answers they hold. Every
   prompt is trimmed to what a PromptCard draws, as the live adapter trims it.
 
   ``settings`` holds the Settings screens' answers, read from the wearer's
@@ -187,6 +193,7 @@ import requests  # noqa: E402
 from ciq_autotune.api import create_app  # noqa: E402
 from ciq_autotune.fetch_loop import fetch_error_label  # noqa: E402
 from ciq_autotune.guidance import COMPARISON_VERSION  # noqa: E402
+from ciq_autotune.pending_prompts import build_pending_prompts  # noqa: E402
 from ciq_autotune.store import Store  # noqa: E402
 from ciq_autotune.watched_change import reconcile_ingested_follow_up  # noqa: E402
 
@@ -207,16 +214,21 @@ FAILED_ERROR = ("HTTPSConnectionPool(host='sso.example.invalid', port=443): Max 
                 "establish a new connection: [Errno 101] Network is unreachable'))")
 FAILED_LABEL = fetch_error_label(requests.exceptions.ConnectionError(FAILED_ERROR))
 # The person logs the treated lows of the last fortnight by hand, all but the
-# most recent few, which stay as prompts: about four entries a week, the rate
+# most recent few, which they leave to the prompts: about four entries a week, the rate
 # a real wearer's manual carb log runs at.
 LOGGING_DAYS = 14
 UNLOGGED_LOWS = 2
 # The rescue-log store's person (#692) logs the fortnight's treated lows as they
-# happen up to the last week, whose lows stay as prompts; answers the oldest of
-# those Yes, No and Not sure; and logs one Rescue carb this many days before the
-# last day, at the first half-hour from 16:00 with no reading at or under 75 mg/dL
-# within half an hour.
+# happen up to the last week, the days they stop logging, whose lows they are
+# asked about instead; answers the oldest of those Yes, No and Not sure; and logs
+# one Rescue carb this many days before the last day, at the first half-hour from
+# 16:00 with no reading at or under 75 mg/dL within half an hour.
 PROMPTED_DAYS = 7
+# The person's recipe answers pick their prompts from the queue at a week's
+# reach, as it asked before it asked for one day (ADR 693): with the queue's
+# seven-day derivation unchanged that is the same list, so every store keeps the
+# answers it holds. What a store serves is still read from /api/prompts.
+RECIPE_REACH = timedelta(days=7)
 RESCUE_LOG_ANSWERS = ("carbs", "no", "not-sure")
 RESCUE_DAYS_BEFORE = 3
 RESCUE_FROM_HOUR = 16
@@ -224,9 +236,17 @@ RESCUE_CLEAR_MGDL = 75
 # The withheld day's second records: seconds after each reading, and mg/dL off it.
 WITHHELD_APART = 7
 WITHHELD_DISAGREE = 40
-# Day's Rises (#529): the wearer's lunches on these days of the last week,
-# never bolused for, which the engine asks about as possible meals.
-UNBOLUSED_LUNCHES = (79, 81)
+# Day's Prompts (ADR 693): the queue asks about a day, and the shared wearer's
+# prompted lows sit more than a day before its last reading. The Prompts store is
+# the wearer cut this many days in, at 21:00 on the day after those two lows, so
+# its last day holds exactly them, with every reading each card draws.
+PROMPTS_DAYS = 82.875
+# Day's Rises (#529): the wearer's lunch and dinner on this day, never bolused
+# for, which the engine asks about as possible meals, cut at the end of it: its
+# last day holds the two rises and one low, the latest.
+RISES_DAYS = 82
+UNBOLUSED_LUNCHES = (81,)
+UNBOLUSED_DINNERS = (81,)
 # Day's Prompts rows and the drill-in each opens (§4.2 PromptCard): the plurals
 # of the Low and the Rise they list.
 PROMPT_ROWS = ("Lows", "Rises")
@@ -410,7 +430,7 @@ def _serve(database: pathlib.Path) -> TestClient:
     ))
 
 
-def _wearer(scratch: pathlib.Path, name: str, *, trial: bool, days: int = ui_patient.DAYS, answer: bool = True,
+def _wearer(scratch: pathlib.Path, name: str, *, trial: bool, days: float = ui_patient.DAYS, answer: bool = True,
             as_they_happen: bool = False, **change):
     """Ingest the wearer into a scratch store, as a sync would, and serve it.
     ``answer=False`` leaves the one prompt the person answers to the caller.
@@ -433,16 +453,23 @@ def _wearer(scratch: pathlib.Path, name: str, *, trial: bool, days: int = ui_pat
             _post(client, "/api/carbs", {"t": at.strftime("%Y-%m-%d %H:%M:%S"), "grams": grams,
                                          "certainty": "estimate", "source": "manual"})
     if answer:
-        _answer_prompts(client, "no", count=1)
+        _answer_prompts(client, _recipe_prompts(database), "no", count=1)
     return database, client
 
 
-def _answer_prompts(client: TestClient, answer: str, *, count: int | None = None,
-                    detector: str | None = None) -> None:
-    """The person answers the first ``count`` unanswered prompts (all, unset), of
-    one ``detector`` when one is named. Yes ("carbs") records carbs of unknown
-    grams at once, as the Prompt's Yes does."""
-    pending = [p for p in _get(client, "/api/prompts")
+def _recipe_prompts(database: pathlib.Path) -> list:
+    """The store's prompts at the recipe's week's reach (``RECIPE_REACH``), as
+    ``/api/prompts`` serves its own."""
+    with Store.open_queryonly(str(database)) as store:
+        return [p.to_dict() for p in build_pending_prompts(store, reach=RECIPE_REACH)]
+
+
+def _answer_prompts(client: TestClient, prompts: list, answer: str, *,
+                    count: int | None = None, detector: str | None = None) -> None:
+    """The person answers the first ``count`` unanswered of ``prompts`` (all,
+    unset), of one ``detector`` when one is named. Yes ("carbs") records carbs of
+    unknown grams at once, as the Prompt's Yes does."""
+    pending = [p for p in prompts
                if p.get("answer") is None and detector in (None, p["detector"])]
     entry = {"entry": {"grams": None, "certainty": "unknown"}} if answer == "carbs" else {}
     for prompt in pending[:count]:
@@ -455,13 +482,9 @@ def fixtures() -> dict:
     with pinned_clock(), tempfile.TemporaryDirectory() as scratch:
         scratch = pathlib.Path(scratch)
         database, client = _wearer(scratch, "wearer", trial=True, answer=False)
-        # The Day screen's Prompts before the person answers one, as the top-level
-        # `prompts` serves them after it.
-        day_prompts = {"wearer-pending": _get(client, "/api/prompts")}
-        _answer_prompts(client, "no", count=1)
+        _answer_prompts(client, _recipe_prompts(database), "no", count=1)
         status_ok = _get(client, "/api/status")
         outcomes = {str(w): _get(client, "/api/outcomes", window=w) for w in WINDOWS}
-        prompts = _get(client, "/api/prompts")
         guidance = _get(client, "/api/guidance")
         queue = {"wearer": _queue_store(client)}
         # The matured Trial, then the same Trial once the person ends it; read
@@ -484,15 +507,15 @@ def fixtures() -> dict:
         }}
         day = _days(client, overview["wearer"]["day_navigator"])
         settings = _settings(database, client)
-        # After every other read of the wearer: the person answers the rest Yes,
-        # and Day's Prompts row is gone.
-        _answer_prompts(client, "carbs")
-        day_prompts["wearer-answered"] = _get(client, "/api/prompts")
+        # After every other read of the wearer: the person answers the rest Yes.
+        _answer_prompts(client, _recipe_prompts(database), "carbs")
         withheld, served_day = _withheld_day(database, client, overview["wearer"]["day_navigator"], day["states"])
         day["states"]["withheld"] = withheld
         day["days"][withheld] = served_day
+        day_prompts = _prompts(scratch)
+        prompts = day_prompts["wearer"]
         day_prompts.update(_rises(scratch))
-        day["prompts"] = _require_prompts({**day_prompts, "wearer": prompts})
+        day["prompts"] = _require_prompts(day_prompts)
 
         _, pinned = _wearer(scratch, "wearer-pinned", trial=False)
         _pin(pinned)
@@ -920,7 +943,7 @@ def _rescue_log(scratch: pathlib.Path) -> TestClient:
         readings = [r for r in store.cgm_readings() if r.bg is not None]
     last = max(r.t for r in readings)
     with clock_at(last):
-        pending = [p for p in _get(client, "/api/prompts")
+        pending = [p for p in _recipe_prompts(database)
                    if p["answer"] is None and p["detector"] == "low"]
         for prompt, answer in zip(pending, RESCUE_LOG_ANSWERS):
             entry = {"entry": {"grams": None, "certainty": "unknown"}} if answer == "carbs" else {}
@@ -1292,19 +1315,37 @@ def model_view_marks(model_view: dict) -> dict:
     } for finding in model_view["findings"]]}
 
 
+def _prompts(scratch: pathlib.Path) -> dict:
+    """Day's Prompts (ADR 693): the wearer cut part-way through the day after its
+    two prompted lows, so its last day holds them. The person answers the
+    prompts Day shows, not the recipe's week: cut a day earlier, that week
+    reaches two lows the carb log leaves uncovered, which the shared wearer's
+    never did. ``wearer-pending`` is read before they answer one No,
+    ``wearer`` (the top-level ``prompts``) after it, and ``wearer-answered`` once
+    the rest are answered Yes."""
+    _, client = _wearer(scratch, "wearer-prompts", trial=True, answer=False, days=PROMPTS_DAYS)
+    stores = {"wearer-pending": _get(client, "/api/prompts")}
+    _answer_prompts(client, stores["wearer-pending"], "no", count=1)
+    stores["wearer"] = _get(client, "/api/prompts")
+    _answer_prompts(client, stores["wearer"], "carbs")
+    stores["wearer-answered"] = _get(client, "/api/prompts")
+    return stores
+
+
 def _rises(scratch: pathlib.Path) -> dict:
-    """Day's Rises (#529): the wearer with two lunches in the last week never
-    bolused for, which the engine asks about as possible meals. The person
+    """Day's Rises (#529): the wearer with a lunch and a dinner on its last day
+    never bolused for, which the engine asks about as possible meals. The person
     answers every low but the latest, as the wearer's store has one open, then
     the rises one at a time: ``rises-pending`` before any, ``rises`` after a No,
     and ``rises-answered`` once the other is answered Yes."""
-    _, client = _wearer(scratch, "wearer-rises", trial=True, answer=False, unbolused=UNBOLUSED_LUNCHES)
-    lows = [p for p in _get(client, "/api/prompts") if p["detector"] == "low" and p["answer"] is None]
-    _answer_prompts(client, "no", count=len(lows) - 1, detector="low")
+    database, client = _wearer(scratch, "wearer-rises", trial=True, answer=False, days=RISES_DAYS,
+                               unbolused=UNBOLUSED_LUNCHES, unbolused_dinners=UNBOLUSED_DINNERS)
+    lows = [p for p in _recipe_prompts(database) if p["detector"] == "low" and p["answer"] is None]
+    _answer_prompts(client, lows, "no", count=len(lows) - 1)
     stores = {"rises-pending": _get(client, "/api/prompts")}
-    _answer_prompts(client, "no", count=1, detector="missed-meal")
+    _answer_prompts(client, _recipe_prompts(database), "no", count=1, detector="missed-meal")
     stores["rises"] = _get(client, "/api/prompts")
-    _answer_prompts(client, "carbs", detector="missed-meal")
+    _answer_prompts(client, _recipe_prompts(database), "carbs", detector="missed-meal")
     stores["rises-answered"] = _get(client, "/api/prompts")
     return stores
 

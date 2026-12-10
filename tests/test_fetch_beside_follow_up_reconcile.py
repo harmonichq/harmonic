@@ -24,6 +24,7 @@ from ciq_autotune import watched_change
 from ciq_autotune.api import create_app
 from ciq_autotune.fetch_loop import run_fetch_once
 from ciq_autotune.store import Store
+from tests.test_prompt_answer_reconcile import append_lows
 
 SHOWCASE = (Path(__file__).resolve().parent.parent
             / "mockups" / "qa-e2e.synthetic" / "harmonic.sqlite")
@@ -49,6 +50,8 @@ class FetchBesideFollowUpReconcileTest(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.path = str(Path(self.dir.name) / "harmonic.sqlite")
         shutil.copyfile(SHOWCASE, self.path)
+        with Store.open(self.path) as store:
+            append_lows(store, 1)
         self.client = TestClient(
             create_app(db_path=self.path, token=None, enable_fetch_loop=False),
             raise_server_exceptions=False)

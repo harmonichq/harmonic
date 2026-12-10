@@ -269,12 +269,13 @@ def _stamp(t: datetime) -> str:
 
 
 def simulate(*, trial: bool, trial_basal: float = TRIAL_BASAL, profile=PROFILE, changes=None,
-             unbolused=()) -> History:
+             unbolused=(), unbolused_dinners=()) -> History:
     """Run the wearer for ``DAYS`` days on ``profile``. ``trial`` makes the
     ``TRIAL_DAY`` change to the 02:00 block, to ``trial_basal`` U/h; ``changes``,
     ``(day, idp, segments)`` each, replaces it with the person's own. On each day
-    in ``unbolused`` the person eats lunch and never boluses for it (#529); every
-    plan is drawn as before, so the history is the same up to the first of them."""
+    in ``unbolused`` the person eats lunch and never boluses for it (#529), and on
+    each in ``unbolused_dinners`` dinner (#693); every plan is drawn as before, so
+    the history is the same up to the first of them."""
     changes = _changes(trial, trial_basal, profile, changes)
     rng = random.Random(SEED)
     steps = DAYS * STEPS_PER_DAY
@@ -335,6 +336,8 @@ def simulate(*, trial: bool, trial_basal: float = TRIAL_BASAL, profile=PROFILE, 
                 behaviour = "missed"  # small snacks often go unbolused
             if day in unbolused and 12.0 <= hour <= 13.5:
                 behaviour = "missed"  # a lunch never bolused for
+            if day in unbolused_dinners and 18.0 <= hour <= 19.75:
+                behaviour = "missed"  # a dinner never bolused for
             speed, pick = rng.random(), 0
             while speed > MEALS[pick][0]:
                 speed -= MEALS[pick][0]
@@ -566,8 +569,8 @@ def simulate(*, trial: bool, trial_basal: float = TRIAL_BASAL, profile=PROFILE, 
 
 
 def materialize(store, *, trial: bool, days: int = DAYS, trial_basal: float = TRIAL_BASAL,
-                profile=PROFILE, changes=None, unbolused=(), dropouts=(), boluses: bool = True,
-                basal: bool = True) -> History:
+                profile=PROFILE, changes=None, unbolused=(), unbolused_dinners=(), dropouts=(),
+                boluses: bool = True, basal: bool = True) -> History:
     """Ingest the simulated history into ``store`` as a Tandem Source pull would:
     the profile read at the start (and again after each change the pull reaches),
     then CGM, basal, bolus and pump events. ``days`` stops the pull at the end of
@@ -582,7 +585,8 @@ def materialize(store, *, trial: bool, days: int = DAYS, trial_basal: float = TR
     ``basal=False`` likewise ingests no basal row, and with both a window holds
     readings but no delivery."""
     changes = _changes(trial, trial_basal, profile, changes)
-    history = simulate(trial=trial, profile=profile, changes=changes, unbolused=unbolused)
+    history = simulate(trial=trial, profile=profile, changes=changes, unbolused=unbolused,
+                       unbolused_dinners=unbolused_dinners)
     for day in dropouts:
         lunch = min(row["request_time"] for row in history.bolus if row["carbs"]
                     and _stamp(START + timedelta(days=day, minutes=LUNCH_BLOCK[0])) <= row["request_time"]

@@ -7,15 +7,21 @@ Covers the two halves of the seam:
   (71–75) and un-matched rises do not; and a High that an over-treated low's
   rebound owns in the shared evaluation raises no missed-meal prompt (ADR 448).
 * :func:`pending_prompts` — the answered-match (with anchor tolerance across a
-  recomputation drift), the 7-day expiry (silent drop), and the oldest-first
+  recomputation drift), the one-day reach (silent drop), and the oldest-first
   display cap. All exercised across the seam with plain data.
+* :func:`build_pending_prompts` — on manufactured stores: the reach counted on
+  the data clock, context before the day still deciding a prompt inside it, and
+  an expired prompt keeping its answer (ADR 693).
 """
 
 import unittest
 from datetime import datetime, timedelta
+from unittest import mock
 
 from ciq_autotune.analyzers.classifiers import classify_missed_meal
-from ciq_autotune.analyzers.scenario import Lever, LowPromptAnswer, evaluate
+from ciq_autotune.analyzers.scenario import (
+    Lever, LowPromptAnswer, evaluate, low_prompt_answers,
+)
 from ciq_autotune.events import BolusEvent, CarbEntry, CgmReading, format_t
 from ciq_autotune.pending_prompts import (
     ANCHOR_TOLERANCE,
@@ -24,13 +30,15 @@ from ciq_autotune.pending_prompts import (
     DETECTOR_LOW,
     DETECTOR_MISSED_MEAL,
     DISPLAY_CAP,
-    PROMPT_WINDOW_DAYS,
+    PROMPT_REACH,
     Prompt,
     build_candidates,
     build_pending_prompts,
     carb_logged,
     pending_prompts,
 )
+from ciq_autotune.low_events import build_low_event_windows
+from ciq_autotune.store import Store
 
 
 # --- builders -----------------------------------------------------------------
@@ -57,9 +65,8 @@ def a_missed_meal_rise(day, hh, mm):
     return cgm_series(t0, [110, 110, 110, 130, 160, 195, 230, 255, 270])
 
 
-def prompt(detector, day, hh, mm, key_bg=60.0):
-    """A bare :class:`Prompt` candidate at a fixed instant (for pending_prompts tests)."""
-    at = datetime(2026, 6, day, hh, mm, 0)
+def prompt_at(detector, at, key_bg=60.0):
+    """A bare :class:`Prompt` candidate at ``at`` (for pending_prompts tests)."""
     return Prompt(
         detector=detector,
         anchor_t=at,
@@ -69,6 +76,11 @@ def prompt(detector, day, hh, mm, key_bg=60.0):
         context="c",
         cgm=[],
     )
+
+
+def prompt(detector, day, hh, mm, key_bg=60.0):
+    """A bare :class:`Prompt` candidate on a June day at a fixed time."""
+    return prompt_at(detector, datetime(2026, 6, day, hh, mm, 0), key_bg)
 
 
 def response(detector, anchor_t, answer="no", answered_at=None):
@@ -113,6 +125,30 @@ def a_rebound(nadir, rise_min):
 
 def first_at_or_above(cgm, bg):
     return next(r.t for r in cgm if r.bg >= bg)
+
+
+def flat_until(cgm, end, bg=110):
+    """``cgm`` continued at ``bg`` every five minutes up to and including ``end``."""
+    t = cgm[-1].t + timedelta(minutes=5)
+    out = list(cgm)
+    while t <= end:
+        out.append(CgmReading(t=t, bg=bg, type="EGV"))
+        t += timedelta(minutes=5)
+    return out
+
+
+def store_of(cgm, boluses=()):
+    """An in-memory store holding ``cgm`` and carb-tagged ``boluses`` (their instants)."""
+    store = Store.open(":memory:")
+    store.upsert_cgm([{
+        "EventDateTime": format_t(r.t),
+        "Readings (CGM / BGM)": str(r.bg), "Description": "EGV",
+    } for r in cgm])
+    store.upsert_bolus([{
+        "seq_num": int(t.strftime("%Y%m%d%H%M%S")), "request_time": format_t(t),
+        "description": "Bolus", "completion": "Completed", "insulin": 6.0, "carbs": 45.0,
+    } for t in boluses])
+    return store
 
 
 def detector_times(prompts):
@@ -291,7 +327,7 @@ class IncludeAnsweredTest(unittest.TestCase):
     def test_pending_keep_priority_over_answered_at_cap(self):
         # cap slots go to pending first; only leftover slots hold answered pins.
         pend = [prompt(DETECTOR_LOW, 30, 0, m) for m in range(6)]     # 6 pending
-        ans = [prompt(DETECTOR_MISSED_MEAL, 29, 0, m) for m in range(8)]  # 8 answered
+        ans = [prompt(DETECTOR_MISSED_MEAL, 30, 1, m) for m in range(8)]  # 8 answered
         responses = [response(DETECTOR_MISSED_MEAL, p.anchor_t, "no") for p in ans]
         out = pending_prompts(pend + ans, responses, NOW,
                               include_answered=True, cap=10)
@@ -301,9 +337,7 @@ class IncludeAnsweredTest(unittest.TestCase):
         self.assertEqual(len(out) - n_pending, 4)     # only 4 answered fit
 
     def test_expiry_still_drops_old_answered(self):
-        at = NOW - timedelta(days=PROMPT_WINDOW_DAYS, minutes=1)
-        stale = Prompt(detector=DETECTOR_LOW, anchor_t=at, key_bg=60.0, key_t=at,
-                       question="q", context="c")
+        stale = prompt_at(DETECTOR_LOW, NOW - PROMPT_REACH - timedelta(minutes=1))
         r = response(DETECTOR_LOW, stale.anchor_t, "no")
         self.assertEqual(pending_prompts([stale], [r], NOW, include_answered=True), [])
 
@@ -370,7 +404,7 @@ class AnsweredGraceTest(unittest.TestCase):
         event_now = wall - timedelta(days=5)          # data lags real time
         c = prompt(DETECTOR_LOW, 28, 3, 0)            # 06-28 03:00 — inside event_now's window
         self.assertLess(c.anchor_t, event_now)
-        self.assertGreater(c.anchor_t, event_now - timedelta(days=PROMPT_WINDOW_DAYS))
+        self.assertGreater(c.anchor_t, event_now - PROMPT_REACH)
         fresh = response(DETECTOR_LOW, c.anchor_t, "no", answered_at=wall - timedelta(minutes=1))
         stale = response(DETECTOR_LOW, c.anchor_t, "no", answered_at=wall - timedelta(hours=4))
         [out] = pending_prompts([c], [fresh], event_now, include_answered=True, wall_now=wall)
@@ -383,37 +417,34 @@ class AnsweredGraceTest(unittest.TestCase):
 
 
 class ExpiryAndCapTest(unittest.TestCase):
-    def test_older_than_window_is_dropped_silently(self):
-        at = NOW - timedelta(days=PROMPT_WINDOW_DAYS, minutes=1)
-        stale = Prompt(
-            detector=DETECTOR_LOW, anchor_t=at, key_bg=60.0, key_t=at, question="q", context="c",
-        )
-        fresh = prompt(DETECTOR_LOW, 30, 3, 0)
-        result = pending_prompts([stale, fresh], [], NOW)
-        self.assertEqual([p.anchor_t for p in result], [fresh.anchor_t])
+    def test_open_for_exactly_one_day(self):
+        # ADR 693: closed at the day's edge, and a minute past it is dropped silently.
+        at_edge = prompt_at(DETECTOR_LOW, NOW - PROMPT_REACH)
+        just_over = prompt_at(DETECTOR_LOW, NOW - PROMPT_REACH - timedelta(minutes=1))
+        self.assertEqual(PROMPT_REACH, timedelta(hours=24))
+        result = pending_prompts([just_over, at_edge], [], NOW)
+        self.assertEqual([p.anchor_t for p in result], [at_edge.anchor_t])
 
     def test_oldest_first_ordering(self):
-        a = prompt(DETECTOR_LOW, 28, 8, 0)
-        b = prompt(DETECTOR_LOW, 29, 8, 0)
+        a = prompt(DETECTOR_LOW, 30, 6, 0)
+        b = prompt(DETECTOR_LOW, 30, 7, 0)
         c = prompt(DETECTOR_LOW, 30, 8, 0)
         result = pending_prompts([c, a, b], [], NOW)
         self.assertEqual([p.anchor_t for p in result], [a.anchor_t, b.anchor_t, c.anchor_t])
 
     def test_display_cap_keeps_the_oldest(self):
-        # DISPLAY_CAP+5 prompts spread over the last ~5 days (all inside the window).
-        many = [
-            Prompt(detector=DETECTOR_LOW, anchor_t=at, key_bg=60.0, key_t=at, question="q", context="c")
-            for at in (NOW - timedelta(hours=8 * (i + 1)) for i in range(DISPLAY_CAP + 5))
-        ]
+        # DISPLAY_CAP+5 prompts spread over the last two hours (all inside the day).
+        many = [prompt_at(DETECTOR_LOW, NOW - timedelta(minutes=8 * (i + 1)))
+                for i in range(DISPLAY_CAP + 5)]
         result = pending_prompts(many, [], NOW)
         self.assertEqual(len(result), DISPLAY_CAP)
         # capped to the oldest — the newest extras fall off the end.
         self.assertEqual(result[0].anchor_t, min(p.anchor_t for p in many))
 
     def test_age_days_filled_relative_to_now(self):
-        c = prompt(DETECTOR_LOW, 28, 12, 0)
+        c = prompt(DETECTOR_LOW, 30, 0, 0)
         [out] = pending_prompts([c], [], NOW)
-        self.assertAlmostEqual(out.age_days, 2.0, places=2)
+        self.assertAlmostEqual(out.age_days, 0.5, places=2)
 
 
 # --- pending_prompts: manual-carb coverage (#166 / ADR 0011) ------------------
@@ -576,6 +607,85 @@ class OwnedHighStoreTest(unittest.TestCase):
                                          answer="no")
             self.assertNotIn(DETECTOR_MISSED_MEAL,
                              [p.detector for p in build_pending_prompts(store)])
+        finally:
+            store.close()
+
+
+class OneDayReachStoreTest(unittest.TestCase):
+    """The queue asks for one day on the data clock, derived from seven (ADR 693)."""
+
+    def test_context_before_the_day_still_decides_a_prompt_inside_it(self):
+        # An over-treated low bottoms just over a day before the newest reading and
+        # rebounds, with no bolus, into a High inside the last day: its low owns that
+        # High, so neither is asked about. Read from the day alone, the low five
+        # minutes over would re-anchor on its climb, and the High after the low
+        # fifteen minutes over would be asked about.
+        cgm = a_rebound(55, 120)
+        for over in (5, 15):
+            with self.subTest(minutes_over=over):
+                newest = REBOUND_NADIR_T + PROMPT_REACH + timedelta(minutes=over)
+                self.assertGreater(first_at_or_above(cgm, 250), newest - PROMPT_REACH)
+                store = store_of(flat_until(cgm, newest, bg=144))
+                try:
+                    self.assertEqual(build_pending_prompts(store), [])
+                finally:
+                    store.close()
+
+    def test_a_bolus_just_before_the_day_still_covers_a_rise_inside_it(self):
+        # A meal-shaped rise inside the last day whose carb bolus sits ten minutes
+        # before the day's edge is that meal's digestion, not a missed meal.
+        newest = datetime(2026, 6, 30, 12, 0, 0)
+        cutoff = newest - PROMPT_REACH
+        cgm = flat_until(cgm_legs(cutoff - timedelta(hours=6), 110, (400, 110),
+                                  (60, 270), (60, 180)), newest)
+        onset = first_at_or_above(cgm, 250)
+        self.assertGreater(onset, cutoff)
+        self.assertTrue(classify_missed_meal(onset, cgm).matched)
+        store = store_of(cgm, boluses=[cutoff - timedelta(minutes=10)])
+        try:
+            self.assertEqual(build_pending_prompts(store), [])
+        finally:
+            store.close()
+
+    def test_reach_counts_on_the_data_clock(self):
+        # The newest reading lags the wall clock by five days; a low twelve hours
+        # before that reading is still asked about.
+        wall = datetime(2026, 7, 5, 9, 0, 0)
+        newest = wall - timedelta(days=5)
+        dip = a_low_dip(29, 20, 45)
+        nadir = min(dip, key=lambda r: r.bg).t
+        self.assertEqual(newest - nadir, timedelta(hours=12))
+        store = store_of(flat_until(dip, newest))
+        try:
+            with mock.patch("ciq_autotune.pending_prompts.wall_clock_now", return_value=wall):
+                self.assertEqual(detector_times(build_pending_prompts(store)),
+                                 [(DETECTOR_LOW, nadir)])
+        finally:
+            store.close()
+
+    def test_an_expired_prompt_keeps_its_answer(self):
+        # A low answered `carbs` 30 hours before the newest reading leaves the queue;
+        # its answer and its carb entry stay, and every reader still reads them.
+        dip = a_low_dip(29, 5, 45)
+        nadir = min(dip, key=lambda r: r.bg).t
+        newest = nadir + timedelta(hours=30)
+        store = store_of(flat_until(dip, newest))
+        try:
+            store.record_carb_entry_with_response(
+                CarbEntry(t=nadir, grams=15.0, certainty="exact", source="low-prompt"),
+                detector=DETECTOR_LOW, anchor_t=nadir,
+                answered_at=nadir + timedelta(minutes=10))
+            self.assertEqual(build_pending_prompts(store), [])
+            [row] = store.prompt_responses()
+            self.assertEqual((row["detector"], row["anchor_t"], row["answer"]),
+                             (DETECTOR_LOW, format_t(nadir), "carbs"))
+            [entry] = store.carb_entries()
+            self.assertEqual((entry.t, entry.source, entry.grams), (nadir, "low-prompt", 15.0))
+            [answer] = low_prompt_answers(store, newest - timedelta(days=7), newest)
+            self.assertEqual((answer.anchor_t, answer.answer, answer.carb_grams),
+                             (nadir, "carbs", 15.0))
+            self.assertEqual(
+                build_low_event_windows(store)["14"]["answers"]["confirmed_rescue"], 1)
         finally:
             store.close()
 

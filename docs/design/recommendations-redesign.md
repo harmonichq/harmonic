@@ -1832,11 +1832,12 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
     Overview's switch and date span name, and it carries no control.
   - **Carbs eaten** is one count: the Yes answers plus the Lows a hand-logged
     Carb log entry covers (`answers.confirmed_rescue + carb_logged_lows`),
-    traced to both served fields. The sum counts distinct Lows, none twice:
-    `pending_prompts.carb_logged` returns only the Low anchors with no stored
-    answer (an anchor with both is the answer's, never counted there), so no
-    Low is in both terms. No carbs is the No answers, Not sure the Not sure
-    answers.
+    traced to both served fields: the Yes answers whose Low falls in the
+    window, plus the window's Lows the Carb log covers that have no answer.
+    It counts answers and covered Lows, not matched Lows: an answer is held
+    by the time its Low had when it was answered, so a Low a later sync moves
+    can sit in both terms. No carbs is the No answers in the window, Not sure
+    the Not sure answers, likewise answers, not Lows.
   - **The change** is a Delta, fewer Lows the good way: a falling count
     green and a rising one red, as Below 70's change is (the Delta table's
     Lows down). It is drawn only when every day of the previous window holds
@@ -1853,7 +1854,10 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
     data ("No data" under the title, `wearer-unsynced`); not yet read (its
     skeleton, its own rows at their populated height). Stale is the screen's
     (piece 4). Each is a story at the phone's 390 px and at the desktop's
-    357 px card.
+    357 px card. Two cases no fixture serves follow from the same rule, the
+    Delta's (§4.2), and get no store of their own: equal counts above zero
+    draw no arrow in neutral ink, as no Lows' 0 against 0 does; a previous
+    count of 0 against Lows above zero draws ▲ and the count, red.
   - **Placement**: the first card of the insulin row, before the Insulin
     summary and the Bolus review. On desktop from a 1120 px viewport, three
     across, each a third of the Overview's body: 357 px from 1272 px up,
@@ -1865,8 +1869,11 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
     daily boluses" from 293 px (1080). So from 768 to 1119 px the card spans
     the row, above the Insulin summary and the Bolus review, which keep
     today's halves (296 px at 768); nothing wraps there, measured at 768,
-    800, 896, 1024 and 1116. On the phone it is stacked, directly above the
-    Insulin summary. Nothing above the row moves. Drawn on today's Overview
+    800, 896, 1024 and 1116. Three across, the three cards are one height,
+    the row as tall as its tallest card's content (the Bolus review's); from
+    768 to 1119 px the card is as tall as its own content and the two insulin
+    cards one height with each other, as today. On the phone it is stacked,
+    directly above the Insulin summary. Nothing above the row moves. Drawn on today's Overview
     as a mock until piece 4 builds it on the screen
     (`PlacementMockDesktop`, `PlacementMockTablet`, `PlacementMockPhone`).
   - **Words.** "Low events", "Carbs eaten", "No carbs", "Pre-empted lows"
@@ -1875,9 +1882,9 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
     answer already, and Lows the plain plural of the Low row below. The rows
     piece 4 adds to §1.5 with the card on the Overview, in this wording:
     **Low**, glucose at or under 70 mg/dL, counted once at its lowest
-    reading; **Carbs eaten**, the Lows you answered Yes for or logged carbs
-    for on the Carb log, each counted once; **No carbs**, the Lows you
-    answered No for; **Pre-empted low**, a low a Carb log entry stopped before
+    reading; **Carbs eaten**, your Yes answers for the window's Lows, plus
+    its Lows you logged carbs for on the Carb log and did not answer; **No
+    carbs**, your No answers for the window's Lows; **Pre-empted low**, a low a Carb log entry stopped before
     glucose reached 70, counted apart from the Lows; **Carb log days**, the
     days of the window the Carb log was recording, so a Low on any other day
     is unknown.
@@ -1887,7 +1894,16 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
     data and skeleton; no change drawn against a null or partly recorded
     previous window; Pre-empted lows apart from the Lows; Carbs eaten one
     count; and the Overview's Stale drawing its last answer under Unavailable
-    and Retry.
+    and Retry. Two items of that list are amended by the operator's vote a
+    (2026-12-10), not removed: "the insulin row's two cards one height with
+    each other, the row as tall as its taller card's content" reads "the
+    insulin row's three cards one height with each other from a 1120 px
+    viewport, the row as tall as its tallest card's content; from 768 to
+    1119 px the Low events card across the row above, at its own content's
+    height, and the two insulin cards one height with each other"; and "the
+    phone's one column in proportion, Meal size then Insulin summary then
+    Bolus review" reads "the phone's one column in proportion, Meal size then
+    Low events then Insulin summary then Bolus review".
   - **The operator's votes**, 2026-12-10, applied; the variants not chosen
     and their stories are deleted:
     - **a. Placement**: the insulin row, three across, the card first:
@@ -2242,11 +2258,14 @@ unless noted. Loading is a skeleton of the component's own shape.
       `basal.units, share`, `bolus.units, share`, `boluses.count`,
       `boluses.manual.count, share`, `boluses.control_iq.count, share`,
       `carbs.grams`, read from `/api/explore/insulin?days=N`.
-    - Desktop: below Meal size, half the Overview's row beside the
-      BolusReviewCard, at its height; the row is its own, as tall as the
-      taller card's content, and stretches no row above it (§2.5,
-      2026-10-26 #634).
-    - Phone: below Meal size, before the BolusReviewCard.
+    - Desktop: below Meal size, in the insulin row after the LowEventsCard
+      and before the BolusReviewCard: from a 1120 px viewport a third of the
+      row, three across, all three at one height, the row as tall as its
+      tallest card's content; from 768 to 1119 px half the row beside the
+      BolusReviewCard, at its height, under the LowEventsCard across the row.
+      The row is its own and stretches no row above it (§2.5, 2026-10-26
+      #634; amended by the operator's vote a, §2.5 2026-12-10).
+    - Phone: below the LowEventsCard, before the BolusReviewCard.
 30. **BolusReviewCard** (§2.5, 2026-10-25, locked 2026-10-26): the selected
     window's bolus units as daily averages, titled "Bolus review (daily
     average)" on one line, the title the operator's request named (Tandem
@@ -2261,9 +2280,10 @@ unless noted. Loading is a skeleton of the component's own shape.
       override, control_iq` and `by_method.standard, extended, quick,
       control_iq`, each `units, share`, read from
       `/api/explore/insulin?days=N`.
-    - Desktop: below Meal size, half the Overview's row beside the
-      InsulinSummaryCard, at its height, in the row the InsulinSummaryCard
-      sets out (§2.5, 2026-10-26 #634).
+    - Desktop: the insulin row's last card, after the InsulinSummaryCard,
+      at its height, in the row the InsulinSummaryCard sets out: a third of
+      the row from a 1120 px viewport, half of it from 768 to 1119 px (§2.5,
+      2026-10-26 #634; amended by the operator's vote a, §2.5 2026-12-10).
     - Phone: below the InsulinSummaryCard, the Overview's last card.
 31. **LowEventsCard** (§2.5, 2026-12-10, voted, not yet locked): the
     selected window's Lows and what was eaten for them, as counts, titled
@@ -2280,12 +2300,14 @@ unless noted. Loading is a skeleton of the component's own shape.
       reading_days, data_days`, `answers.confirmed_rescue, explicit_no,
       not_sure`, `carb_logged_lows`, `preempted_lows`, `observed_days`, read
       from `/api/explore/low-events?days=N`. Carbs eaten is
-      `answers.confirmed_rescue + carb_logged_lows`, distinct Lows (§2.5);
+      `answers.confirmed_rescue + carb_logged_lows`, answers and covered
+      Lows, not matched Lows (§2.5);
       the change is `lows − previous.lows` as printed.
     - Desktop: the first card of the insulin row, before the
       InsulinSummaryCard and the BolusReviewCard: three across from a
-      1120 px viewport (357 px from 1272 px up); from 768 to 1119 px across
-      the row, above the two insulin cards.
+      1120 px viewport (357 px from 1272 px up), at the row's one height;
+      from 768 to 1119 px across the row, above the two insulin cards, at its
+      own content's height.
     - Phone: directly above the InsulinSummaryCard.
 
 **Changes**

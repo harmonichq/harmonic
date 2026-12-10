@@ -386,11 +386,11 @@ export type LowEventsData = {
   /** Against the previous window of the same length, only when every one of
    *  its days holds readings: none against a null or partly recorded count. */
   change: Change | null;
-  /** Carbs eaten: the Yes answers plus the Lows a hand-logged Carb log entry
-   *  covers. Distinct Lows, so the sum counts none twice: a Low with a stored
-   *  answer is never carb-logged (`pending_prompts.carb_logged`). */
+  /** Carbs eaten: the Yes answers in the window plus the window's Lows a
+   *  hand-logged Carb log entry covers that have no answer. Answers and
+   *  covered Lows, not matched Lows (§2.5 2026-12-10). */
   carbs: Sourced<number>;
-  /** The other answer tallies: No and Not sure. */
+  /** The other answer tallies, answers in the window: No and Not sure. */
   no: Sourced<number>;
   notSure: Sourced<number>;
   /** Pre-empted lows: never printed, so never among the Lows. */

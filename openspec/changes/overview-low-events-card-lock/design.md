@@ -88,8 +88,10 @@ its Low count").
 of the nadir with no stored answer, the prompt queue's own coverage rule (ADR
 0011). Hand-logging is the wearer's usual way of treating a low, and such a Low
 reaches no prompt, so without this count a treated Low would sit under no
-tally. A stored answer takes precedence, so no Low is in both this count and a
-tally. The card must show it, as a count.
+tally. A stored answer matching the Low (within the 10-minute anchor
+tolerance) takes precedence, so it is left out of this count; but the tallies
+count answers by the anchor they were given, so a Low a later sync moves past
+that tolerance can sit in both. The card must show it, as a count.
 
 ## What the precedent did, step by step
 

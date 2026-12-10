@@ -9,7 +9,7 @@
 
 ## 2. The engine's seams and the read
 
-- [x] 2.1 `ciq_autotune/pending_prompts.py`: `_matching_answer` and `_is_covered` take the detector and anchor instant in place of a `Prompt`, `pending_prompts()` passes its candidate's; the one new public `carb_logged(anchors, *, responses, carb_entries, detector="low")` built from `_answered_index`, `_matching_answer`, `_manual_carb_times` and `_is_covered`; no second copy of either rule
+- [x] 2.1 `ciq_autotune/pending_prompts.py`: `_matching_answer` and `_is_covered` take the detector and anchor instant in place of a `Prompt`, `pending_prompts()` passes its candidate's; the one new public `carb_logged(anchors, *, responses, carb_entries)`, low answers only, built from `_answered_index`, `_matching_answer`, `_manual_carb_times` and `_is_covered`; no second copy of either rule
 - [x] 2.2 `ciq_autotune/false_low.py` (proposed for the operator's approval, ADR 692): `excursion_span` collects readings at or under `gate_low_mgdl`; nothing else changes. If declined: leave it, narrow the spec and record the accepted failure (ADR 692)
 - [x] 2.3 `ciq_autotune/api.py`: `/api/explore/low-events?days=N` through `fixed(("low-events",), "low-events-v1", build_low_event_windows)`, projecting the window; 400 off `TIME_OF_DAY_DAYS`
 - [x] 2.4 `"low-events"` in `_RECORDED_DATA_RESULTS` and in `_LIGHTEST` after `"insulin"`, and its roster entry, labelled `"low-events"`, after the insulin entry; the roster docstring and AGENTS.md's roster paragraphs are piece 3's (ADR 692)

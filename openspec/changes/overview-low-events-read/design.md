@@ -116,7 +116,10 @@ def low_nadirs(store: Store, start: datetime | None = None,
 
 `build_low_event_windows` derives every Low count, the window's and the previous
 window's, and the nadirs the carb-log coverage checks, from one unbounded call,
-`low_nadirs(store)`. Nothing else in the module turns readings into Lows.
+`low_nadirs(store)`. Nothing else in the module turns readings into Lows. The
+builder also drops false lows from its own read of the CGM, once, for the
+Pre-empted lows' printed-low check; that series is never anchored. A test that
+patches `low_nadirs` proves the card's count moves with it.
 
 A second caller is real, so this is no speculative seam. The sibling piece that
 aligns the Days tab's per-day low marks
@@ -196,7 +199,7 @@ through `/api/explore/low-events`, which no longer counts that Low.
 through `false_low_span_records` → `excursion_span` (by an unfiltered grep of
 the tree; no frontend module computes a span). Only a store holding a
 `false-low` answer whose flagged run contains a reading of exactly 70 moves.
-Two effects:
+Three effects:
 
 - **A flagged run with its nadir at exactly 70** goes from no span to its whole
   excursion, drop onset to rejoin. Probe: a run 72, 70, 70, 72 flagged at its
@@ -205,6 +208,18 @@ Two effects:
   through that reading, so the drop-onset walk starts one reading earlier and
   the span can open earlier. A 70 at its end does not move the end, which comes
   from the nadir's rebound.
+- **A reading of exactly 70 between two parts under 70 of one flagged Low** now
+  joins them. Before, the run grew only through readings under 70, so a flag at
+  62 on 65, 68, 70, 66, 62 found the run 66, 62, and the drop-onset walk stopped
+  at the 70: the span dropped 70 to the rebound, and 65 and 68 stayed. The harm
+  layer groups readings under 70 by time gap alone (harm.py:121-135), so it
+  still read 65 and 68 as a printed low. After, the run is 65 to 62 and the
+  whole excursion drops, so that printed low goes. **This can remove a printed
+  low the harm layer attributed to a setting** (its basal, I:C or ISF arm,
+  harm.py `HarmArm`), for a run the wearer flagged as not real. That is the flag's
+  intent: the wearer said the whole excursion was not real.
+  `tests/test_false_low.py` pins it through `false_low_spans`, `drop_readings`
+  and `find_printed_lows`.
 
 What moves for each consumer, in such a store:
 
@@ -213,7 +228,7 @@ What moves for each consumer, in such a store:
 | Scenario engine (analyzers/scenario/engine.py:549-553) | Patterns, the Queue's findings, habits | the Low leaves the LOW population; its rebound no longer reads as a High |
 | Day findings (analyzers/scenario/model_view.py:338-339) | Day chart marks | the Low's finding goes |
 | Timeline (timeline.py:234) | Day chart | the excursion is greyed, its readings kept |
-| Analysis (analyze.py:182) | basal, carb ratio, harm layer | the excursion's readings leave clean windows; harm printed lows are `< 70` and unchanged |
+| Analysis (analyze.py:182) | basal, carb ratio, harm layer | the excursion's readings leave clean windows; a printed low left by the part of a flagged run before a 70 goes with the run |
 | Outcomes (outcomes.py:416), outcomes trend (outcomes_trend.py:866) | metrics, clean rates | the readings leave TIR, mean and the tallies |
 | Time of day (explore_time_of_day.py:65), Meal size (meal_size.py:82), exposures (explore_exposures.py:139-140) | Overview profiles, Meal size, exposures | the readings leave those series |
 | Case files (finding_case_file.py:501-502, 520-521) | the Queue's case files | the readings leave the judged CGM |
@@ -278,8 +293,8 @@ answer removes its Low" to "a flagged run that reaches under 70".
   - **The interface.** The rule is reused, not restated. `pending_prompts.py`
     gains one public function:
     `carb_logged(anchors: Sequence[datetime], *, responses: Sequence[dict],
-    carb_entries: Sequence[CarbEntry], detector: str = "low") -> list[datetime]`.
-    It returns the anchors that no stored answer matches within
+    carb_entries: Sequence[CarbEntry]) -> list[datetime]`.
+    It returns the anchors that no stored low-prompt answer matches within
     `ANCHOR_TOLERANCE` and that a manual entry covers. It is built from the
     module's own `_answered_index`, `_matching_answer`, `_manual_carb_times` and
     `_is_covered` (pending_prompts.py:262-320). `_matching_answer` and

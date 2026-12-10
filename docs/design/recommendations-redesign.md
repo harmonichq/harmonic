@@ -1809,8 +1809,8 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
        window the Overview shows, and compares the count with the window of
        the same length before it.
     2. What was eaten for the Lows, as counts only: Carbs eaten, No carbs and
-       Not sure; and the days the Carb log watched of the window's days. No
-       rescue rate, no coverage percentage, no denominator over rescues, no
+       Not sure; unknown ("–") where the Carb log watched no day of the
+       window. No rescue rate, no coverage percentage, no denominator over rescues, no
        "nothing logged" remainder, no per-low list, and no word that reads an
        unlogged Low as untreated.
     3. Pre-empted lows print as a count of their own, never as a part of the
@@ -1822,13 +1822,12 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
     6. Today's layout: the card goes on the Overview as it is, in the insulin
        row; the restructure is separate work (#694). Every item on the
        2026-10-26 #634 must-survive list stays.
-  - **The card**, titled "Low events" (#692's own words). Three blocks, each a
-    headline row with its counts, every row label, value and change: **Lows**,
-    its count at the title size with its change against the previous window
-    as a Delta, and beneath it **Carbs eaten**, **No carbs** and **Not
-    sure**; **Pre-empted lows**, its count at the title size, under a rule;
-    and **Carb log days**, the observed days "of" the window's days, under a
-    rule. Neutral ink but the Delta. It never prints its window, which the
+  - **The card**, titled "Low events" (#692's own words). Two blocks, each a
+    headline row, every row label, value and change: **Lows**, its count at
+    the title size with its change against the previous window as a Delta,
+    and beneath it **Carbs eaten**, **No carbs** and **Not sure**; and
+    **Pre-empted lows**, its count at the title size, under a rule, the
+    card's last row. Neutral ink but the Delta. It never prints its window, which the
     Overview's switch and date span name, and it carries no control.
   - **Carbs eaten** is one count: the Yes answers plus the Lows a hand-logged
     Carb log entry covers (`answers.confirmed_rescue + carb_logged_lows`),
@@ -1838,6 +1837,14 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
     by the time its Low had when it was answered, so a Low a later sync moves
     can sit in both terms. No carbs is the No answers in the window, Not sure
     the Not sure answers, likewise answers, not Lows.
+  - **A window the Carb log never watched** (a display rule this lock owns):
+    where `observed_days` is 0, Carbs eaten, No carbs, Not sure and
+    Pre-empted lows each print "–", the library's mark for a value it cannot
+    state (as the insulin cards' and Meal size's), not their served 0s. Every
+    one of them is counted from the Carb log or the Prompt answers, so with
+    neither watching, a 0 would read as no carbs eaten when the card cannot
+    know. Lows still print, from the readings. A window the log watched in
+    part (`observed_days` above 0) prints the four as served.
   - **The change** is a Delta, fewer Lows the good way: a falling count
     green and a rising one red, as Below 70's change is (the Delta table's
     Lows down). It is drawn only when every day of the previous window holds
@@ -1847,7 +1854,8 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
     count null) likewise, and no 0.
   - **States.** Populated (`wearer-rescue-log`, 14 d, its Lows rising, red);
     falling (`wearer-rescue-log`, 30 d, green); not watched (`wearer`, 30 d:
-    every tally 0 and Carb log days 0 as served, no word for the rest);
+    no observed day, its Lows and change drawn and the four Carb log rows
+    "–"; no word for the rest);
     previous partly recorded (`wearer-focus-maturing`, 30 d: 27 of 30 days
     with readings, no change); no previous Lows (`wearer-first-days`, 14 d);
     no Lows (`wearer-no-lows`, 14 d: 0, and a change of 0 with no arrow); no
@@ -1876,24 +1884,24 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
     directly above the Insulin summary. Nothing above the row moves. Drawn on today's Overview
     as a mock until piece 4 builds it on the screen
     (`PlacementMockDesktop`, `PlacementMockTablet`, `PlacementMockPhone`).
-  - **Words.** "Low events", "Carbs eaten", "No carbs", "Pre-empted lows"
-    and "Carb log days" are admitted to the library card ahead of their §1.5
+  - **Words.** "Low events", "Carbs eaten", "No carbs" and "Pre-empted
+    lows" are admitted to the library card ahead of their §1.5
     rows, as the insulin cards' words were (2026-10-25); Not sure is §1.5's
     answer already, and Lows the plain plural of the Low row below. The rows
     piece 4 adds to §1.5 with the card on the Overview, in this wording:
     **Low**, glucose at or under 70 mg/dL, counted once at its lowest
     reading; **Carbs eaten**, your Yes answers for the window's Lows, plus
     its Lows you logged carbs for on the Carb log and did not answer; **No
-    carbs**, your No answers for the window's Lows; **Pre-empted low**, a low a Carb log entry stopped before
-    glucose reached 70, counted apart from the Lows; **Carb log days**, the
-    days of the window the Carb log was recording, so a Low on any other day
-    is unknown.
+    carbs**, your No answers for the window's Lows; **Pre-empted low**, a low
+    a Carb log entry stopped before glucose reached 70, counted apart from
+    the Lows.
   - **Must survive**, added by piece 4 to the 2026-10-26 #634 list, removing
     none: the card follows the 14 / 30 / 90 d switch with the basal estimate,
     Meal size and the insulin cards; it is first in the insulin row; its No
     data and skeleton; no change drawn against a null or partly recorded
     previous window; Pre-empted lows apart from the Lows; Carbs eaten one
-    count; and the Overview's Stale drawing its last answer under Unavailable
+    count; "–", never 0, for the Carb log's four counts in a window it never
+    watched; and the Overview's Stale drawing its last answer under Unavailable
     and Retry. Two items of that list are amended by the operator's vote a
     (2026-12-10), not removed: "the insulin row's two cards one height with
     each other, the row as tall as its taller card's content" reads "the
@@ -1912,13 +1920,18 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
       above is this session's, by measurement, for him to confirm at the
       replay.
     - **b. Labels**: "Spelled out", the recorded set (Carbs eaten, No carbs,
-      Not sure, Carb log days), not the Prompt's answer words.
+      Not sure), not the Prompt's answer words.
     - **c. Direction**: "green and red": fewer Lows drawn as good, as Below
       70 is.
     - **d. Carb-logged Lows**: "they should combine to one carbs count": one
       Carbs eaten row, the Yes answers plus the carb-logged Lows.
     - **e. A partly recorded previous window**: "no change arrow on that": no
       arrow and no previous count; a null previous window likewise.
+    - **The Carb log days row**: "Drop the row". It counted days since the
+      Carb log's first-ever entry, not days he logged, so once the log is
+      older than the window it reads N of N for good and says nothing. The
+      card's last block is Pre-empted lows; a window the log never watched
+      prints "–" for its counts (above).
 
 ### 2.6 Deferred (not cut)
 Not built in the current screens. The engine still serves what each needs, and
@@ -2287,19 +2300,20 @@ unless noted. Loading is a skeleton of the component's own shape.
     - Phone: below the InsulinSummaryCard, the Overview's last card.
 31. **LowEventsCard** (§2.5, 2026-12-10, voted, not yet locked): the
     selected window's Lows and what was eaten for them, as counts, titled
-    "Low events". Three blocks, every row label, value and change: Lows at
+    "Low events". Two blocks, every row label, value and change: Lows at
     the §4.1 title size with its Delta against the previous window (fewer
     green, more red), and Carbs eaten, No carbs and Not sure beneath at body
-    size; Pre-empted lows at the title size; Carb log days, "n of N" days.
-    Neutral ink but the Delta. Nothing to act on.
-    - States: populated (Lows rising); Lows falling; not watched (every
-      tally and Carb log days 0); a previous window partly recorded, or with
+    size; Pre-empted lows at the title size, the last row. Neutral ink but
+    the Delta. Nothing to act on.
+    - States: populated (Lows rising); Lows falling; not watched (no
+      observed day: the four Carb log counts "–"); a previous window partly recorded, or with
       no Low count (no change, no previous count); no Lows (0); no data ("No
       data"); not yet read (its skeleton).
-    - Fields: `low_events.window.data_days`, `lows`, `previous.lows,
-      reading_days, data_days`, `answers.confirmed_rescue, explicit_no,
-      not_sure`, `carb_logged_lows`, `preempted_lows`, `observed_days`, read
-      from `/api/explore/low-events?days=N`. Carbs eaten is
+    - Fields: `low_events.window`, `lows`, `previous.lows, reading_days,
+      data_days`, `answers.confirmed_rescue, explicit_no, not_sure`,
+      `carb_logged_lows`, `preempted_lows`, and `observed_days`, never
+      printed, only whether it is 0; read from
+      `/api/explore/low-events?days=N`. Carbs eaten is
       `answers.confirmed_rescue + carb_logged_lows`, answers and covered
       Lows, not matched Lows (§2.5);
       the change is `lows − previous.lows` as printed.

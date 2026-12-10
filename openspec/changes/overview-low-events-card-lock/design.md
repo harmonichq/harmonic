@@ -65,19 +65,18 @@ shape"):
 |---|---|
 | `window` null | "No data" under the title, no number |
 | `window.start`, `window.end` | No consumer. The card prints no window, as the insulin cards print none; the Overview's switch and date line name it |
-| `window.data_days` | The days in the window, in "observed days of days in the window" |
+| `window.data_days` | No consumer since Connor's "Drop the row" (2026-12-10): the Carb log days row that printed it is gone |
 | `lows` | The Low count |
 | `previous.lows` | The change, `lows − previous.lows` between the printed counts, when the previous window is fully recorded; null draws no change |
 | `previous.reading_days`, `previous.data_days` | Whether the previous window is fully recorded (`reading_days` equal to `data_days`), partly recorded, or holds no reading |
 | `previous.start`, `previous.end` | No consumer, for the same reason as the window's bounds |
 | `answers.confirmed_rescue`, `answers.explicit_no`, `answers.not_sure` | The three answer tallies |
 | `carb_logged_lows` | The Lows a hand-logged Carb log entry covers, summed with `answers.confirmed_rescue` as Carbs eaten (Connor's vote d, 2026-12-10) |
-| `observed_days` | The observed days |
+| `observed_days` | Never printed ("Drop the row", 2026-12-10): when 0, the Carb log watched no day of the window, and Carbs eaten, No carbs, Not sure and Pre-empted lows print "–", not 0 |
 | `preempted_lows` | The Pre-empted low count, apart from the Low count |
 
 Every number the lock expects has a producer above: the Low count, its change,
-the three tallies, the carb-logged count, the observed days and the days in the
-window, and the Pre-empted low count. The previous window's reading days print
+Carbs eaten, the No and Not sure tallies, and the Pre-empted low count. The previous window's reading days print
 nowhere: Connor chose no change and no previous count for a partly recorded
 window (vote e, 2026-12-10). Only the Low count carries a
 change: the read serves no tallies, carb-logged count, coverage or Pre-empted
@@ -162,13 +161,15 @@ width its placement sets. Each names the store that serves it.
 
 - **Populated**: `wearer-rescue-log` at 14 days, where piece 2's guard holds
   every count above zero and `0 < observed_days < window.data_days`. Its play
-  traces the Low count, the change, the three tallies, the carb-logged count,
-  the observed days of the days in the window and the Pre-empted lows.
+  traces the Low count, the change, Carbs eaten, the No and Not sure tallies
+  and the Pre-empted lows.
 - **Not watched**: `wearer` at 30 days. It has Lows and a fully recorded
   previous window, but every tally, the carb-logged count, the observed days and
   the Pre-empted lows are 0, because the generator stamps the person's writes
-  after every window ends. Its play asserts 0 observed days, the zero tallies
-  as served, and no word that names a Low as untreated.
+  after every window ends. Its play asserts the Lows and change as served, "–"
+  and no number for Carbs eaten, No carbs, Not sure and Pre-empted lows (a
+  window the Carb log never watched, the lock's rule since "Drop the row",
+  2026-12-10), and no word that names a Low as untreated.
 - **Previous partly recorded**: a store whose previous window has
   `0 < previous.reading_days < previous.data_days`. None of piece 2's four
   stores serves it. Theory, from the stores' lengths: `wearer-focus-maturing`
@@ -210,8 +211,7 @@ it adds, and never redefines it.
 - **(d)** At most one primary. The card has none.
 - **(e)** Every visible number sits in a `[data-source]` naming its fixture
   field, or a formula over fields in its `data-format`, and equals it as
-  printed. The change traces as `lows − previous.lows`; the coverage line as
-  `observed_days` and `window.data_days`; Carbs eaten, the sum Connor chose
+  printed. The change traces as `lows − previous.lows`; Carbs eaten, the sum Connor chose
   (vote d, 2026-12-10), as `answers.confirmed_rescue + carb_logged_lows`
   (`frontend/ui/provenance.js:70-95`).
 - **(f)** Nothing scrolls inside the card.

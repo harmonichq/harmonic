@@ -7,8 +7,9 @@ served low events answer (`/api/explore/low-events?days=N`), the window's Low
 count and its change against the previous window of the same length, fewer
 Lows drawn as the good way; one count of the confirmed rescue tally and the
 Lows a hand-logged Carb log entry covers, summed; the explicit no and not sure
-tallies; the Observed rescue coverage as observed days of the window's days;
-and the window's Pre-empted lows as a count apart from the Low count. Every
+tallies; and the window's Pre-empted lows as a count apart from the Low count.
+Where the window's observed days are 0, it SHALL print "–" and no number in
+place of the summed count, the two tallies and the Pre-empted lows. Every
 number the card prints SHALL be a field of that answer, or a sum or difference
 of its fields. The card SHALL print no rate,
 no percentage, no number divided by a rescue or answer count, no remainder of
@@ -39,8 +40,9 @@ A null window SHALL show "No data". The card SHALL carry no control.
 - **GIVEN** the served answer for `wearer` at 30 days, with Lows and 0 observed
   days
 - **WHEN** the card renders
-- **THEN** it prints 0 observed days and the served tallies, and no word on it
-  names a Low as untreated
+- **THEN** it prints the Low count, and "–" with no number for the summed
+  count, the two tallies and the Pre-empted lows; no 0 stands for them, and
+  no word on it names a Low as untreated
 
 #### Scenario: A previous window with no Low count
 

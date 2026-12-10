@@ -271,8 +271,7 @@ OVERVIEW_LABELS = ("vs", "Insulin summary", "Average daily insulin", "Basal",
                    "Average daily boluses", "Control-IQ", "Average daily carbs", "g",
                    "Bolus review (daily average)", "Type", "Correction",
                    "Delivery method",
-                   "Low events", "Carbs eaten", "No carbs", "Pre-empted lows",
-                   "Carb log days")
+                   "Low events", "Carbs eaten", "No carbs", "Pre-empted lows")
 CARB_RATIO_CASE = "basal-and-carb-ratio-lower"
 # A standalone habit (ADR 528): the QA case whose two rises its missed-meal habit
 # claims, and the wearer's lunch never bolused for on every weekday (the wearer's

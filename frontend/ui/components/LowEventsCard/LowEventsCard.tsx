@@ -1,16 +1,16 @@
 // LowEventsCard (§4.2 entry 31, §2.5 2026-12-10, ADR 692): the selected
 // window's Lows and how they were answered, read from
-// `/api/explore/low-events?days=N`, counts only. Titled "Low events". Three
-// blocks, each a headline row and its counts: Lows, with its change against
-// the previous window and beneath it Carbs eaten (the Yes answers and the
-// Carb log's Lows, one count), No carbs and Not sure; Pre-empted lows, a count
-// of its own, never among the Lows; and Carb log days, the days the Carb log
-// watched of the window's days. The change is a Delta, fewer Lows the good
-// way, drawn only against a previous window whose every day holds readings.
-// No rate, no percentage and no remainder of Lows with no record: a Low nobody
-// answered is unknown, and the card names nothing for it. Like the other
-// Overview cards it never prints its window. A window with no reading says
-// "No data"; one not read yet is its skeleton, in its own rows' shape.
+// `/api/explore/low-events?days=N`, counts only. Titled "Low events". Two
+// blocks, each a headline row: Lows, with its change against the previous
+// window and beneath it Carbs eaten (the Yes answers and the Carb log's Lows,
+// one count), No carbs and Not sure; and Pre-empted lows, a count of its own,
+// never among the Lows. The change is a Delta, fewer Lows the good way, drawn
+// only against a previous window whose every day holds readings. No rate, no
+// percentage and no remainder of Lows with no record: a Low nobody answered is
+// unknown, and the card names nothing for it. Where the Carb log watched no
+// day of the window, every count it feeds prints "–", never a 0. Like the
+// other Overview cards it never prints its window. A window with no reading
+// says "No data"; one not read yet is its skeleton, in its own rows' shape.
 // Nothing to act on.
 import { Fragment } from 'react';
 import type { Sourced } from '../../answers';
@@ -23,11 +23,11 @@ import './LowEventsCard.css';
 
 /** One table row: a block's headline at the title size, or a count at body
  *  size; `opens` a block after the first, under a rule; `change` the
- *  headline's, where one is drawn; `of` the whole a count is part of
- *  ("13 of 14"). */
+ *  headline's, where one is drawn. A null value is one the card cannot know,
+ *  printed "–". */
 type LowEventsLine = {
-  kind: 'headline' | 'count'; label: string; value: Sourced<number>;
-  opens?: boolean; change?: Change | null; of?: Sourced<number>;
+  kind: 'headline' | 'count'; label: string; value: Sourced<number> | null;
+  opens?: boolean; change?: Change | null;
 };
 
 /** The rows in one grid, label, value and change aligned across every block;
@@ -41,10 +41,7 @@ function Rows({ lines }: { lines: LowEventsLine[] }) {
           <div role="row" className={`ui-low-rows__row ui-low-rows__row--${line.kind}`}>
             <span role="rowheader" className="ui-low-rows__label">{line.label}</span>
             <span role="cell" className="ui-low-rows__value">
-              <Num value={line.value} />
-              {line.of && (
-                <span className="ui-low-rows__of"> of <Num value={line.of} /></span>
-              )}
+              {line.value ? <Num value={line.value} /> : '–'}
             </span>
             <span role="cell" className="ui-low-rows__change">
               {line.change && <Delta change={line.change} />}
@@ -76,21 +73,20 @@ function SkeletonRows({ shape }: { shape: Pick<LowEventsLine, 'kind' | 'opens'>[
   );
 }
 
-/** The card's rows: Lows and what was eaten for them, Pre-empted lows apart,
- *  and the days the Carb log watched. */
+/** The card's rows: Lows and what was eaten for them, and Pre-empted lows
+ *  apart. */
 export const lowEventsLines = (d: LowEventsData): LowEventsLine[] => [
   { kind: 'headline', label: 'Lows', value: d.lows, change: d.change },
   { kind: 'count', label: 'Carbs eaten', value: d.carbs },
   { kind: 'count', label: 'No carbs', value: d.no },
   { kind: 'count', label: 'Not sure', value: d.notSure },
   { kind: 'headline', label: 'Pre-empted lows', value: d.preempted, opens: true },
-  { kind: 'count', label: 'Carb log days', value: d.watched, of: d.days, opens: true },
 ];
 
 /** The skeleton's rows, in the shape of the rows above. */
 const SHAPE: Pick<LowEventsLine, 'kind' | 'opens'>[] = [
   { kind: 'headline' }, { kind: 'count' }, { kind: 'count' }, { kind: 'count' },
-  { kind: 'headline', opens: true }, { kind: 'count', opens: true },
+  { kind: 'headline', opens: true },
 ];
 
 /** The card: its title, then its skeleton, "No data" or its rows. */

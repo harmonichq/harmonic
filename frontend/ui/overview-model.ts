@@ -379,7 +379,10 @@ export function bolusReview(store: OverviewStore, window: Window): BolusReviewDa
 
 // --- LowEventsCard -------------------------------------------------------------
 
-/** The low events card over one window (ADR 692): counts only, each served. */
+/** The low events card over one window (ADR 692): counts only, each served.
+ *  The Carb log's counts are null where it watched no day of the window
+ *  (`observed_days` 0): there a Low nobody logged is unknown, never a 0
+ *  (§2.5 2026-12-10). */
 export type LowEventsData = {
   /** The window's Lows. */
   lows: Sourced<number>;
@@ -389,21 +392,18 @@ export type LowEventsData = {
   /** Carbs eaten: the Yes answers in the window plus the window's Lows a
    *  hand-logged Carb log entry covers that have no answer. Answers and
    *  covered Lows, not matched Lows (§2.5 2026-12-10). */
-  carbs: Sourced<number>;
+  carbs: Sourced<number> | null;
   /** The other answer tallies, answers in the window: No and Not sure. */
-  no: Sourced<number>;
-  notSure: Sourced<number>;
+  no: Sourced<number> | null;
+  notSure: Sourced<number> | null;
   /** Pre-empted lows: never printed, so never among the Lows. */
-  preempted: Sourced<number>;
-  /** Observed rescue coverage, printed as Carb log days: the days the Carb log
-   *  watched of the window's days. */
-  watched: Sourced<number>;
-  days: Sourced<number>;
+  preempted: Sourced<number> | null;
 };
 
 type LowEventsAnswer = {
   window: { data_days: number } | null;
   previous: { data_days: number; reading_days: number; lows: number | null } | null;
+  observed_days: number;
 };
 
 /** The low events over `window` (ADR 692): null when it has not been read
@@ -417,15 +417,14 @@ export function lowEvents(store: OverviewStore, window: Window): LowEventsData |
   const lows = sourced<number>(`${root}.lows`);
   const previous = served.previous;
   const whole = previous !== null && previous.lows !== null && previous.reading_days === previous.data_days;
+  const logged = (field: string) => (served.observed_days > 0 ? sourced<number>(field) : null);
   return {
     lows,
     change: whole ? delta(sourced(`${root}.previous.lows`), lows, 'lows') : null,
-    carbs: sourced(`${root}.answers.confirmed_rescue + ${root}.carb_logged_lows`),
-    no: sourced(`${root}.answers.explicit_no`),
-    notSure: sourced(`${root}.answers.not_sure`),
-    preempted: sourced(`${root}.preempted_lows`),
-    watched: sourced(`${root}.observed_days`),
-    days: sourced(`${root}.window.data_days`),
+    carbs: logged(`${root}.answers.confirmed_rescue + ${root}.carb_logged_lows`),
+    no: logged(`${root}.answers.explicit_no`),
+    notSure: logged(`${root}.answers.not_sure`),
+    preempted: logged(`${root}.preempted_lows`),
   };
 }
 

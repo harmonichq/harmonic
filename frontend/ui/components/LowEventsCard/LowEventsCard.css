@@ -33,8 +33,6 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-/* "of 14": the whole a count is part of, receded. */
-.ui-low-rows__of { color: var(--wk-ink-meta); }
 .ui-low-rows__change { line-height: 22px; white-space: nowrap; }
 
 /* A block's headline: its label strong, its value at the metric size. */

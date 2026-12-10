@@ -19982,6 +19982,11 @@
     },
     {
       "kind": "noun",
+      "meaning": "Your Yes answers for the window's Lows, plus its Lows you logged carbs for on the Carb log and did not answer.",
+      "term": "Carbs eaten"
+    },
+    {
+      "kind": "noun",
       "meaning": "A Trial or a Focus. One is active at a time.",
       "term": "Change"
     },
@@ -20067,6 +20072,11 @@
     },
     {
       "kind": "noun",
+      "meaning": "Glucose at or under 70 mg/dL, counted once at its lowest reading.",
+      "term": "Low"
+    },
+    {
+      "kind": "noun",
       "meaning": "A bolus you gave, not Control-IQ.",
       "term": "Manual"
     },
@@ -20091,6 +20101,11 @@
       "term": "Median"
     },
     {
+      "kind": "noun",
+      "meaning": "Your No answers for the window's Lows.",
+      "term": "No carbs"
+    },
+    {
       "kind": "state",
       "meaning": "The sync after a Done found the Setting unchanged on the pump.",
       "term": "Not on pump"
@@ -20109,6 +20124,11 @@
       "kind": "noun",
       "meaning": "The highest or lowest glucose after an event such as a meal, as the median across the events counted, in mg/dL.",
       "term": "Peak / Nadir"
+    },
+    {
+      "kind": "noun",
+      "meaning": "A low a Carb log entry stopped before glucose reached 70, counted apart from the Lows.",
+      "term": "Pre-empted low"
     },
     {
       "kind": "noun",

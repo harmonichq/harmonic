@@ -28,7 +28,7 @@
 
 ## 4. The roster's description
 
-- [ ] 4.1 `ciq_autotune/api.py` `warm_roster` docstring (1987-1997) and the comment on the Overview's lighter reads (2016-2018), and AGENTS.md's roster and fixed-result paragraphs (306-308, 319-322), name the low events read beside the insulin cards; no roster change
+- [x] 4.1 `ciq_autotune/api.py` `warm_roster` docstring (1987-1997) and the comment on the Overview's lighter reads (2016-2018), and AGENTS.md's roster and fixed-result paragraphs (306-308, 319-322), name the low events read beside the insulin cards; no roster change
 
 ## 5. The contract test
 

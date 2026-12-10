@@ -8,18 +8,19 @@ Triage settled nine rules the lock session holds. None reopens in the session.
 
 1. **What it counts.** The card counts Lows, the glossary's Low (CONTEXT.md;
    ADR 553, `openspec/changes/recommendations-redesign/design.md:1608`): a CGM
-   run at or under 70 mg/dL, anchored at its nadir. It counts them for the
-   window the Overview shows (14, 30 or 90 days), moving with the Overview's one
-   window switch as the basal estimate, Meal size and the insulin cards do, and
-   compares the count with the window of the same length before it.
+   run at or under 70 mg/dL, anchored at its nadir, false lows dropped by the
+   read. It counts them for the window the Overview shows (14, 30 or 90 days),
+   moving with the Overview's one window switch as the basal estimate, Meal size
+   and the insulin cards do, and compares the count with the window of the same
+   length before it.
 2. **How the Lows were answered, as counts.** Beside the count the card prints
-   three tallies: confirmed rescue, explicit no and not sure (CONTEXT.md,
-   Observed rescue coverage). It prints Observed rescue coverage as days
-   observed of days in the window. Counts only. The surface carries no rescue
-   rate, no coverage percentage, no denominator over rescues, no per-low ledger
-   or audit trail, and no word that reads an unlogged low as untreated
-   (CONTEXT.md's Avoid lists for Rescue carb, Pre-empted low and Observed
-   rescue coverage).
+   the three answer tallies, confirmed rescue, explicit no and not sure; the
+   Lows a hand-logged Carb log entry covers; and Observed rescue coverage as
+   days observed of days in the window. Counts only. The surface carries no
+   rescue rate, no coverage percentage, no denominator over rescues, no
+   "nothing logged" remainder, no per-low ledger or audit trail, and no word
+   that reads an unlogged low as untreated (CONTEXT.md's Avoid lists for Rescue
+   carb, Pre-empted low and Observed rescue coverage).
 3. **Pre-empted lows stand apart.** The card prints the window's Pre-empted
    lows as a count beside the Lows, never as a slice of them. A Pre-empted low
    never printed and is not a Low (CONTEXT.md, Pre-empted low).
@@ -38,10 +39,56 @@ Triage settled nine rules the lock session holds. None reopens in the session.
    §1.5. A new word is a §1.5 addition Connor approves in the session.
 8. **Grounding.** Synthetic fixtures and the one permitted offline QA serve in
    AGENTS.md only. No real data on any canvas, artifact, render or commit.
-9. **The read is piece 2's.** Piece 2 serves, per window: the Low count, the
-   previous window's Low count, the three answer tallies, the observed days and
-   the Pre-empted low count. The lock requires no number that read does not
-   serve, unless the amendment names it as an open item for Connor.
+9. **The read is piece 2's.** The card reads `GET
+   /api/explore/low-events?days=N` (change `overview-low-events-read`). The lock
+   requires no number that read does not serve, unless the amendment names it
+   as an open item for Connor.
+
+## Order and siblings
+
+- **This piece waits on the read.** The session starts only after piece 2
+  (`overview-low-events-read`) merges, on a branch rebased onto it, because the
+  stories' fixtures are that read's answers. This is #633's order: #632 served
+  the insulin read before the cards were locked
+  (`docs/design/recommendations-redesign.md:1557-1559`).
+- **The Days tab is aligned elsewhere.** A sibling piece (change
+  `days-count-lows-as-the-card`) makes the Day tab's per-day low marks count the
+  same Low. This card does not touch them. The Overview has no day ribbon: its
+  recent-days strip went on 2026-10-14 (lock doc header, lines 24-27).
+
+## The served shape, and where each field goes
+
+Each window of `/api/explore/low-events?days=N` (piece 2's ADR "The low events
+shape"):
+
+| Served field | On the card |
+|---|---|
+| `window` null | "No data" under the title, no number |
+| `window.start`, `window.end` | No consumer. The card prints no window, as the insulin cards print none; the Overview's switch and date line name it |
+| `window.data_days` | The days in the window, in "observed days of days in the window" |
+| `lows` | The Low count |
+| `previous.lows` | The change, `lows − previous.lows` between the printed counts, when the previous window is fully recorded; null draws no change |
+| `previous.reading_days`, `previous.data_days` | Whether the previous window is fully recorded (`reading_days` equal to `data_days`), partly recorded, or holds no reading |
+| `previous.start`, `previous.end` | No consumer, for the same reason as the window's bounds |
+| `answers.confirmed_rescue`, `answers.explicit_no`, `answers.not_sure` | The three answer tallies |
+| `carb_logged_lows` | The Lows a hand-logged Carb log entry covers (open item 1) |
+| `observed_days` | The observed days |
+| `preempted_lows` | The Pre-empted low count, apart from the Low count |
+
+Every number the lock expects has a producer above: the Low count, its change,
+the three tallies, the carb-logged count, the observed days and the days in the
+window, and the Pre-empted low count. The previous window's reading days print
+only if Connor chooses that in open item 2. Only the Low count carries a
+change: the read serves no tallies, carb-logged count, coverage or Pre-empted
+count for the previous window (piece 2's ADR "The previous window carries only
+its Low count").
+
+`carb_logged_lows` is the Lows a manual Carb log entry covers within 20 minutes
+of the nadir with no stored answer, the prompt queue's own coverage rule (ADR
+0011). Hand-logging is the wearer's usual way of treating a low, and such a Low
+reaches no prompt, so without this count a treated Low would sit under no
+tally. A stored answer takes precedence, so no Low is in both this count and a
+tally. The card must show it, as a count.
 
 ## What the precedent did, step by step
 
@@ -49,8 +96,7 @@ Triage settled nine rules the lock session holds. None reopens in the session.
 merged as b3e7ae2a, archived as aa2e6fce) is the shape this session follows.
 
 1. It read a served answer that already existed: #632 served
-   `/api/explore/insulin?days=N` before #633 began. This session likewise
-   starts after piece 2 merges.
+   `/api/explore/insulin?days=N` before #633 began.
 2. It wrote this kind of change, answered a plan review, and committed it on
    the lock's branch.
 3. It settled its open names under Connor's delegation (Food, not Meal) and
@@ -86,12 +132,12 @@ merged as b3e7ae2a, archived as aa2e6fce) is the shape this session follows.
   1795), before §2.6: the request, rules 1–6, the states, the placement, the
   words, open items, and the must-survive items piece 3 adds.
 - **§4.2.** Entry 31 in the **Overview** group, after entry 30
-  BolusReviewCard (line 2156): its title, rows, states, fields under piece
-  2's route, desktop, phone and "Nothing to act on". The §4 count sentence
-  (line 1819) gains the card.
-- **§4.2 Delta** (entry 28, line 1905): the Low count's good way joins the
-  table there and in `frontend/ui/direction.ts`, if the session gives the
-  count's change a direction. Every change on every screen is a Delta.
+  BolusReviewCard (line 2156): its title, rows, states, the fields in the
+  table above under `/api/explore/low-events?days=N`, desktop, phone and
+  "Nothing to act on". The §4 count sentence (line 1819) gains the card.
+- **§4.2 Delta** (entry 28, line 1905): every change on every screen is a
+  Delta. If Connor gives the Low count's change a good way, it joins the table
+  there and in `frontend/ui/direction.ts`.
 - **§1.5.** Untouched in this change. The amendment admits the card's new
   words to the library component ahead of their rows, as the 2026-10-25 entry
   did, and names the rows piece 3 adds with the card on the Overview. The
@@ -107,30 +153,44 @@ merged as b3e7ae2a, archived as aa2e6fce) is the shape this session follows.
 
 ## The stories the lock lists
 
-By analogy with `InsulinSummaryCard.stories.tsx`, whose states are
-Populated, No boluses, No data, No delivery and Loading, each at 390 and at a
-desktop width named by its placement:
+By analogy with `InsulinSummaryCard.stories.tsx`, whose states are Populated,
+No boluses, No data, No delivery and Loading, each at 390 and at a desktop
+width its placement sets. Each names the store that serves it.
 
-- **Populated** (phone) and **Populated Desktop**: the wearer at 30 days, a
-  Low count, its change against the previous window, the three tallies, the
-  observed days and the Pre-empted lows, each traced to its field.
-- **No Lows** and **No Lows Desktop**: a window whose Low count is 0, the
-  tallies at 0, no number invented in their place.
-- **Not watched** and **Not watched Desktop**: a window with 0 observed days.
-  The tallies read as counts of nothing recorded, never as Lows left untreated.
-- **No previous** and **No previous Desktop**: a window whose previous window
-  holds no data: the count with no change, as MetricFigure's "no previous data".
-- **No data** and **No data Desktop**: the unsynced store, "No data" under the
-  title and no number.
-- **Loading** and **Loading Desktop**: the card's skeleton in its own rows at
-  the populated height.
+- **Populated**: `wearer-rescue-log` at 14 days, where piece 2's guard holds
+  every count above zero and `0 < observed_days < window.data_days`. Its play
+  traces the Low count, the change, the three tallies, the carb-logged count,
+  the observed days of the days in the window and the Pre-empted lows.
+- **Not watched**: `wearer` at 30 days. It has Lows and a fully recorded
+  previous window, but every tally, the carb-logged count, the observed days and
+  the Pre-empted lows are 0, because the generator stamps the person's writes
+  after every window ends. Its play asserts 0 observed days, the zero tallies
+  as served, and no word that names a Low as untreated.
+- **Previous partly recorded**: a store whose previous window has
+  `0 < previous.reading_days < previous.data_days`. None of piece 2's four
+  stores serves it. Theory, from the stores' lengths: `wearer-focus-maturing`
+  (57 days, `gen_ui_fixtures.py:517`) at 30 days has about 27 reading days of
+  30. The card must not draw the change as if the two windows were alike: a
+  count over 27 days of readings against one over 30 is not like for like.
+- **No previous Lows**: `wearer-first-days` at 14 days, or `wearer` at 90
+  days, both serving `previous.lows` null (piece 2's guard). The card draws no
+  change, as MetricFigure's "no previous data". It must not print 0, or any
+  change, which would read as a previous window without a Low.
+- **No Lows**: a window whose `lows` is 0. No store is known to serve it.
+  `wearer-no-bolus` does not: `materialize` drops only the bolus rows and keeps
+  the wearer's CGM (`ui_patient.py:580-581`), so its Lows are the wearer's. The
+  session first checks `wearer-first-day` (one day); if it serves 0 Lows, the
+  generator serves the read for it. Otherwise it builds a store through a
+  `materialize` keyword whose default leaves every store byte-identical.
+- **No data**: `wearer-unsynced`, `window` null: "No data" under the title,
+  and no number.
+- **Loading**: the card's skeleton in its own rows at the populated height.
 - **Stale** is a screen state, not a card story: the Overview's `StalePhone`
   and `StaleDesktop` draw each card's last answer under Unavailable and Retry.
   The amendment adds the card to that must-survive item for piece 3.
 
-Each state comes from a store the generator serves, guarded by a `_require_*`
-check. A state no store serves gets a store built through a `materialize`
-keyword whose default leaves every existing store byte-identical.
+Piece 2 defines `_require_low_events`. The session extends it for each store
+it adds, and never redefines it.
 
 ## What the prechecks demand
 
@@ -140,16 +200,17 @@ keyword whose default leaves every existing store byte-identical.
 - **(b)** Every visible word and accessible name in
   `frontend/ui/__fixtures__/ui-allowlist.json`, which the generator writes
   from §1.5 and its label lists. "Lows", "Yes", "No", "Not sure", "of",
-  "days", "vs" and "previous" are already admitted. "Pre-empted", "rescue" and
-  "observed" are not: each needs Connor's approval and an admission.
+  "days", "vs" and "previous" are already admitted. "Pre-empted", "rescue",
+  "observed" and "logged" are not: each needs Connor's approval and an
+  admission.
 - **(c)** Any button is its role's §4.1 height. The card has none.
 - **(d)** At most one primary. The card has none.
 - **(e)** Every visible number sits in a `[data-source]` naming its fixture
   field, or a formula over fields in its `data-format`, and equals it as
-  printed. A change against the previous window traces as
-  `<count> − <previous count>`, taken between the values as printed. The
-  window length in "days observed of days in the window" is a number too: it
-  must trace to a field piece 2 serves.
+  printed. The change traces as `lows − previous.lows`; the coverage line as
+  `observed_days` and `window.data_days`; a sum of two counts, if Connor
+  chooses one, as `answers.confirmed_rescue + carb_logged_lows`
+  (`frontend/ui/provenance.js:70-95`).
 - **(f)** Nothing scrolls inside the card.
 - **(g)–(n)**, the keyboard walk and contrast: a card with no control has no
   Tab stop. Any graphic it draws carries an accessible name.
@@ -163,20 +224,30 @@ keyword whose default leaves every existing store byte-identical.
   heights. Any placement changes those plays in piece 3. The equal-height rule
   stays on the basal estimate's and Meal size's rows.
 - **Labels for the tallies.** §1.5 already has "Yes / No / False low / Not
-  sure" as the answers at a low. Reusing them adds no word; new labels add
-  §1.5 rows.
+  sure" as the answers at a low. Reusing Yes, No and Not sure adds no word;
+  new labels add §1.5 rows.
 - **The change's direction.** Whether fewer Lows is the good way, coloured as
   Below 70's is, or the change stays neutral.
 
 ## Open items for Connor
 
-- **False low.** A False low marks the reading itself invalid. Piece 2 decides
-  whether such a run is still a Low; the card prints no fourth tally for it.
-- **Lows with no answer.** #692 listed "nothing logged". The read serves no
-  such count, and the card derives none (a frontend difference of served
-  counts is a second copy of the read's policy). Printing one needs piece 2 to
-  serve it and a word that does not read as untreated.
-- **The previous window's tallies and Pre-empted lows.** The read serves only
-  the Low count for the previous window, so only that count carries a change.
-- **The window's day count.** If piece 2 serves no field for the days in the
-  window, the coverage line cannot pass rule (e) and the session asks.
+1. **How the carb-logged Lows print.** The card shows `carb_logged_lows` as a
+   count either way.
+   - *Its own figure.* It prints beside the three tallies under a word of its
+     own. No §1.5 term fits today: "Log carbs" is a verb, and "logged" is not
+     in the allowlist. So it needs a new §1.5 row Connor approves, admitted to
+     the library card ahead of the row. It keeps the person's answer apart from
+     their log.
+   - *Together with confirmed rescues.* One figure prints
+     `answers.confirmed_rescue + carb_logged_lows`, traced as a formula. It
+     cannot sit under "Yes", which names an answer no one gave for a
+     carb-logged Low, so it too needs a new §1.5 word. It also adds answers to
+     Lows: the read tallies answers by anchor and carb-logged Lows by Low
+     (piece 2's ADR, "What the read does not serve"), so the sum is the
+     person's records of carbs at a low, not a count of distinct Lows.
+   Either way the card prints no "nothing logged" remainder and no rate.
+2. **A partly recorded previous window.** The card must not draw the change
+   as if the windows were alike. Connor chooses between two options. The
+   first draws no change, as for a null previous count. The second draws the
+   previous count with its reading days of its days, as counts, which adds
+   `previous.reading_days` and `previous.data_days` to the printed fields.

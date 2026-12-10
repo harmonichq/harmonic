@@ -14,14 +14,17 @@ The Overview is a locked screen (`docs/design/recommendations-redesign.md`,
 did for the Insulin summary and the Bolus review, this change plans a
 `/ui-craft lock` session: write the structure, build the card in the component
 library on generated fixtures as the mock, amend the lock, and merge only
-after Connor says "locked". Piece 2 of #692 serves the card's figures as a new
-read; piece 3 puts the locked card on the Overview.
+after Connor says "locked". Piece 2 of #692 (`overview-low-events-read`) serves
+the card's figures as `/api/explore/low-events?days=N`, and this piece waits on
+it merging; piece 3 puts the locked card on the Overview. A sibling piece
+(`days-count-lows-as-the-card`) aligns the Day tab's per-day low marks to the
+same Low.
 
 ## What changes
 
 - **The structure, in the lock doc.** A dated §2.5 amendment for the low
-  events card: what it counts, the answer tallies, Observed rescue coverage,
-  Pre-empted lows, its states, its placement on today's Overview, the words it
+  events card: what it counts, the answer tallies, the carb-logged Lows,
+  Observed rescue coverage, Pre-empted lows, its states, its placement on today's Overview, the words it
   admits ahead of their §1.5 rows, and the must-survive items piece 3 adds.
   §4.2 gains entry 31 for the card, naming every served field it prints. The
   header gains the card's locked line after "locked". §1.1, §1.3 and §1.5
@@ -30,11 +33,15 @@ read; piece 3 puts the locked card on the Overview.
 - **One library component with its stories,** under `frontend/ui/components/`,
   read through one new selector in `frontend/ui/overview-model.ts` from piece
   2's served answer, every printed number a `Sourced` value. States: populated;
-  a window with no Lows; a window the Carb log never watched; no data; not yet
-  read. Phone at 390 and desktop at the width its placement sets.
-- **Generated fixtures.** The generator serves piece 2's read for each Overview
-  store, and builds a store for any state no existing store serves, with a
-  `_require_*` guard, as `wearer-no-bolus` was built for #633. The card's words
+  a window the Carb log never watched; a partly recorded previous window; no
+  previous Low count; a window with no Lows; no data; not yet read. Phone at 390
+  and desktop at the width its placement sets.
+- **Generated fixtures, narrowed to what piece 2 leaves unserved.** Piece 2
+  serves the read for `wearer`, `wearer-rescue-log`, `wearer-first-days` and
+  `wearer-unsynced` and defines `_require_low_events`. This piece serves the
+  read for an existing store wherever one holds a missing state (a partly
+  recorded previous window; zero Lows), builds a store only where none does, and
+  extends `_require_low_events` for each, never redefining it. The card's words
   reach the allowlist through the generator.
 - **No shipped screen moves.** Not the Overview (piece 3), not the Settings
   Glossary page, and nothing in the engine (piece 2).
@@ -69,7 +76,10 @@ read; piece 3 puts the locked card on the Overview.
     rescue or answer count;
   - an unlogged low worded as untreated: no word on the card, the amendment or
     §1.5 that reads a Low with no answer, or a day the Carb log did not watch,
-    as a low nobody treated;
+    as a low nobody treated; no "nothing logged" remainder; and no Low covered
+    by a hand-logged Carb log entry left out of the counts;
+  - a comparison drawn as like for like when the previous window is partly
+    recorded, or a previous Low count printed as 0 when it is null;
   - a printed number that does not trace to a served field (precheck rule (e));
     a printed word outside the allowlist (rule (b)); a sentence or explanatory
     subtitle (§2.3 ban 1, rule (a));

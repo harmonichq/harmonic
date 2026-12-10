@@ -125,7 +125,11 @@ generator emits instead of the showcase.
   low and a rise inside its last day are asked about, and a rise whose onset
   is just over the day, and a low before it, are not (ADR 693). The showcase
   and `pattern-correction-fold` hold their Prompts more than a day back, so
-  they assert none. A new screen-model fact is asserted here.
+  they assert none. The Overview's Low events card is asserted on three: the
+  showcase's rise against a previous window of none and its windows that draw
+  no change, `c3-trial`'s no Lows, and `pattern-correction-fold`'s rise
+  against a previous count above zero (#692). A new screen-model fact is
+  asserted here.
 - `frontend/app.browser.test.mjs` is the one browser smoke test: the built app
   opens each of its five tabs once at 1440×900, and each draws its primary
   content with no skeleton and no Unavailable. Its context sends

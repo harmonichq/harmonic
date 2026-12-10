@@ -14,6 +14,9 @@
 //   uv run python scripts/smoke_app.py --case behavioral-missed-meal --then node --test frontend/ui/app/live.contract.test.mjs
 //   uv run python scripts/smoke_app.py --case pattern-meal-two-causes --then node --test frontend/ui/app/live.contract.test.mjs
 //
+// The Overview's Low events card is asserted, in its own subtest, on the showcase,
+// c3-trial and pattern-correction-fold, the stores whose card states differ.
+//
 // smoke_app names the serve in HARMONIC_URL and the store in HARMONIC_CASE.
 // Every expected value is a literal read once from that store's served answers,
 // never derived from the adapter's output at assertion time. It fails closed:
@@ -84,6 +87,15 @@ const EXPECTED = {
       block: { start: 180, end: 240 }, moves: [{ name: null, slot: null, before: 0.6, after: 0.48, units: 'U/h' }] } },
     // One previous change: the whole-day carb ratio move, with no saved result.
     previous: [{ title: 'I:C', block: null, moves: [[null, 12, 10, 'g/U']], result: null }],
+    // The Low events card (#692) as it prints each window: the Lows, the change as [direction, tone, amount]
+    // or none, and Carbs eaten, No carbs, Not sure and Pre-empted lows. No day the Carb log watched, so the
+    // four print "–". At 14 d 5 Lows against a whole previous window of 0; at 30 d the previous window is
+    // partly recorded (5 of 30 days), at 90 d it holds no reading: no change.
+    lowEvents: {
+      14: { lows: '5', change: ['up', 'adverse', '5'], logged: ['–', '–', '–', '–'] },
+      30: { lows: '5', change: null, logged: ['–', '–', '–', '–'] },
+      90: { lows: '5', change: null, logged: ['–', '–', '–', '–'] },
+    },
     overview: { tir: 98.6, previous: 100,
       // The 48 half-hour slots, and the moves the basal analyzer stages (ADR 523).
       basal: { slots: 48, estimated: 48, moves: [[180, 'lower'], [210, 'lower']] },
@@ -156,6 +168,8 @@ const EXPECTED = {
   // unannounced rise.
   'pattern-correction-fold': {
     queue: ['pattern:lows_after_correcting_highs', 'pattern:highs_after_treating_lows'],
+    // A rise against a whole previous window with Lows: 4 against 3 (#692).
+    lowEvents: { 14: { lows: '4', change: ['up', 'adverse', '1'], logged: ['–', '–', '–', '–'] } },
     // Both Patterns are withheld: no Focus is offered on either (ADR 666).
     offered: [],
     // Each counted low drawn from the correction it followed, against every other
@@ -271,6 +285,8 @@ const EXPECTED = {
   },
   'c3-trial': {
     queue: ['setting:basal_rate'],
+    // No Lows against a whole previous window of none: 0, a change of 0 with no arrow (#692).
+    lowEvents: { 14: { lows: '0', change: [null, null, '0'], logged: ['–', '–', '–', '–'] } },
     basal: { start: 60, end: 90, current: 0.6, suggested: 0.48, trial: false },
     change: { kind: 'trial', title: 'Basal', maturing: false, result: 'unclear', canEnd: true },
     // A Done while the Trial is watched: it waits on its own (#518).
@@ -553,6 +569,24 @@ test(`the live adapter serves each tab's model from the ${CASE} store`, async (t
       }
       for (const rise of day.promptsOfKind('rise')) await live.dayWrites.answer(rise, 'no');
       assert.deepEqual(counts(), [expected.prompts.lows, 0]);
+    });
+  }
+
+  if (expected.lowEvents) {
+    // The Low events card's model per window, as it prints (#692): on every store that names it, whether or
+    // not the store has the Overview's other expectations.
+    await t.test('Overview low events', async () => {
+      await live.readTab('overview');
+      const print = (figure) => (figure === null ? '–' : formatValue(figure.value, figure.format));
+      for (const [window, card] of Object.entries(expected.lowEvents)) {
+        await live.readWindow(window);
+        const model = overview.lowEvents('wearer', window);
+        assert.deepEqual({
+          lows: print(model.lows),
+          change: model.change && [model.change.direction, model.change.tone, print(model.change.amount)],
+          logged: [model.carbs, model.no, model.notSure, model.preempted].map(print),
+        }, card, `Low events at ${window} d`);
+      }
     });
   }
 

@@ -1793,6 +1793,115 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
   held-answer rule above after the build's review found that a browser once
   signed in could be left with Sign out and no Token field on a server that no
   longer signs people in.
+- **2026-12-10 — Low events for the Overview (#692).** *Draft: not locked
+  until the operator says "locked" on the pull request; five open items await
+  his vote (below).* The operator asked (#692) for a card that counts the
+  selected window's low events, compares the count with the window before it,
+  and splits it by how each low was treated, because "Time in range hides
+  lows that are treated quickly", and "The card must not read an unlogged low
+  as an untreated one." The engine serves every figure as
+  `/api/explore/low-events?days=N` for the Overview's 14, 30 and 90 days
+  (#692 piece 1). The card is built in the component library on the served
+  fixtures as the mock (`LowEventsCard`); #692's piece 4 puts it on the
+  Overview, and §1.1, §1.3 and §1.5 follow then.
+  - **The rules** (ADR 692, `openspec/changes/overview-low-events-card-lock/design.md`):
+    1. It counts Lows (§1.5 with piece 4; CONTEXT.md's Low, ADR 553) over the
+       window the Overview shows, and compares the count with the window of
+       the same length before it.
+    2. How the Lows were answered, as counts only: Yes, No and Not sure, and
+       the Lows a hand-logged Carb log entry covers; and the days the Carb log
+       watched of the window's days. No rescue rate, no coverage percentage,
+       no denominator over rescues, no "nothing logged" remainder, no per-low
+       list, and no word that reads an unlogged Low as untreated.
+    3. Pre-empted lows print as a count of their own, never as a part of the
+       Lows.
+    4. No split of carbs logged before a low from carbs logged after it: the
+       store cannot tell the two apart for a prompt answer.
+    5. Display only: no advice, setting move, Finding or control. Nothing to
+       act on.
+    6. Today's layout: the card goes on the Overview as it is; the
+       restructure is separate work (#694). Every item on the 2026-10-26 #634
+       must-survive list stays.
+  - **The card**, titled "Low events" (#692's own words). Three blocks, each a
+    headline row with its counts, every row label, value and change: **Lows**,
+    its count at the title size with its change against the previous window
+    as a Delta, and beneath it Yes, No, Not sure and Carb log; **Pre-empted
+    lows**, its count at the title size, under a rule; and **Days watched**,
+    the observed days "of" the window's days, under a rule. Neutral ink but
+    the Delta. It never prints its window, which the Overview's switch and
+    date span name, and it carries no control.
+  - **The change** is drawn only when every day of the previous window holds
+    readings (`previous.reading_days` equal to `previous.data_days`) and its
+    Low count is served. A previous window with no reading (its count null)
+    draws no change and no 0; a partly recorded one draws no change (open
+    item e).
+  - **States.** Populated (`wearer-rescue-log`, 14 d); not watched (`wearer`,
+    30 d: every tally 0 and Days watched 0 as served, no word for the
+    rest); previous partly recorded (`wearer-focus-maturing`, 30 d: 27 of 30
+    days with readings); no previous Lows (`wearer-first-days`, 14 d); no
+    Lows (`wearer-no-lows`, 14 d: 0, and a change of 0 with no arrow); no data
+    ("No data" under the title, `wearer-unsynced`); not yet read (its
+    skeleton, its own rows at their populated height). Stale is the screen's
+    (piece 4).
+  - **Placement** (open item a, recommended): in the summary. On desktop
+    under the metrics, in their 360 px column beside the glucose profile; on
+    the phone after the profile, before the basal estimate.
+  - **Words.** "Low events", "Carb log", "Pre-empted lows" and "Days
+    watched" are admitted to the library card ahead of their §1.5 rows, as
+    the insulin cards' words were (2026-10-25); Yes, No and Not sure are
+    §1.5's answers already. The rows proposed for piece 4 to add to §1.5 with
+    the card on the Overview, in this session's wording pending the operator's
+    approval at the replay: **Low**, glucose at or under 70 mg/dL, counted once at its
+    lowest reading; **Pre-empted low**, a low a Carb log entry stopped before
+    glucose reached 70, counted apart from the Lows; **Carb log**, the carbs
+    you logged without a bolus, counted on the Low events card for a Low you
+    did not answer; **Days watched**, the days of the window the Carb log was
+    recording, so a Low on any other day is unknown. The Vote stories'
+    words (Carbs eaten, No carbs, Carbs logged, Carb log days, Carbs, Days
+    with readings) are admitted only until the vote, and go with the variants
+    not chosen.
+  - **Must survive**, added by piece 4 to the 2026-10-26 #634 list, removing
+    none: the card follows the 14 / 30 / 90 d switch with the basal estimate,
+    Meal size and the insulin cards; its No data and skeleton; no change drawn
+    against a null or partly recorded previous window; Pre-empted lows apart
+    from the Lows; and the Overview's Stale drawing its last answer under
+    Unavailable and Retry.
+  - **Awaiting the operator.** Each item has a rendered render per variant;
+    the card as built is the recommended one. A vote is applied as a small
+    edit here and in the stories named.
+    - **a. Placement.** *In the summary* (recommended:
+      `VotePlacementSummaryDesktop`, `VotePlacementSummaryPhone`): the count
+      sits under Below 70, the minutes it complements, inside the desktop's
+      first screenful; it pushes the basal estimate down by its height. *Last*
+      (`VotePlacementLastDesktop`, `VotePlacementLastPhone`): after the
+      insulin row, half its row as each insulin card is, the other half empty;
+      nothing above it moves. Either vote deletes all four Vote Placement
+      stories (piece 4 builds the chosen one on the screen); *Last* changes
+      the stories' desktop frame from 360 px to 548 px.
+    - **b. Labels.** *As answered* (recommended, the card as built): Lows,
+      Yes, No, Not sure, Carb log, Pre-empted lows, Days watched, the words
+      the person tapped on the Prompt. *As recorded* (`VoteLabelsMeaning`):
+      Carbs eaten, No carbs, Not sure, Carbs logged, Pre-empted lows, Carb log
+      days. Either vote deletes `VoteLabelsMeaning`; *As recorded* moves its
+      rows into the card first.
+    - **c. Direction.** *Fewer is good* (recommended, `VoteDirectionGood`):
+      a falling count green and a rising one red, as Below 70's change is
+      already coloured; the Delta table gains Lows down. *Neutral*
+      (`VoteDirectionNeutral`): the arrow in neutral ink, as Control-IQ's
+      Delivered. Either vote deletes both Vote Direction stories; *Neutral*
+      sets `lows: null` in `frontend/ui/direction.ts`.
+    - **d. Carb-logged Lows.** *A figure of their own* (recommended, the card
+      as built): Carb log beside Yes, No and Not sure, so a logged carb is
+      never read as an answer. *With Yes* (`VoteCarbsWithYes`): one Carbs
+      count, `answers.confirmed_rescue + carb_logged_lows`, records of carbs
+      at a Low rather than distinct Lows. Either vote deletes
+      `VoteCarbsWithYes`.
+    - **e. A partly recorded previous window.** *No change* (recommended,
+      `PreviousPartlyRecorded`): drawn as a previous window with no Low count
+      is (`NoPreviousLows`), one rule for every comparison the card does not
+      draw. *As counts* (`VotePartlyCounts`): under the Lows, Previous and
+      its Days with readings "of" its days, no arrow. Either vote deletes
+      `VotePartlyCounts`.
 
 ### 2.6 Deferred (not cut)
 Not built in the current screens. The engine still serves what each needs, and
@@ -1816,12 +1925,13 @@ nothing is removed from the engine or the fixtures for them.
 
 ## 4. Component inventory (approved 2026-10-12)
 
-Twenty-nine components (the TraceChart replaced the CauseWaffle and the
+Thirty components (the TraceChart replaced the CauseWaffle and the
 BasalCard joined, §2.5 2026-10-14; the Delta joined, §2.5 2026-10-13 and
 2026-10-19; the HabitCard joined, drawn by the PatternCard's component, §2.5
 2026-10-19; the MealSizeCard joined, §2.5 2026-10-19; the IsfCard retired,
 §2.5 2026-10-20 #564; the InsulinSummaryCard and the BolusReviewCard join,
-§2.5 2026-10-25, locked 2026-10-26). Screens are composed only from these. Every state listed
+§2.5 2026-10-25, locked 2026-10-26; the LowEventsCard joins, §2.5 2026-12-10, a
+draft until locked). Screens are composed only from these. Every state listed
 gets a Storybook story in step 3. "Fields" are the only served data a component
 may display; derived values name their formula in the provenance table.
 
@@ -1911,7 +2021,7 @@ unless noted. Loading is a skeleton of the component's own shape.
       neutral ink).
     - The good ways, one table (`frontend/ui/direction.ts`): In range up;
       Below 70, Above 180, Mean, GMI, CV down; Peak down; Nadir up; a habit's
-      share down; none for Control-IQ's Delivered, Above and Below. Never the
+      share down; Lows down (§2.5 2026-12-10, open item c); none for Control-IQ's Delivered, Above and Below. Never the
       engine's verdict, which is the StatePill's.
     - Fields: the two values it compares, as each caller serves them.
     - Desktop: the same.
@@ -2154,6 +2264,25 @@ unless noted. Loading is a skeleton of the component's own shape.
       InsulinSummaryCard, at its height, in the row the InsulinSummaryCard
       sets out (§2.5, 2026-10-26 #634).
     - Phone: below the InsulinSummaryCard, the Overview's last card.
+31. **LowEventsCard** (§2.5, 2026-12-10, draft until locked): the selected
+    window's Lows and how they were answered, as counts, titled "Low events".
+    Three blocks, every row label, value and change: Lows at the §4.1 title
+    size with its Delta against the previous window, and Yes, No, Not sure
+    and Carb log beneath at body size; Pre-empted lows at the title size;
+    Days watched, "n of N" days. Neutral ink but the Delta. Nothing to act
+    on.
+    - States: populated; not watched (every tally and Days watched 0); a
+      previous window partly recorded, or with no Low count (no change); no
+      Lows (0); no data ("No data"); not yet read (its skeleton).
+    - Fields: `low_events.window.data_days`, `lows`, `previous.lows,
+      reading_days, data_days`, `answers.confirmed_rescue, explicit_no,
+      not_sure`, `carb_logged_lows`, `preempted_lows`, `observed_days`, read
+      from `/api/explore/low-events?days=N`. The change is `lows −
+      previous.lows` as printed.
+    - Desktop: in the summary, under the metrics in their 360 px column
+      beside the glucose profile (open item a).
+    - Phone: after the glucose profile, before the basal estimate (open item
+      a).
 
 **Changes**
 

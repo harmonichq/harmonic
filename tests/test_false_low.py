@@ -12,6 +12,7 @@ exercise it through the same public composition ``analyze`` / ``build_scenarios`
 import unittest
 from datetime import datetime, timedelta
 
+from ciq_autotune.analyzers.scenario.anchors import AnchorKind, collect_anchors
 from ciq_autotune.events import BolusEvent, CgmReading
 from ciq_autotune.false_low import (
     drop_readings,
@@ -95,6 +96,21 @@ class ExcursionSpanTest(unittest.TestCase):
                     "anchor_t": _ANCHOR.strftime("%Y-%m-%d %H:%M:%S")}
             self.assertEqual(false_low_spans(cgm, [resp]), [])
         self.assertEqual(len(false_low_spans(cgm, [_false_low_response()])), 1)
+
+    def test_a_flagged_low_at_exactly_70_is_dropped(self):
+        # A Low is a run at or under 70 (ADR 553), so a flag on one whose nadir is
+        # exactly 70 removes it, as a flag on a run under 70 does (ADR 692).
+        t0 = datetime(2026, 6, 21, 3, 0)
+        values = [110] * 6 + [72, 70, 70, 72] + [110] * 12
+        cgm = [CgmReading(t=t0 + timedelta(minutes=5 * k), bg=bg, type="EGV")
+               for k, bg in enumerate(values)]
+        nadir = t0 + timedelta(minutes=35)
+        spans = false_low_spans(cgm, [_false_low_response(nadir)])
+        self.assertEqual(len(spans), 1)
+        kept = drop_readings(cgm, spans)
+        self.assertEqual([r for r in kept if r.bg <= 70], [])
+        self.assertEqual(
+            [a for a in collect_anchors((), kept) if a.kind is AnchorKind.LOW], [])
 
 
 class HarmSuppressionTest(unittest.TestCase):

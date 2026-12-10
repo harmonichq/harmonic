@@ -26,6 +26,7 @@ boundaries").
 | Component | `frontend/ui/components/LowEventsCard/` | Built; `PlacementMock*` stories (`LowEventsCard.stories.tsx:173-266`) mock the placement on today's Overview | The three `PlacementMock*` stories and their `Placed` helper are deleted; their checks move to `Screens/Overview` |
 | Client | `frontend/data.js:224-230` (`fetchMealSize`, `fetchInsulin`), export list `:293` | No low events read | `fetchLowEvents(days)` beside `fetchInsulin`, exported |
 | Live adapter | `frontend/ui/app/live.js:115-119` `insulinFigures`, `:156` `empty()`, `:281-288` `insulin`/`overviewWindow`, `:471` the Overview's keys, `:483` `drawnKeys`, `:889-891` `readWindow`'s doc | No low events | A trim `lowEventFigures` mirroring `_LOW_EVENT_FIELDS`, `low_events: {}` in `empty()`, `lowEvents(window)` under `once('low-events <w>')` through `served()`, inside `overviewWindow`, in the keys and `drawnKeys` |
+| Day writes | `live.js:789-794` `readAnswersBack` (every Prompt answer: Yes, No, Not sure, False low), `:836-838` `grams`, `:842-849` `logCarbs`; `write` (`:565-572`) forgets its keys in `finally`; `readAll` (`:497-500`) reads only forgotten keys again | Each forgets only `prompts` and `day <iso>` keys, so the Overview's landed answers stay as they were | Each also forgets `low-events 14`, `low-events 30` and `low-events 90` (below) |
 | Screen | `frontend/ui/screens/Overview/OverviewScreen.tsx:180-186` the insulin row, `.css:36-40, 65-68` | Two cards | The card first in the row; the row's widths (ADR below) |
 | App | `frontend/ui/app/App.tsx:186-190` draws `OverviewScreen` with `store="wearer"` | Unchanged | None: the screen reads the selector |
 | Glossary page | `frontend/ui/app/main.tsx:11` imports `glossary` from the fixture JSON | §1.5 as it stands | Gains Low, Carbs eaten, No carbs and Pre-empted low through the regeneration |
@@ -61,8 +62,15 @@ Each changes in this change, in the same commit as the screen it pins.
   ("any other read never answers") and `CatchUpResumesWhenShown` never clears.
 - `frontend/ui/app/live.test.js`: the fake client (55) gains `fetchLowEvents`;
   "switching tabs back and forth" (151) counts one low events read per window;
-  a test mirroring #634's (1626-1665) for the low events read.
-- `frontend/ui/app/live.contract.test.mjs`: literals for the card (below).
+  a test mirroring #634's (1626-1665) for the low events read; and tests that
+  a Prompt answer, Log carbs and a carb grams edit each make the Overview read
+  `low-events` again when next shown.
+- `frontend/data.test.js`: a test for `fetchLowEvents`'s path and its
+  transport error, beside the deadline test that reads `fetchInsulin` (153-159).
+- `frontend/ui/app/live.contract.test.mjs`: literals for the card (below), in a
+  subtest named `Overview low events` placed before line 544's
+  `if (!expected.overview) return;`, which would otherwise skip it on every
+  store but the showcase.
 - `docs/design/recommendations-redesign.md`: the #634 must-survive list
   (1627-1646) is superseded by a restated one with the 2026-12-10 entry's
   additions and its two amended items applied (1898-1914).
@@ -127,8 +135,8 @@ every count above zero on `wearer-rescue-log`, whose fixture the generator
 reads from this same endpoint. A QA case whose Carb log watched its window
 would close the gap, at the cost of a new `QaCase`, its expectation dump and a
 re-measure of the five QA budgets (AGENTS.md, "Maintaining QA coverage eras").
-That is the operator's call, not this change's; the proposal records it as an
-accepted failure.
+The coordinating session decided against a new case (2026-12-10); the
+proposal records it as an accepted failure.
 
 ## ADR 692 — The insulin row's widths follow the Overview body, not the viewport
 
@@ -167,7 +175,9 @@ always-on scrollbar (about 15 px) the switch to three across lands near a
 1135 px viewport. Between them the card spans the row, which the lock measured
 wrap-free; three across never appears where a third is narrower than 307 px,
 which the lock also measured wrap-free. So nothing wraps either way, and the
-proposal records the shift as an accepted failure for the operator to confirm.
+proposal records the shift as an accepted failure; the coordinating session
+accepted this record and the shift (2026-12-10). The Edge1120 story says so in
+a comment: a story frame draws no gutter.
 
 **Hard to reverse?** The container is a seam every later width rule on the
 Overview will lean on, and the plays pin its shape at named frames. Changing to
@@ -186,6 +196,32 @@ again) and in `drawnKeys` for the window shown (so only the window on screen
 can hold the Overview behind). A window switched to whose read fails marks the
 Overview stale through `readWindow`'s existing failure path; the 90 d window
 is read in the background like the others whether or not the switch enables it.
+
+## Day writes change the card's counts, so they forget its read
+
+The read takes its counts from the Prompt answers and the Carb log, and every
+write to either advances the recorded-data revision, so the server drops its
+cached answer (piece 1's ADR, "The low events read is one fixed result").
+The app does not ask again by itself: `readAll` reads only keys that were
+forgotten, and today a Prompt answer forgets only `prompts` and the shown days
+(`readAnswersBack`, `live.js:791`), and Log carbs and a grams edit only the
+shown days (`:837`, `:847-848`). Without more, after answering a Low on the Day
+tab the Overview would draw its old Carbs eaten, No carbs and Not sure as
+current, and after a False low its old Low count.
+
+So `readAnswersBack`, `grams` and `logCarbs` each also forget the three
+windows' `low-events` keys. They do not read them back: the Day tab is on
+screen, and the Overview reads them when it is next shown, through the same
+`once` path as its first read. The server may answer that read with its
+labelled predecessor while it recomputes, which marks the Overview behind and
+is caught up (ADR 566). `write` forgets in `finally`, so a refused write forgets
+them too, as it does its day keys. The adapter has no carb-delete or
+answer-clear path today; one added later forgets them the same way.
+
+The Overview's other reads of recorded data (the profiles, Meal size, the
+insulin read, outcomes, the analysis) are not forgotten by these writes today
+either. The Carb log is an exclusion signal to several of them. That is
+outside this card and this change does not touch it.
 
 ## The lock document's edits
 

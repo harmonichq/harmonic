@@ -15,7 +15,17 @@ card's skeleton, and a store with no reading its "No data". Where the served
 observed days are 0, the card SHALL print "–" for Carbs eaten, No carbs, Not
 sure and Pre-empted lows. An answer the engine serves from before its last
 write SHALL mark the Overview stale, and the app SHALL read it again until it
-is current, as it reads the Overview's other cards.
+is current, as it reads the Overview's other cards. After a Prompt answer or a
+Carb log write on the Day tab, the app SHALL read the low events again when the
+Overview is next shown.
+
+#### Scenario: A Day write is not drawn over
+
+- **GIVEN** the Overview has drawn its low events
+- **WHEN** the person answers a Low, logs carbs, or edits a carb entry's grams
+  on the Day tab, and then shows the Overview
+- **THEN** the app reads the low events of every window again before drawing
+  them as current
 
 #### Scenario: The card follows the window switch
 

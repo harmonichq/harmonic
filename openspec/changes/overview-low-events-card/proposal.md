@@ -26,7 +26,8 @@ entries 29–31).
 - **The app reads `/api/explore/low-events`** per window through its one
   client, beside Meal size and the insulin read, and names it in the keys the
   Overview reads again after a write, on Retry and while an earlier answer is
-  being caught up (ADR 566).
+  being caught up (ADR 566). A Prompt answer, Log carbs and a carb grams edit
+  on the Day tab forget it, so the Overview reads it again when next shown.
 - **The lock document follows the build:** §1.1's and §1.3's Overview rows name
   the card and its states; §1.5 gains the four rows the 2026-12-10 entry words
   (Low, Carbs eaten, No carbs, Pre-empted low); §4.2 entries 29–31 read as
@@ -62,6 +63,10 @@ entries 29–31).
     served answer);
   - a stale answer drawn as current: the read is in the Overview's keys, its
     `input_data_age` marks the screen behind, and the catch-up reads it again;
+    and a Day write that changes the answers or the Carb log (a Prompt answer,
+    a False low among them, Log carbs, a carb grams edit) forgets the three
+    windows' low events, so the Overview reads them again when next shown and
+    never draws the counts from before the write as current;
   - a card drawn for one window with another window's answer;
   - a zero drawn where the Carb log never watched: with `observed_days` 0, Carbs
     eaten, No carbs, Not sure and Pre-empted lows print "–", never 0, in the
@@ -88,7 +93,8 @@ entries 29–31).
   - The three-across switch follows the Overview body's width (968 px), which a
     1120 px viewport gives when the pane draws no scrollbar gutter. With a
     classic always-on scrollbar it switches about 15 px later; below the switch
-    the card spans the row, so nothing wraps either way (ADR 692, the row).
+    the card spans the row, so nothing wraps either way (ADR 692, the row;
+    accepted by the coordinating session, 2026-12-10).
 - **Unsupported:** a per-card window switch; a per-low list; anything to act on.
 - **Evidence owed:** before and after renders of the Overview at 1440×900,
   1280×720, 1024, 768 and 390×844 from the permitted offline QA serve and the

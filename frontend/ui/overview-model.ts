@@ -386,15 +386,17 @@ export type LowEventsData = {
   /** Against the previous window of the same length, only when every one of
    *  its days holds readings: none against a null or partly recorded count. */
   change: Change | null;
-  /** The answer tallies: Yes, No and Not sure. */
-  yes: Sourced<number>;
+  /** Carbs eaten: the Yes answers plus the Lows a hand-logged Carb log entry
+   *  covers. Distinct Lows, so the sum counts none twice: a Low with a stored
+   *  answer is never carb-logged (`pending_prompts.carb_logged`). */
+  carbs: Sourced<number>;
+  /** The other answer tallies: No and Not sure. */
   no: Sourced<number>;
   notSure: Sourced<number>;
-  /** The Lows a hand-logged Carb log entry covers, with no answer. */
-  carbLogged: Sourced<number>;
   /** Pre-empted lows: never printed, so never among the Lows. */
   preempted: Sourced<number>;
-  /** Observed rescue coverage: the days the Carb log watched of the window's days. */
+  /** Observed rescue coverage, printed as Carb log days: the days the Carb log
+   *  watched of the window's days. */
   watched: Sourced<number>;
   days: Sourced<number>;
 };
@@ -418,10 +420,9 @@ export function lowEvents(store: OverviewStore, window: Window): LowEventsData |
   return {
     lows,
     change: whole ? delta(sourced(`${root}.previous.lows`), lows, 'lows') : null,
-    yes: sourced(`${root}.answers.confirmed_rescue`),
+    carbs: sourced(`${root}.answers.confirmed_rescue + ${root}.carb_logged_lows`),
     no: sourced(`${root}.answers.explicit_no`),
     notSure: sourced(`${root}.answers.not_sure`),
-    carbLogged: sourced(`${root}.carb_logged_lows`),
     preempted: sourced(`${root}.preempted_lows`),
     watched: sourced(`${root}.observed_days`),
     days: sourced(`${root}.window.data_days`),

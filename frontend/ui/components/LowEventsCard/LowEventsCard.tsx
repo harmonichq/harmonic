@@ -2,17 +2,16 @@
 // window's Lows and how they were answered, read from
 // `/api/explore/low-events?days=N`, counts only. Titled "Low events". Three
 // blocks, each a headline row and its counts: Lows, with its change against
-// the previous window and beneath it Yes, No, Not sure and the Carb log's
-// Lows; Pre-empted lows, a count of its own, never among the Lows; and the
-// days the Carb log watched of the window's days. The change is a Delta, drawn
-// only against a previous window whose every day holds readings. No rate, no
-// percentage and no remainder of Lows with no record: a Low nobody answered is
-// unknown, and the card names nothing for it. Like the other Overview cards it
-// never prints its window. A window with no reading says "No data"; one not
-// read yet is its skeleton, in its own rows' shape. Nothing to act on.
-//
-// `LowEventsFrame` takes the rows, so the stories can draw the variants the
-// operator has yet to choose between (§2.5, 2026-12-10, awaiting the vote).
+// the previous window and beneath it Carbs eaten (the Yes answers and the
+// Carb log's Lows, one count), No carbs and Not sure; Pre-empted lows, a count
+// of its own, never among the Lows; and Carb log days, the days the Carb log
+// watched of the window's days. The change is a Delta, fewer Lows the good
+// way, drawn only against a previous window whose every day holds readings.
+// No rate, no percentage and no remainder of Lows with no record: a Low nobody
+// answered is unknown, and the card names nothing for it. Like the other
+// Overview cards it never prints its window. A window with no reading says
+// "No data"; one not read yet is its skeleton, in its own rows' shape.
+// Nothing to act on.
 import { Fragment } from 'react';
 import type { Sourced } from '../../answers';
 import { Delta } from '../../Delta';
@@ -26,7 +25,7 @@ import './LowEventsCard.css';
  *  size; `opens` a block after the first, under a rule; `change` the
  *  headline's, where one is drawn; `of` the whole a count is part of
  *  ("13 of 14"). */
-export type LowEventsLine = {
+type LowEventsLine = {
   kind: 'headline' | 'count'; label: string; value: Sourced<number>;
   opens?: boolean; change?: Change | null; of?: Sourced<number>;
 };
@@ -77,44 +76,36 @@ function SkeletonRows({ shape }: { shape: Pick<LowEventsLine, 'kind' | 'opens'>[
   );
 }
 
-/** The card's frame: its title, then its skeleton, "No data" or its rows. */
-export function LowEventsFrame({ data, lines, shape }: {
-  data: LowEventsData | 'none' | null; lines: (data: LowEventsData) => LowEventsLine[];
-  shape: Pick<LowEventsLine, 'kind' | 'opens'>[];
-}) {
+/** The card's rows: Lows and what was eaten for them, Pre-empted lows apart,
+ *  and the days the Carb log watched. */
+export const lowEventsLines = (d: LowEventsData): LowEventsLine[] => [
+  { kind: 'headline', label: 'Lows', value: d.lows, change: d.change },
+  { kind: 'count', label: 'Carbs eaten', value: d.carbs },
+  { kind: 'count', label: 'No carbs', value: d.no },
+  { kind: 'count', label: 'Not sure', value: d.notSure },
+  { kind: 'headline', label: 'Pre-empted lows', value: d.preempted, opens: true },
+  { kind: 'count', label: 'Carb log days', value: d.watched, of: d.days, opens: true },
+];
+
+/** The skeleton's rows, in the shape of the rows above. */
+const SHAPE: Pick<LowEventsLine, 'kind' | 'opens'>[] = [
+  { kind: 'headline' }, { kind: 'count' }, { kind: 'count' }, { kind: 'count' },
+  { kind: 'headline', opens: true }, { kind: 'count', opens: true },
+];
+
+/** The card: its title, then its skeleton, "No data" or its rows. */
+export function LowEventsCard({ data }: { data: LowEventsData | 'none' | null }) {
   const heading = <h2 className="ui-scard__title ui-scard__heading">Low events</h2>;
   if (data === null) {
     return (
       <section className="ui-scard ui-low-events" aria-busy="true">
         {heading}
-        <SkeletonRows shape={shape} />
+        <SkeletonRows shape={SHAPE} />
       </section>
     );
   }
   if (data === 'none') {
     return <section className="ui-scard ui-low-events">{heading}<p className="ui-scard__none">No data</p></section>;
   }
-  return <section className="ui-scard ui-low-events">{heading}<Rows lines={lines(data)} /></section>;
-}
-
-/** The card's rows: Lows and how they were answered, Pre-empted lows apart,
- *  and the days the Carb log watched. */
-export const lowEventsLines = (d: LowEventsData): LowEventsLine[] => [
-  { kind: 'headline', label: 'Lows', value: d.lows, change: d.change },
-  { kind: 'count', label: 'Yes', value: d.yes },
-  { kind: 'count', label: 'No', value: d.no },
-  { kind: 'count', label: 'Not sure', value: d.notSure },
-  { kind: 'count', label: 'Carb log', value: d.carbLogged },
-  { kind: 'headline', label: 'Pre-empted lows', value: d.preempted, opens: true },
-  { kind: 'count', label: 'Days watched', value: d.watched, of: d.days, opens: true },
-];
-
-/** The skeleton's rows, in the shape of the rows above. */
-export const SHAPE: Pick<LowEventsLine, 'kind' | 'opens'>[] = [
-  { kind: 'headline' }, { kind: 'count' }, { kind: 'count' }, { kind: 'count' }, { kind: 'count' },
-  { kind: 'headline', opens: true }, { kind: 'count', opens: true },
-];
-
-export function LowEventsCard({ data }: { data: LowEventsData | 'none' | null }) {
-  return <LowEventsFrame data={data} lines={lowEventsLines} shape={SHAPE} />;
+  return <section className="ui-scard ui-low-events">{heading}<Rows lines={lowEventsLines(data)} /></section>;
 }

@@ -3,16 +3,17 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { expect } from 'storybook/test';
-import { answers, sourced, type Sourced } from '../../answers';
+import { answers, type Sourced } from '../../answers';
 import { lowEvents, type LowEventsData, type OverviewStore, type Window } from '../../overview-model';
 import { formatValue } from '../../provenance.js';
 import { OverviewScreen } from '../../screens/Overview/OverviewScreen';
-import { LowEventsCard, LowEventsFrame, lowEventsLines, SHAPE, type LowEventsLine } from './LowEventsCard';
+import { LowEventsCard, lowEventsLines } from './LowEventsCard';
 
 // §4.2 LowEventsCard (§2.5 2026-12-10, ADR 692), each state a store the
 // generator serves (gen_ui_fixtures._require_low_events fails if one stops):
 // - Populated: wearer-rescue-log at 14 d, every count above zero, the Carb
-//   log watching some but not all of the window's days.
+//   log watching some but not all of the window's days; its Lows rose, red.
+// - Falling: the same store at 30 d, its Lows fell, green.
 // - Not watched: the wearer at 30 d, its Lows and a whole previous window,
 //   and nothing the Carb log recorded by the window's end: every tally 0.
 // - Previous partly recorded: wearer-focus-maturing at 30 d, 27 of its
@@ -21,12 +22,8 @@ import { LowEventsCard, LowEventsFrame, lowEventsLines, SHAPE, type LowEventsLin
 //   reading, whose Low count is null: no change drawn, and no 0.
 // - No Lows: wearer-no-lows at 14 d, no reading under 80 mg/dL.
 // - No data: the unsynced store, no window. Loading: not yet read.
-// Phone at 390; desktop at the summary's metrics column, 360 px, the
-// placement recommended to the operator (§2.5, 2026-12-10, open item a).
-//
-// The Vote stories draw the alternatives the operator has yet to choose
-// between (§2.5, 2026-12-10, awaiting the operator); the variants not chosen
-// go once he has voted.
+// Phone at 390; desktop at the width the insulin row gives each of its three
+// cards at 1440 and up, 357 px (§2.5 2026-12-10, placement).
 const meta = {
   title: 'LowEventsCard',
   component: LowEventsCard,
@@ -35,7 +32,7 @@ const meta = {
 export default meta;
 
 type Story = StoryObj<typeof meta>;
-const COLUMN = { frame: { width: 360 + 64, padding: 32 } };
+const COLUMN = { frame: { width: 357 + 64, padding: 32 } };
 
 type Served = {
   lows: number;
@@ -50,45 +47,51 @@ const read = (store: OverviewStore, window: Window): LowEventsData => {
 };
 
 /** The card prints every figure its rows name, each equal to its served field
- *  in its format, and no other number; the rows in `labels`' order; the Lows'
- *  count is the served `lows`, and Pre-empted lows a block of its own after a
- *  rule; no percent, rate or remainder, no word for a Low as untreated, and no
- *  control. A change is drawn only against a previous window whose every day
- *  holds readings, as the served Low counts' difference. */
-const printed = (store: OverviewStore, window: Window, lines = lowEventsLines,
-  labels = ['Lows', 'Yes', 'No', 'Not sure', 'Carb log', 'Pre-empted lows', 'Days watched']): Story['play'] =>
-  async ({ canvasElement }) => {
-    const data = read(store, window);
-    const root = `overview.${store}.low_events.${window}`;
-    const card = canvasElement.querySelector('.ui-low-events')!;
-    await expect(card.querySelector('h2')?.textContent).toBe('Low events');
-    const rows = [...card.querySelectorAll('[role="row"]')];
-    await expect(rows.map((row) => row.querySelector('[role="rowheader"]')?.textContent)).toEqual(labels);
-    const figures: Sourced<number>[] = lines(data).flatMap((line) => [line.value, ...(line.of ? [line.of] : [])]);
-    if (data.change) figures.push(data.change.amount);
-    for (const value of figures) {
-      await expect(card.querySelector(`[data-source="${value.source}"]`)?.textContent)
-        .toBe(formatValue(value.value, value.format));
-    }
-    await expect(card.querySelectorAll('[data-source]').length).toBe(figures.length);
-    await expect(rows[0].querySelector('[role="cell"] [data-source]')?.getAttribute('data-source')).toBe(`${root}.lows`);
-    const preempted = rows.find((row) => row.querySelector('[role="rowheader"]')?.textContent === 'Pre-empted lows')!;
-    await expect(preempted.previousElementSibling?.classList.contains('ui-low-rows__rule')).toBe(true);
-    await expect(preempted.querySelector('[data-source]')?.getAttribute('data-source')).toBe(`${root}.preempted_lows`);
-    await expect(card.textContent).not.toMatch(/%|rate|untreated|nothing/i);
-    const previous = served(store, window).previous;
-    const whole = previous.lows !== null && previous.reading_days === previous.data_days;
-    await expect(card.querySelectorAll('.ui-delta').length).toBe(whole ? 1 : 0);
-    if (whole) {
-      const [larger, smaller] = served(store, window).lows >= previous.lows!
-        ? [`${root}.lows`, `${root}.previous.lows`] : [`${root}.previous.lows`, `${root}.lows`];
-      await expect(card.querySelector('.ui-delta [data-source]')?.getAttribute('data-source'))
-        .toBe(`${larger} − ${smaller}`);
-    } else {
-      await expect(card.querySelector('[data-source*="previous"]')).toBeNull();
-    }
-    await expect(card.querySelectorAll('button, a, input, select, [role="button"], [tabindex]').length).toBe(0);
-  };
+ *  in its format, and no other number; its rows in the locked order; the Lows'
+ *  count is the served `lows`, Carbs eaten the Yes answers plus the Carb log's
+ *  Lows, and Pre-empted lows a block of its own after a rule; no percent, rate
+ *  or remainder, no word for a Low as untreated, and no control. A change is
+ *  drawn only against a previous window whose every day holds readings, as the
+ *  served Low counts' difference, green when they fell and red when they rose. */
+const printed = (store: OverviewStore, window: Window): Story['play'] => async ({ canvasElement }) => {
+  const data = read(store, window);
+  const root = `overview.${store}.low_events.${window}`;
+  const card = canvasElement.querySelector('.ui-low-events')!;
+  await expect(card.querySelector('h2')?.textContent).toBe('Low events');
+  const rows = [...card.querySelectorAll('[role="row"]')];
+  const label = (row: Element) => row.querySelector('[role="rowheader"]')?.textContent;
+  await expect(rows.map(label))
+    .toEqual(['Lows', 'Carbs eaten', 'No carbs', 'Not sure', 'Pre-empted lows', 'Carb log days']);
+  const figures: Sourced<number>[] = lowEventsLines(data).flatMap((line) => [line.value, ...(line.of ? [line.of] : [])]);
+  if (data.change) figures.push(data.change.amount);
+  for (const value of figures) {
+    await expect(card.querySelector(`[data-source="${value.source}"]`)?.textContent)
+      .toBe(formatValue(value.value, value.format));
+  }
+  await expect(card.querySelectorAll('[data-source]').length).toBe(figures.length);
+  await expect(rows[0].querySelector('[role="cell"] [data-source]')?.getAttribute('data-source')).toBe(`${root}.lows`);
+  await expect(rows[1].querySelector('[data-source]')?.getAttribute('data-source'))
+    .toBe(`${root}.answers.confirmed_rescue + ${root}.carb_logged_lows`);
+  const preempted = rows.find((row) => label(row) === 'Pre-empted lows')!;
+  await expect(preempted.previousElementSibling?.classList.contains('ui-low-rows__rule')).toBe(true);
+  await expect(preempted.querySelector('[data-source]')?.getAttribute('data-source')).toBe(`${root}.preempted_lows`);
+  await expect(card.textContent).not.toMatch(/%|rate|untreated|nothing/i);
+  const { lows, previous } = served(store, window);
+  const whole = previous.lows !== null && previous.reading_days === previous.data_days;
+  await expect(card.querySelectorAll('.ui-delta').length).toBe(whole ? 1 : 0);
+  if (whole) {
+    const [larger, smaller] = lows >= previous.lows!
+      ? [`${root}.lows`, `${root}.previous.lows`] : [`${root}.previous.lows`, `${root}.lows`];
+    await expect(card.querySelector('.ui-delta [data-source]')?.getAttribute('data-source'))
+      .toBe(`${larger} − ${smaller}`);
+    const tone = lows < previous.lows! ? 'ui-delta ui-delta--favorable'
+      : lows > previous.lows! ? 'ui-delta ui-delta--adverse' : 'ui-delta';
+    await expect(card.querySelector('.ui-delta')?.className).toBe(tone);
+  } else {
+    await expect(card.querySelector('[data-source*="previous"]')).toBeNull();
+  }
+  await expect(card.querySelectorAll('button, a, input, select, [role="button"], [tabindex]').length).toBe(0);
+};
 
 /** "No data" under the title, and no number. */
 const none: Story['play'] = async ({ canvasElement }) => {
@@ -122,6 +125,7 @@ const loading: Story['play'] = async ({ canvasElement }) => {
 };
 
 const populated = lowEvents('wearer-rescue-log', '14');
+const falling = lowEvents('wearer-rescue-log', '30');
 const notWatched = lowEvents('wearer', '30');
 const partlyRecorded = lowEvents('wearer-focus-maturing', '30');
 const noPrevious = lowEvents('wearer-first-days', '14');
@@ -131,6 +135,10 @@ const noData = lowEvents('wearer-unsynced', '14');
 export const Populated: Story = { args: { data: populated }, play: printed('wearer-rescue-log', '14') };
 export const PopulatedDesktop: Story = {
   args: { data: populated }, parameters: COLUMN, play: printed('wearer-rescue-log', '14'),
+};
+export const Falling: Story = { args: { data: falling }, play: printed('wearer-rescue-log', '30') };
+export const FallingDesktop: Story = {
+  args: { data: falling }, parameters: COLUMN, play: printed('wearer-rescue-log', '30'),
 };
 export const NotWatched: Story = { args: { data: notWatched }, play: printed('wearer', '30') };
 export const NotWatchedDesktop: Story = { args: { data: notWatched }, parameters: COLUMN, play: printed('wearer', '30') };
@@ -151,146 +159,32 @@ export const NoDataDesktop: Story = { args: { data: noData }, parameters: COLUMN
 export const Loading: Story = { args: { data: null }, play: loading };
 export const LoadingDesktop: Story = { args: { data: null }, parameters: COLUMN, play: loading };
 
-// --- Awaiting the operator's vote (§2.5, 2026-12-10) ---------------------------
-// Each Vote story draws one alternative to the card above, at the desktop
-// column. The card above is the recommended variant of every open item.
-
-/** (b) Labels: each count named by what it records, not by the answer given. */
-const meaningLines = (d: LowEventsData): LowEventsLine[] => [
-  { kind: 'headline', label: 'Lows', value: d.lows, change: d.change },
-  { kind: 'count', label: 'Carbs eaten', value: d.yes },
-  { kind: 'count', label: 'No carbs', value: d.no },
-  { kind: 'count', label: 'Not sure', value: d.notSure },
-  { kind: 'count', label: 'Carbs logged', value: d.carbLogged },
-  { kind: 'headline', label: 'Pre-empted lows', value: d.preempted, opens: true },
-  { kind: 'count', label: 'Carb log days', value: d.watched, of: d.days, opens: true },
-];
-export const VoteLabelsMeaning: Story = {
-  args: { data: populated },
-  parameters: COLUMN,
-  render: ({ data }) => <LowEventsFrame data={data} lines={meaningLines} shape={SHAPE} />,
-  play: printed('wearer-rescue-log', '14', meaningLines,
-    ['Lows', 'Carbs eaten', 'No carbs', 'Not sure', 'Carbs logged', 'Pre-empted lows', 'Carb log days']),
-};
-
-/** (c) Direction: a falling Low count drawn the good way, green as Below 70's
- *  is (the card above), or in neutral ink with its arrow. Both on the rescue
- *  log's 30 days, whose Lows fell. */
-const falling = lowEvents('wearer-rescue-log', '30');
-const fallingGood: Story['play'] = async (context) => {
-  await printed('wearer-rescue-log', '30')!(context);
-  await expect(context.canvasElement.querySelector('.ui-delta--favorable')).not.toBeNull();
-};
-export const VoteDirectionGood: Story = { args: { data: falling }, parameters: COLUMN, play: fallingGood };
-export const VoteDirectionNeutral: Story = {
-  args: { data: falling },
-  parameters: COLUMN,
-  render: ({ data }) => {
-    const d = data as LowEventsData;
-    return <LowEventsCard data={{ ...d, change: d.change && { ...d.change, tone: null } }} />;
-  },
-  play: async (context) => {
-    await printed('wearer-rescue-log', '30')!(context);
-    const delta = context.canvasElement.querySelector('.ui-delta')!;
-    await expect(delta.className).toBe('ui-delta');
-    await expect(delta.textContent).toMatch(/^▼/);
-  },
-};
-
-/** (d) The carb-logged Lows summed with the Yes answers, as one Carbs count. */
-const withYesLines = (store: OverviewStore, window: Window) => (d: LowEventsData): LowEventsLine[] => [
-  { kind: 'headline', label: 'Lows', value: d.lows, change: d.change },
-  {
-    kind: 'count', label: 'Carbs',
-    value: sourced(`overview.${store}.low_events.${window}.answers.confirmed_rescue`
-      + ` + overview.${store}.low_events.${window}.carb_logged_lows`),
-  },
-  { kind: 'count', label: 'No', value: d.no },
-  { kind: 'count', label: 'Not sure', value: d.notSure },
-  { kind: 'headline', label: 'Pre-empted lows', value: d.preempted, opens: true },
-  { kind: 'count', label: 'Days watched', value: d.watched, of: d.days, opens: true },
-];
-export const VoteCarbsWithYes: Story = {
-  args: { data: populated },
-  parameters: COLUMN,
-  render: ({ data }) => (
-    <LowEventsFrame data={data} lines={withYesLines('wearer-rescue-log', '14')} shape={SHAPE} />
-  ),
-  play: printed('wearer-rescue-log', '14', withYesLines('wearer-rescue-log', '14'),
-    ['Lows', 'Carbs', 'No', 'Not sure', 'Pre-empted lows', 'Days watched']),
-};
-
-/** (e) A partly recorded previous window drawn as counts, under the Lows: its
- *  Low count, and its days with readings of its days. No change. */
-const partlyLines = (d: LowEventsData): LowEventsLine[] => {
-  const root = 'overview.wearer-focus-maturing.low_events.30.previous';
-  return [
-    { kind: 'headline', label: 'Lows', value: d.lows, change: d.change },
-    { kind: 'count', label: 'Previous', value: sourced(`${root}.lows`) },
-    {
-      kind: 'count', label: 'Days with readings', value: sourced(`${root}.reading_days`),
-      of: sourced(`${root}.data_days`),
-    },
-    ...lowEventsLines(d).slice(1),
-  ];
-};
-export const VotePartlyCounts: Story = {
-  args: { data: partlyRecorded },
-  parameters: COLUMN,
-  render: ({ data }) => <LowEventsFrame data={data} lines={partlyLines} shape={SHAPE} />,
-  play: async ({ canvasElement }) => {
-    const card = canvasElement.querySelector('.ui-low-events')!;
-    const root = 'overview.wearer-focus-maturing.low_events.30';
-    await expect(card.querySelector('.ui-delta')).toBeNull();
-    for (const field of ['lows', 'previous.lows', 'previous.reading_days', 'previous.data_days']) {
-      await expect(card.querySelector(`[data-source="${root}.${field}"]`)?.textContent)
-        .toBe(String(sourced<number>(`${root}.${field}`).value));
-    }
-  },
-};
-
-/** (a) Placement on today's Overview: the card composed into the locked screen
- *  as a mock, the screen itself unchanged but for the row the card joins. In
- *  the summary: on desktop under the metrics, in their column beside the
- *  glucose profile; on the phone after the profile, before the basal estimate.
- *  In the insulin row: on desktop a third card, three across; on the phone
- *  stacked after the Bolus review. Last: after the insulin row, on desktop
- *  half a row as each insulin card is; on the phone the last card. Framed as
- *  the Overview screen's own stories frame it, the app's viewport, so the rail
+/** The locked placement (§2.5 2026-12-10), drawn on today's Overview as a mock
+ *  until the screen takes it (#692 piece 4): the card first in the insulin row,
+ *  before the Insulin summary and the Bolus review. On desktop from a 1120 px
+ *  viewport, three across; below it, where a third of the row is too narrow
+ *  for "Pre-empted lows" on one line, the card across the row above the two
+ *  insulin cards, which keep today's halves; on the phone stacked, directly
+ *  above the Insulin summary. The screen is otherwise unchanged. Framed as the
+ *  Overview screen's own stories frame it, the app's viewport, so the rail
  *  stays and only the pane, or the phone's page, scrolls. */
-type Placement = 'summary' | 'row' | 'last';
-const ANCHORS: Record<'phone' | 'desktop', Record<Placement, [string, InsertPosition]>> = {
-  phone: {
-    summary: ['.ui-overview__profile', 'afterend'],
-    row: ['.ui-overview__insulin', 'beforeend'],
-    last: ['.ui-overview__insulin', 'afterend'],
-  },
-  desktop: {
-    summary: ['.ui-overview__metrics', 'beforeend'],
-    row: ['.ui-overview__insulin', 'beforeend'],
-    last: ['.ui-overview__insulin', 'afterend'],
-  },
-};
-function Placed({ layout, at }: { layout: 'phone' | 'desktop'; at: Placement }) {
+type Row = 'stacked' | 'three' | 'spanning';
+function Placed({ layout, row: shape }: { layout: 'phone' | 'desktop'; row: Row }) {
   const page = useRef<HTMLDivElement>(null);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
-    const [selector, position] = ANCHORS[layout][at];
-    const anchor = page.current!.querySelector<HTMLElement>(selector)!;
-    const host = document.createElement('div');
-    host.className = 'vote-placement';
-    host.style.cssText = at === 'row' ? 'display: grid'
-      : layout === 'desktop' && at === 'last'
-        ? 'display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 24px'
-        : 'display: grid; margin-top: 24px';
-    if (layout === 'desktop' && at === 'row') anchor.style.gridTemplateColumns = 'repeat(3, minmax(0, 1fr))';
-    anchor.insertAdjacentElement(position, host);
+    const row = page.current!.querySelector<HTMLElement>('.ui-overview__insulin')!;
+    const host = row.insertAdjacentElement('afterbegin', document.createElement('div')) as HTMLElement;
+    host.className = 'placement-mock';
+    host.style.display = 'grid';
+    if (shape === 'three') row.style.gridTemplateColumns = 'repeat(3, minmax(0, 1fr))';
+    if (shape === 'spanning') host.style.gridColumn = '1 / -1';
     setSlot(host);
     return () => {
       host.remove();
-      anchor.style.gridTemplateColumns = '';
+      row.style.gridTemplateColumns = '';
     };
-  }, [layout, at]);
+  }, [shape]);
   // The app's viewport (#app, app.css): its height, and nothing past it, so a
   // visually hidden row deep in the pane cannot lengthen the document and let
   // the rail scroll away.
@@ -301,14 +195,43 @@ function Placed({ layout, at }: { layout: 'phone' | 'desktop'; at: Placement }) 
     </div>
   );
 }
-/** The card is where its placement puts it, and the screen keeps the app's
- *  frame: it is the frame's height, the document no taller, and its pane (or
- *  phone page) scrolls. */
-const placed = (where: string, inside = false): Story['play'] => async ({ canvasElement }) => {
-  const host = canvasElement.querySelector('.vote-placement')!;
-  await expect(host.querySelector('.ui-low-events')).not.toBeNull();
-  await expect(inside ? host.parentElement?.matches(where)
-    : host.previousElementSibling?.matches(where) || host.parentElement?.matches(where)).toBe(true);
+/** The card is first in the insulin row, then the Insulin summary and the Bolus
+ *  review: three side by side; or the card across the row above the two side
+ *  by side; or on the phone each under the last. No title, label or value in
+ *  the row wraps. And the screen keeps the app's frame: it is the frame's
+ *  height, the document no taller, and its pane (or phone page) scrolls. */
+const placed = (shape: Row): Story['play'] => async ({ canvasElement }) => {
+  const row = canvasElement.querySelector('.ui-overview__insulin')!;
+  await expect([...row.children].map((child) => child.querySelector('h2')?.textContent))
+    .toEqual(['Low events', 'Insulin summary', 'Bolus review (daily average)']);
+  const [card, summary, review] = [...row.children].map((child) => child.getBoundingClientRect());
+  if (shape === 'three') {
+    await expect([summary.top, review.top].map(Math.round)).toEqual([Math.round(card.top), Math.round(card.top)]);
+    await expect(card.right).toBeLessThan(summary.left);
+    await expect(summary.right).toBeLessThan(review.left);
+  } else if (shape === 'spanning') {
+    await expect(card.bottom).toBeLessThan(summary.top);
+    await expect(Math.round(summary.top)).toBe(Math.round(review.top));
+    await expect(Math.round(card.width)).toBe(Math.round(review.right - summary.left));
+  } else {
+    await expect(card.bottom).toBeLessThan(summary.top);
+    await expect(summary.bottom).toBeLessThan(review.top);
+  }
+  // A line box per text: rects that overlap vertically are one line.
+  const lines = (el: Element) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    let count = 0;
+    let bottom = -Infinity;
+    for (const r of [...range.getClientRects()].filter((r) => r.width > 0).sort((a, b) => a.top - b.top)) {
+      if (r.top >= bottom - 2) count += 1;
+      bottom = Math.max(bottom, r.bottom);
+    }
+    return count;
+  };
+  const texts = [...row.querySelectorAll('h2, [role="rowheader"], [role="columnheader"], [role="cell"]')]
+    .filter((el) => el.textContent!.trim());
+  await expect(texts.filter((el) => lines(el) > 1).map((el) => el.textContent)).toEqual([]);
   const screen = canvasElement.querySelector('.ui-overview')!;
   const shot = canvasElement.closest<HTMLElement>('[data-shot]') ?? canvasElement.querySelector<HTMLElement>('[data-shot]')!;
   await expect(Math.round(screen.getBoundingClientRect().height)).toBe(Math.round(shot.getBoundingClientRect().height));
@@ -317,32 +240,17 @@ const placed = (where: string, inside = false): Story['play'] => async ({ canvas
   const scroller = canvasElement.querySelector<HTMLElement>('[data-scroll="page"]')!;
   await expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
 };
-// The Overview screen's own story frames (OverviewScreen.stories.tsx FRAMES).
-const SCREEN = {
-  phone: { frame: { width: 390, height: 844, padding: 0 } },
-  desktop: { frame: { width: 1440, height: 900, padding: 0 } },
-} as const;
-export const VotePlacementSummaryPhone: Story = {
-  args: { data: populated }, parameters: SCREEN.phone,
-  render: () => <Placed layout="phone" at="summary" />, play: placed('.ui-overview__profile'),
+// The Overview screen's own story frames (OverviewScreen.stories.tsx FRAMES,
+// and its tablet frame for the narrowest desktop width).
+export const PlacementMockPhone: Story = {
+  args: { data: populated }, parameters: { frame: { width: 390, height: 844, padding: 0 } },
+  render: () => <Placed layout="phone" row="stacked" />, play: placed('stacked'),
 };
-export const VotePlacementSummaryDesktop: Story = {
-  args: { data: populated }, parameters: SCREEN.desktop,
-  render: () => <Placed layout="desktop" at="summary" />, play: placed('.ui-overview__metrics'),
+export const PlacementMockDesktop: Story = {
+  args: { data: populated }, parameters: { frame: { width: 1440, height: 900, padding: 0 } },
+  render: () => <Placed layout="desktop" row="three" />, play: placed('three'),
 };
-export const VotePlacementRowPhone: Story = {
-  args: { data: populated }, parameters: SCREEN.phone,
-  render: () => <Placed layout="phone" at="row" />, play: placed('.ui-overview__insulin', true),
-};
-export const VotePlacementRowDesktop: Story = {
-  args: { data: populated }, parameters: SCREEN.desktop,
-  render: () => <Placed layout="desktop" at="row" />, play: placed('.ui-overview__insulin', true),
-};
-export const VotePlacementLastPhone: Story = {
-  args: { data: populated }, parameters: SCREEN.phone,
-  render: () => <Placed layout="phone" at="last" />, play: placed('.ui-overview__insulin'),
-};
-export const VotePlacementLastDesktop: Story = {
-  args: { data: populated }, parameters: SCREEN.desktop,
-  render: () => <Placed layout="desktop" at="last" />, play: placed('.ui-overview__insulin'),
+export const PlacementMockTablet: Story = {
+  args: { data: populated }, parameters: { frame: { width: 768, height: 1024, padding: 0 } },
+  render: () => <Placed layout="desktop" row="spanning" />, play: placed('spanning'),
 };

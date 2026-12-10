@@ -185,11 +185,10 @@ function Placed({ layout, row: shape }: { layout: 'phone' | 'desktop'; row: Row 
       row.style.gridTemplateColumns = '';
     };
   }, [shape]);
-  // The app's viewport (#app, app.css): its height, and nothing past it, so a
-  // visually hidden row deep in the pane cannot lengthen the document and let
-  // the rail scroll away.
+  // A holder with no box of its own: the screen sits in the frame as the
+  // Overview screen's stories put it there.
   return (
-    <div ref={page} style={{ height: '100%', position: 'relative', overflow: 'clip' }}>
+    <div ref={page} style={{ display: 'contents' }}>
       <OverviewScreen layout={layout} store="wearer" />
       {slot && createPortal(<LowEventsCard data={populated} />, slot)}
     </div>

@@ -975,11 +975,23 @@ def _require_low_events(overview: dict) -> None:
     first days no observed day and no previous Low count; the unsynced store no
     window; and at 90 days the wearer no previous Low count. At 30 days the
     maturing Focus's previous window holds some but not all of its days'
-    readings, and a Low count; at 14 days the no-lows store a window with no Low."""
+    readings, and a Low count; at 14 days the no-lows store a window with no Low.
+    The change each card story draws (#692): at 14 days the rescue log's Lows
+    rise and at 30 days fall, each against a whole previous window; at 30 days
+    the wearer's Lows with nothing the Carb log recorded (no observed day, no
+    answer, no carb-logged Low) against a whole previous window; and the no-lows
+    store's 0 against a whole previous window's 0."""
     log = overview["wearer-rescue-log"]["low_events"]["14"]
     first = overview["wearer-first-days"]["low_events"]["14"]
     partly = overview["wearer-focus-maturing"]["low_events"]["30"]["previous"]
     no_lows = overview["wearer-no-lows"]["low_events"]["14"]
+    falling = overview["wearer-rescue-log"]["low_events"]["30"]
+    unwatched = overview["wearer"]["low_events"]["30"]
+
+    def whole(served: dict) -> bool:
+        previous = served["previous"]
+        return previous["lows"] is not None and previous["reading_days"] == previous["data_days"]
+
     counts = [log["lows"], log["previous"]["lows"], *log["answers"].values(),
               log["carb_logged_lows"], log["preempted_lows"]]
     if (not all(count and count > 0 for count in counts)
@@ -988,8 +1000,14 @@ def _require_low_events(overview: dict) -> None:
             or overview["wearer-unsynced"]["low_events"]["14"]["window"] is not None
             or overview["wearer"]["low_events"]["90"]["previous"]["lows"] is not None
             or not 0 < partly["reading_days"] < partly["data_days"] or partly["lows"] is None
-            or no_lows["window"] is None or no_lows["lows"] != 0):
-        raise SystemExit(f"the low events stores no longer serve their states: {log} {first} {partly} {no_lows}")
+            or no_lows["window"] is None or no_lows["lows"] != 0
+            or not whole(log) or not log["lows"] > log["previous"]["lows"]
+            or not whole(falling) or not falling["lows"] < falling["previous"]["lows"]
+            or not whole(unwatched) or not unwatched["lows"] > 0 or unwatched["observed_days"] != 0
+            or any(unwatched["answers"].values()) or unwatched["carb_logged_lows"] != 0
+            or not whole(no_lows) or no_lows["previous"]["lows"] != 0):
+        raise SystemExit("the low events stores no longer serve their states: "
+                         f"{log} {falling} {unwatched} {first} {partly} {no_lows}")
 
 
 def _day_navigator(client: TestClient) -> dict:

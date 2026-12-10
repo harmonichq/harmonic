@@ -50,7 +50,10 @@ Two committed outputs, one generator, one ``--check``:
   wearer's history, its person logging the treated lows of the fortnight's
   first week as they happen, answering the three oldest low prompts Yes, No and
   Not sure, and logging one Rescue carb where no reading near it is low. Of that
-  store only the low events are read.
+  store only the low events are read. They are read too for
+  ``wearer-focus-maturing`` (a history whose 30 days before the window are
+  partly recorded) and ``wearer-no-lows``, the wearer's history with no
+  reading under 80 mg/dL (no Low; #692).
 
   ``changes`` holds the Changes components' answers by store (the admission,
   every Trial on the roster, the Focus records with their served titles). The
@@ -262,10 +265,16 @@ WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 # their carbs in "g" (§2.5, 2026-10-25, ADR 633). Food, Bolus, Manual, Override,
 # Standard, Extended and Quick are §1.5's since the cards reached the Overview
 # (§2.5, 2026-10-26 #634); these are the plain interface words beside them.
+# The low events card's title and rows (§2.5, 2026-12-10 #692), admitted to the
+# library card ahead of their §1.5 rows; the last four are the labels of the
+# variants the operator has yet to choose between, and go with the variant not
+# chosen.
 OVERVIEW_LABELS = ("vs", "Insulin summary", "Average daily insulin", "Basal",
                    "Average daily boluses", "Control-IQ", "Average daily carbs", "g",
                    "Bolus review (daily average)", "Type", "Correction",
-                   "Delivery method")
+                   "Delivery method",
+                   "Low events", "Carb log", "Pre-empted lows", "Days watched",
+                   "Carbs eaten", "No carbs", "Carbs logged", "Carb log on")
 CARB_RATIO_CASE = "basal-and-carb-ratio-lower"
 # A standalone habit (ADR 528): the QA case whose two rises its missed-meal habit
 # claims, and the wearer's lunch never bolused for on every weekday (the wearer's
@@ -308,6 +317,8 @@ FIRST_DAYS = 5
 # The Meal size card's size with no At 3 h (#602): on the wearer's first day
 # alone, the one meal under 25 g had a later meal within three hours.
 FIRST_DAY = 1
+# The low events card's window with no Low (#692): no reading under this, in mg/dL.
+NO_LOWS_FLOOR = 80
 # A Trial still maturing: the wearer's history cut this many days after the
 # Trial day, short of the engine's fourteen.
 MATURING_DAYS = 6
@@ -539,8 +550,8 @@ def fixtures() -> dict:
         # with the rest of the history synced after: matured, and cut a day
         # after the pin, still maturing.
         changes["wearer-focus"] = _changes_store(_focus_wearer(scratch, "wearer-focus"))
-        changes["wearer-focus-maturing"] = _changes_store(
-            _focus_wearer(scratch, "wearer-focus-maturing", days=ui_patient.TRIAL_DAY + 1))
+        focus_maturing = _focus_wearer(scratch, "wearer-focus-maturing", days=ui_patient.TRIAL_DAY + 1)
+        changes["wearer-focus-maturing"] = _changes_store(focus_maturing)
 
         _, maturing = _wearer(scratch, "wearer-trial-maturing", trial=True,
                               days=ui_patient.TRIAL_DAY + MATURING_DAYS)
@@ -646,6 +657,13 @@ def fixtures() -> dict:
                                        "guidance": {"disposition": _get(unsynced_client, "/api/guidance")["disposition"]}}
         _require_meal_sizes(overview)
         overview["wearer-rescue-log"] = {"low_events": _low_events(_rescue_log(scratch))}
+        # The low events card's partly recorded previous window, and its window with no Low (#692).
+        overview["wearer-focus-maturing"] = {"low_events": _low_events(focus_maturing)}
+        no_lows = scratch / "wearer-no-lows.sqlite"
+        with Store.open(str(no_lows)) as store:
+            ui_patient.materialize(store, trial=False, floor=NO_LOWS_FLOOR)
+            reconcile_ingested_follow_up(store)
+        overview["wearer-no-lows"] = {"low_events": _low_events(_serve(no_lows))}
         _require_insulin(overview)
         _require_low_events(overview)
         settings["pump_settings"]["wearer-unsynced"] = _pump_settings(unsynced_client)
@@ -957,17 +975,23 @@ def _require_low_events(overview: dict) -> None:
     rescue log its Lows, its previous Lows, each answer kind, its carb-logged Lows
     and its Pre-empted lows above zero, with some but not all days observed; the
     first days no observed day and no previous Low count; the unsynced store no
-    window; and at 90 days the wearer no previous Low count."""
+    window; and at 90 days the wearer no previous Low count. At 30 days the
+    maturing Focus's previous window holds some but not all of its days'
+    readings, and a Low count; at 14 days the no-lows store a window with no Low."""
     log = overview["wearer-rescue-log"]["low_events"]["14"]
     first = overview["wearer-first-days"]["low_events"]["14"]
+    partly = overview["wearer-focus-maturing"]["low_events"]["30"]["previous"]
+    no_lows = overview["wearer-no-lows"]["low_events"]["14"]
     counts = [log["lows"], log["previous"]["lows"], *log["answers"].values(),
               log["carb_logged_lows"], log["preempted_lows"]]
     if (not all(count and count > 0 for count in counts)
             or not 0 < log["observed_days"] < log["window"]["data_days"]
             or first["observed_days"] != 0 or first["previous"]["lows"] is not None
             or overview["wearer-unsynced"]["low_events"]["14"]["window"] is not None
-            or overview["wearer"]["low_events"]["90"]["previous"]["lows"] is not None):
-        raise SystemExit(f"the low events stores no longer serve their states: {log} {first}")
+            or overview["wearer"]["low_events"]["90"]["previous"]["lows"] is not None
+            or not 0 < partly["reading_days"] < partly["data_days"] or partly["lows"] is None
+            or no_lows["window"] is None or no_lows["lows"] != 0):
+        raise SystemExit(f"the low events stores no longer serve their states: {log} {first} {partly} {no_lows}")
 
 
 def _day_navigator(client: TestClient) -> dict:

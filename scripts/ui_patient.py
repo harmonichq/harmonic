@@ -567,7 +567,7 @@ def simulate(*, trial: bool, trial_basal: float = TRIAL_BASAL, profile=PROFILE, 
 
 def materialize(store, *, trial: bool, days: int = DAYS, trial_basal: float = TRIAL_BASAL,
                 profile=PROFILE, changes=None, unbolused=(), dropouts=(), boluses: bool = True,
-                basal: bool = True) -> History:
+                basal: bool = True, floor: int | None = None) -> History:
     """Ingest the simulated history into ``store`` as a Tandem Source pull would:
     the profile read at the start (and again after each change the pull reaches),
     then CGM, basal, bolus and pump events. ``days`` stops the pull at the end of
@@ -580,7 +580,9 @@ def materialize(store, *, trial: bool, days: int = DAYS, trial_basal: float = TR
     to align that lunch at and leaves it off. ``boluses=False`` ingests no bolus
     row, the rest of the history unchanged (#633): a window with no boluses;
     ``basal=False`` likewise ingests no basal row, and with both a window holds
-    readings but no delivery."""
+    readings but no delivery. ``floor`` raises every CGM reading under it to it,
+    the rest of the history unchanged (#692): a floor above 70 is a window with
+    no Low."""
     changes = _changes(trial, trial_basal, profile, changes)
     history = simulate(trial=trial, profile=profile, changes=changes, unbolused=unbolused)
     for day in dropouts:
@@ -591,6 +593,9 @@ def materialize(store, *, trial: bool, days: int = DAYS, trial_basal: float = TR
         history.cgm = [row for row in history.cgm if not gap <= row["EventDateTime"] < lunch]
     cut = _stamp(START + timedelta(days=days))
     history.cgm = [row for row in history.cgm if row["EventDateTime"] < cut]
+    if floor is not None:
+        history.cgm = [{**row, "Readings (CGM / BGM)": max(floor, row["Readings (CGM / BGM)"])}
+                       for row in history.cgm]
     history.basal = [row for row in history.basal if basal and row["time"] < cut]
     history.bolus = [row for row in history.bolus if boluses and row["request_time"] < cut]
     history.pump = [row for row in history.pump if row["time"] < cut]

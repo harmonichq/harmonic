@@ -13,7 +13,7 @@
 - [x] 2.2 `ciq_autotune/false_low.py` (proposed for the operator's approval, ADR 692): `excursion_span` collects readings at or under `gate_low_mgdl`; nothing else changes. If declined: leave it, narrow the spec and record the accepted failure (ADR 692)
 - [x] 2.3 `ciq_autotune/api.py`: `/api/explore/low-events?days=N` through `fixed(("low-events",), "low-events-v1", build_low_event_windows)`, projecting the window; 400 off `TIME_OF_DAY_DAYS`
 - [x] 2.4 `"low-events"` in `_RECORDED_DATA_RESULTS` and in `_LIGHTEST` after `"insulin"`, and its roster entry, labelled `"low-events"`, after the insulin entry; the roster docstring and AGENTS.md's roster paragraphs are piece 3's (ADR 692)
-- [ ] 2.5 Time the builder cold on the `wearer-rescue-log` store beside `build_insulin_windows`, and record both in the pull request body; if it is slower, move it after the outcomes entries in `_LIGHTEST` and the roster (ADR 692)
+- [x] 2.5 Time the builder cold on the `wearer-rescue-log` store beside `build_insulin_windows`, and record both in the pull request body; if it is slower, move it after the outcomes entries in `_LIGHTEST` and the roster (ADR 692)
 
 ## 3. Tests
 
@@ -32,10 +32,10 @@
 
 ## 4. The fixtures (`scripts/gen_ui_fixtures.py`, ADR 692)
 
-- [ ] 4.1 `_wearer` can log the fortnight's treated lows as they happen (`created_at` each entry's own time) up to the last week; the default stays as today, so no existing store changes
-- [ ] 4.2 The `wearer-rescue-log` store: under `clock_at` the wearer's last reading, the three oldest low prompts answered Yes (unknown grams), No and Not sure, and one manual Rescue carb at the first half-hour from 16:00 three days before the last day whose readings within 30 minutes all sit above 75 mg/dL, `created_at` its own time
-- [ ] 4.3 `_low_events(client)` for each window, trimmed to the shape ADR 692 serves, under `overview` for `wearer`, `wearer-rescue-log`, `wearer-first-days` and `wearer-unsynced`; `_require_low_events` as ADR 692 states it, carb-logged Lows above zero included; the module docstring names the read and the new store
-- [ ] 4.4 Regenerate `frontend/ui/__fixtures__/ui-fixtures.json` and `ui-allowlist.json`; the diff against the committed fixtures is only the added `low_events` blocks; `uv run python scripts/gen_ui_fixtures.py --check` green; every existing `_require_*` guard green without change
+- [x] 4.1 `_wearer` can log the fortnight's treated lows as they happen (`created_at` each entry's own time) up to the last week; the default stays as today, so no existing store changes
+- [x] 4.2 The `wearer-rescue-log` store: under `clock_at` the wearer's last reading, the three oldest low prompts answered Yes (unknown grams), No and Not sure, and one manual Rescue carb at the first half-hour from 16:00 three days before the last day whose readings within 30 minutes all sit above 75 mg/dL, `created_at` its own time
+- [x] 4.3 `_low_events(client)` for each window, trimmed to the shape ADR 692 serves, under `overview` for `wearer`, `wearer-rescue-log`, `wearer-first-days` and `wearer-unsynced`; `_require_low_events` as ADR 692 states it, carb-logged Lows above zero included; the module docstring names the read and the new store
+- [x] 4.4 Regenerate `frontend/ui/__fixtures__/ui-fixtures.json` and `ui-allowlist.json`; the diff against the committed fixtures is only the added `low_events` blocks; `uv run python scripts/gen_ui_fixtures.py --check` green; every existing `_require_*` guard green without change
 - [ ] 4.5 Every drift check green with no byte change, after 2.2 as well: `gen_qa_e2e_db.py --check` (no change under `mockups/` or `scripts/qa_e2e_cases.py`), `gen_ui_fixtures.py --check`, `gen_chart_builder_fixtures.py --check`, `gen_findings_projection_fixtures.py --check`, `gen_missed_meal_comparison_fixtures.py --check`
 
 ## 5. Records and the gate

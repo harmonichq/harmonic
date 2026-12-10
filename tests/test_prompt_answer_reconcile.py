@@ -15,6 +15,7 @@ import tempfile
 import threading
 import time
 import unittest
+from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -22,6 +23,7 @@ from fastapi.testclient import TestClient
 
 from ciq_autotune import watched_change
 from ciq_autotune.api import create_app
+from ciq_autotune.events import format_t
 from ciq_autotune.store import Store
 
 SHOWCASE = (Path(__file__).resolve().parent.parent
@@ -29,6 +31,18 @@ SHOWCASE = (Path(__file__).resolve().parent.parent
 
 # Far longer than an answer that does not wait on the reconcile takes on any runner.
 _BLOCKED_SECONDS = 10
+
+
+def append_lows(store, count):
+    """Continue the copy's readings past its last one with ``count`` synthetic sub-70
+    dips two hours apart, so its last day holds that many Prompts (ADR 693)."""
+    last = store.latest_cgm_or_basal_timestamp()
+    dip = [120, 95, 80, 68, 58, 66, 82, 100] + [120] * 16
+    values = dip * count + [120]
+    store.upsert_cgm([{
+        "EventDateTime": format_t(last + timedelta(minutes=5 * (k + 1))),
+        "Readings (CGM / BGM)": str(v), "Description": "EGV",
+    } for k, v in enumerate(values)])
 
 
 def post_marking_response(app, path, body, responded):
@@ -74,6 +88,8 @@ class PromptAnswerReconcileTest(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.path = str(Path(self.dir.name) / "harmonic.sqlite")
         shutil.copyfile(SHOWCASE, self.path)
+        with Store.open(self.path) as store:
+            append_lows(store, 3)
         self.client = TestClient(
             create_app(db_path=self.path, token=None, enable_fetch_loop=False),
             raise_server_exceptions=False)

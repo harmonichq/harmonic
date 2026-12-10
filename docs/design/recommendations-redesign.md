@@ -1872,12 +1872,19 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
     - **a. Placement.** *In the summary* (recommended:
       `VotePlacementSummaryDesktop`, `VotePlacementSummaryPhone`): the count
       sits under Below 70, the minutes it complements, inside the desktop's
-      first screenful; it pushes the basal estimate down by its height. *Last*
-      (`VotePlacementLastDesktop`, `VotePlacementLastPhone`): after the
-      insulin row, half its row as each insulin card is, the other half empty;
-      nothing above it moves. Either vote deletes all four Vote Placement
-      stories (piece 4 builds the chosen one on the screen); *Last* changes
-      the stories' desktop frame from 360 px to 548 px.
+      first screenful; it pushes the basal estimate down by its height. *In
+      the insulin row* (`VotePlacementRowDesktop`, `VotePlacementRowPhone`):
+      a third card beside the Insulin summary and the Bolus review, three
+      across at 357 px each on desktop, where all three cards hold their
+      content without wrapping at 1440 and at 1280 (the Overview's body is at
+      its 1120 px maximum at both); stacked after the Bolus review on the
+      phone; nothing above it moves. *Last* (`VotePlacementLastDesktop`,
+      `VotePlacementLastPhone`): after the insulin row, half a row as each
+      insulin card is, the other half empty; nothing above it moves. Any vote
+      deletes all six Vote Placement stories (piece 4 builds the chosen one on
+      the screen); *In the insulin row* changes the stories' desktop frame
+      from 360 px to 357 px and the insulin row to three columns, and *Last*
+      changes the frame to 548 px.
     - **b. Labels.** *As answered* (recommended, the card as built): Lows,
       Yes, No, Not sure, Carb log, Pre-empted lows, Days watched, the words
       the person tapped on the Prompt. *As recorded* (`VoteLabelsMeaning`):

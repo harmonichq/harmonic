@@ -250,56 +250,99 @@ export const VotePartlyCounts: Story = {
 };
 
 /** (a) Placement on today's Overview: the card composed into the locked screen
- *  as a mock, the screen itself unchanged. In the summary: on desktop under
- *  the metrics, in their column beside the glucose profile; on the phone after
- *  the profile, before the basal estimate. Last: after the insulin row, on
- *  desktop half the row as each insulin card is; on the phone the last card. */
-type Placement = 'summary' | 'last';
+ *  as a mock, the screen itself unchanged but for the row the card joins. In
+ *  the summary: on desktop under the metrics, in their column beside the
+ *  glucose profile; on the phone after the profile, before the basal estimate.
+ *  In the insulin row: on desktop a third card, three across; on the phone
+ *  stacked after the Bolus review. Last: after the insulin row, on desktop
+ *  half a row as each insulin card is; on the phone the last card. Framed as
+ *  the Overview screen's own stories frame it, the app's viewport, so the rail
+ *  stays and only the pane, or the phone's page, scrolls. */
+type Placement = 'summary' | 'row' | 'last';
 const ANCHORS: Record<'phone' | 'desktop', Record<Placement, [string, InsertPosition]>> = {
-  phone: { summary: ['.ui-overview__profile', 'afterend'], last: ['.ui-overview__insulin', 'afterend'] },
-  desktop: { summary: ['.ui-overview__metrics', 'beforeend'], last: ['.ui-overview__insulin', 'afterend'] },
+  phone: {
+    summary: ['.ui-overview__profile', 'afterend'],
+    row: ['.ui-overview__insulin', 'beforeend'],
+    last: ['.ui-overview__insulin', 'afterend'],
+  },
+  desktop: {
+    summary: ['.ui-overview__metrics', 'beforeend'],
+    row: ['.ui-overview__insulin', 'beforeend'],
+    last: ['.ui-overview__insulin', 'afterend'],
+  },
 };
 function Placed({ layout, at }: { layout: 'phone' | 'desktop'; at: Placement }) {
   const page = useRef<HTMLDivElement>(null);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     const [selector, position] = ANCHORS[layout][at];
+    const anchor = page.current!.querySelector<HTMLElement>(selector)!;
     const host = document.createElement('div');
     host.className = 'vote-placement';
-    host.style.cssText = layout === 'desktop' && at === 'last'
-      ? 'display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 24px'
-      : 'display: grid; margin-top: 24px';
-    page.current!.querySelector(selector)!.insertAdjacentElement(position, host);
+    host.style.cssText = at === 'row' ? 'display: grid'
+      : layout === 'desktop' && at === 'last'
+        ? 'display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 24px'
+        : 'display: grid; margin-top: 24px';
+    if (layout === 'desktop' && at === 'row') anchor.style.gridTemplateColumns = 'repeat(3, minmax(0, 1fr))';
+    anchor.insertAdjacentElement(position, host);
     setSlot(host);
-    return () => host.remove();
+    return () => {
+      host.remove();
+      anchor.style.gridTemplateColumns = '';
+    };
   }, [layout, at]);
+  // The app's viewport (#app, app.css): its height, and nothing past it, so a
+  // visually hidden row deep in the pane cannot lengthen the document and let
+  // the rail scroll away.
   return (
-    <div ref={page} style={{ height: '100%' }}>
+    <div ref={page} style={{ height: '100%', position: 'relative', overflow: 'clip' }}>
       <OverviewScreen layout={layout} store="wearer" />
       {slot && createPortal(<LowEventsCard data={populated} />, slot)}
     </div>
   );
 }
-const placedAfter = (selector: string): Story['play'] => async ({ canvasElement }) => {
-  const placed = canvasElement.querySelector('.vote-placement')!;
-  await expect(placed.querySelector('.ui-low-events')).not.toBeNull();
-  await expect(placed.previousElementSibling?.matches(selector)
-    || placed.parentElement?.matches(selector)).toBe(true);
+/** The card is where its placement puts it, and the screen keeps the app's
+ *  frame: it is the frame's height, the document no taller, and its pane (or
+ *  phone page) scrolls. */
+const placed = (where: string, inside = false): Story['play'] => async ({ canvasElement }) => {
+  const host = canvasElement.querySelector('.vote-placement')!;
+  await expect(host.querySelector('.ui-low-events')).not.toBeNull();
+  await expect(inside ? host.parentElement?.matches(where)
+    : host.previousElementSibling?.matches(where) || host.parentElement?.matches(where)).toBe(true);
+  const screen = canvasElement.querySelector('.ui-overview')!;
+  const shot = canvasElement.closest<HTMLElement>('[data-shot]') ?? canvasElement.querySelector<HTMLElement>('[data-shot]')!;
+  await expect(Math.round(screen.getBoundingClientRect().height)).toBe(Math.round(shot.getBoundingClientRect().height));
+  await expect(document.documentElement.scrollHeight)
+    .toBeLessThanOrEqual(Math.max(innerHeight, Math.round(shot.getBoundingClientRect().bottom)));
+  const scroller = canvasElement.querySelector<HTMLElement>('[data-scroll="page"]')!;
+  await expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
 };
-const PAGE = { phone: { frame: { width: 390, padding: 0 } }, desktop: { frame: { width: 1440, padding: 0 } } };
+// The Overview screen's own story frames (OverviewScreen.stories.tsx FRAMES).
+const SCREEN = {
+  phone: { frame: { width: 390, height: 844, padding: 0 } },
+  desktop: { frame: { width: 1440, height: 900, padding: 0 } },
+} as const;
 export const VotePlacementSummaryPhone: Story = {
-  args: { data: populated }, parameters: PAGE.phone,
-  render: () => <Placed layout="phone" at="summary" />, play: placedAfter('.ui-overview__profile'),
+  args: { data: populated }, parameters: SCREEN.phone,
+  render: () => <Placed layout="phone" at="summary" />, play: placed('.ui-overview__profile'),
 };
 export const VotePlacementSummaryDesktop: Story = {
-  args: { data: populated }, parameters: PAGE.desktop,
-  render: () => <Placed layout="desktop" at="summary" />, play: placedAfter('.ui-overview__metrics'),
+  args: { data: populated }, parameters: SCREEN.desktop,
+  render: () => <Placed layout="desktop" at="summary" />, play: placed('.ui-overview__metrics'),
+};
+export const VotePlacementRowPhone: Story = {
+  args: { data: populated }, parameters: SCREEN.phone,
+  render: () => <Placed layout="phone" at="row" />, play: placed('.ui-overview__insulin', true),
+};
+export const VotePlacementRowDesktop: Story = {
+  args: { data: populated }, parameters: SCREEN.desktop,
+  render: () => <Placed layout="desktop" at="row" />, play: placed('.ui-overview__insulin', true),
 };
 export const VotePlacementLastPhone: Story = {
-  args: { data: populated }, parameters: PAGE.phone,
-  render: () => <Placed layout="phone" at="last" />, play: placedAfter('.ui-overview__insulin'),
+  args: { data: populated }, parameters: SCREEN.phone,
+  render: () => <Placed layout="phone" at="last" />, play: placed('.ui-overview__insulin'),
 };
 export const VotePlacementLastDesktop: Story = {
-  args: { data: populated }, parameters: PAGE.desktop,
-  render: () => <Placed layout="desktop" at="last" />, play: placedAfter('.ui-overview__insulin'),
+  args: { data: populated }, parameters: SCREEN.desktop,
+  render: () => <Placed layout="desktop" at="last" />, play: placed('.ui-overview__insulin'),
 };

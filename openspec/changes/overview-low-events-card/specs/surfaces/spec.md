@@ -16,16 +16,28 @@ observed days are 0, the card SHALL print "–" for Carbs eaten, No carbs, Not
 sure and Pre-empted lows. An answer the engine serves from before its last
 write SHALL mark the Overview stale, and the app SHALL read it again until it
 is current, as it reads the Overview's other cards. After a Prompt answer or a
-Carb log write on the Day tab, the app SHALL read the low events again when the
-Overview is next shown.
+Carb log write on the Day tab, the app SHALL read again, when the Overview is
+next shown, the low events and every other Overview answer whose served result
+reads what that write changed: after a Prompt answer the glucose profiles, Meal
+size, the outcomes and the analysis; after a Carb log write the insulin
+answer and the analysis.
 
-#### Scenario: A Day write is not drawn over
+#### Scenario: A Prompt answer is not drawn over
 
-- **GIVEN** the Overview has drawn its low events
-- **WHEN** the person answers a Low, logs carbs, or edits a carb entry's grams
-  on the Day tab, and then shows the Overview
-- **THEN** the app reads the low events of every window again before drawing
-  them as current
+- **GIVEN** the Overview has drawn its answers
+- **WHEN** the person answers a Low on the Day tab, and then shows the Overview
+- **THEN** the app reads the low events, the glucose profiles, Meal size, the
+  outcomes and the analysis again before drawing them as current, and not the
+  insulin answer
+
+#### Scenario: A Carb log write is not drawn over
+
+- **GIVEN** the Overview has drawn its answers
+- **WHEN** the person logs carbs, or edits a carb entry's grams, on the Day
+  tab, and then shows the Overview
+- **THEN** the app reads the low events, the insulin answer and the analysis
+  again before drawing them as current, and not the glucose profiles, Meal size
+  or the outcomes
 
 #### Scenario: The card follows the window switch
 

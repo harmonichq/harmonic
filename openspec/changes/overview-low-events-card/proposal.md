@@ -26,8 +26,15 @@ entries 29–31).
 - **The app reads `/api/explore/low-events`** per window through its one
   client, beside Meal size and the insulin read, and names it in the keys the
   Overview reads again after a write, on Retry and while an earlier answer is
-  being caught up (ADR 566). A Prompt answer, Log carbs and a carb grams edit
-  on the Day tab forget it, so the Overview reads it again when next shown.
+  being caught up (ADR 566).
+- **Day writes stop leaving the Overview's answers current when they are not.**
+  A Prompt answer, Log carbs and a carb grams edit on the Day tab forget the
+  low events and every other Overview read whose builder reads what that write
+  changed: a Prompt answer the profiles, Meal size, outcomes and the analysis
+  (each drops false lows by the answers); a carb write the insulin read (its
+  Average daily carbs) and the analysis. The Overview reads them again when
+  next shown. Before this change none of them was read again, a defect older
+  than the card that this change fixes with it.
 - **The lock document follows the build:** §1.1's and §1.3's Overview rows name
   the card and its states; §1.5 gains the four rows the 2026-12-10 entry words
   (Low, Carbs eaten, No carbs, Pre-empted low); §4.2 entries 29–31 read as
@@ -64,9 +71,11 @@ entries 29–31).
   - a stale answer drawn as current: the read is in the Overview's keys, its
     `input_data_age` marks the screen behind, and the catch-up reads it again;
     and a Day write that changes the answers or the Carb log (a Prompt answer,
-    a False low among them, Log carbs, a carb grams edit) forgets the three
-    windows' low events, so the Overview reads them again when next shown and
-    never draws the counts from before the write as current;
+    a False low among them, Log carbs, a carb grams edit) forgets every
+    Overview read it can change (the low events, and, as the design's table
+    gives them, the profiles, Meal size, outcomes, the insulin read and the
+    analysis), so the Overview reads them again when next shown and never
+    draws an answer from before the write as current;
   - a card drawn for one window with another window's answer;
   - a zero drawn where the Carb log never watched: with `observed_days` 0, Carbs
     eaten, No carbs, Not sure and Pre-empted lows print "–", never 0, in the

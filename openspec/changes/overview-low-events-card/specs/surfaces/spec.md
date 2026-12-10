@@ -20,7 +20,9 @@ Carb log write on the Day tab, the app SHALL read again, when the Overview is
 next shown, the low events and every other Overview answer whose served result
 reads what that write changed: after a Prompt answer the glucose profiles, Meal
 size, the outcomes and the analysis; after a Carb log write the insulin
-answer and the analysis.
+answer and the analysis. After either, the Queue and Changes SHALL read again,
+when next shown, the findings, the guidance, the Focus list, the case files and
+the Trial roster, which rest on the analysis.
 
 #### Scenario: A Prompt answer is not drawn over
 
@@ -38,6 +40,15 @@ answer and the analysis.
 - **THEN** the app reads the low events, the insulin answer and the analysis
   again before drawing them as current, and not the glucose profiles, Meal size
   or the outcomes
+
+#### Scenario: A Day write is not drawn over on the Queue
+
+- **GIVEN** the Queue and Changes have drawn their answers
+- **WHEN** the person answers a Prompt, logs carbs or edits a carb entry's
+  grams on the Day tab, and then shows the Queue
+- **THEN** the app reads the findings, the guidance, the Focus list, the case
+  files, the analysis and the Trial roster again before drawing them as
+  current, and Changes reads its own again when next shown
 
 #### Scenario: The card follows the window switch
 

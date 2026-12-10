@@ -32,9 +32,12 @@ entries 29–31).
   low events and every other Overview read whose builder reads what that write
   changed: a Prompt answer the profiles, Meal size, outcomes and the analysis
   (each drops false lows by the answers); a carb write the insulin read (its
-  Average daily carbs) and the analysis. The Overview reads them again when
-  next shown. Before this change none of them was read again, a defect older
-  than the card that this change fixes with it.
+  Average daily carbs) and the analysis. Both kinds also forget the Queue's
+  and Changes' reads, which rest on the analysis: the findings, the guidance,
+  the Focus list, the case files and the Trial roster. Each tab reads them
+  again when next shown. Before this change none of them was read again, a
+  defect older than the card that this change fixes with it (the Queue's and
+  Changes' half found in the build, design.md).
 - **The lock document follows the build:** §1.1's and §1.3's Overview rows name
   the card and its states; §1.5 gains the four rows the 2026-12-10 entry words
   (Low, Carbs eaten, No carbs, Pre-empted low); §4.2 entries 29–31 read as
@@ -73,9 +76,10 @@ entries 29–31).
     and a Day write that changes the answers or the Carb log (a Prompt answer,
     a False low among them, Log carbs, a carb grams edit) forgets every
     Overview read it can change (the low events, and, as the design's table
-    gives them, the profiles, Meal size, outcomes, the insulin read and the
-    analysis), so the Overview reads them again when next shown and never
-    draws an answer from before the write as current;
+    gives them, the profiles, Meal size, outcomes, the insulin read, the
+    analysis, and the Queue's and Changes' reads that rest on it), so each tab
+    reads them again when next shown and never draws an answer from before the
+    write as current;
   - a card drawn for one window with another window's answer;
   - a zero drawn where the Carb log never watched: with `observed_days` 0, Carbs
     eaten, No carbs, Not sure and Pre-empted lows print "–", never 0, in the

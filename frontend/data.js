@@ -229,6 +229,10 @@ export function makeDeps({ fetch: _fetch = globalThis.fetch, deadline = READ_DEA
    *  last `days` (14, 30 or 90) days as daily averages (#632, #634). */
   const fetchInsulin = (days) => api('/api/explore/insulin?days=' + encodeURIComponent(days));
 
+  /** GET /api/explore/low-events — the Low events card: the Lows of the last `days` (14, 30 or 90) days against
+   *  the days before them, and what the Prompt answers and the Carb log say was eaten for them (#692). */
+  const fetchLowEvents = (days) => api('/api/explore/low-events?days=' + encodeURIComponent(days));
+
   /**
    * GET /api/day-navigator[?month=YYYY-MM] — each day of the month (the latest
    * with data when none is named), ± a week of pad: its lows, highs, in-range
@@ -290,7 +294,7 @@ export function makeDeps({ fetch: _fetch = globalThis.fetch, deadline = READ_DEA
     fetchDiagnoseFindings, fetchAnalysis,
     fetchDiagnoseFindingCasePreparation, fetchDiagnoseFindingCase,
     fetchVerifyTrials, finishTrial, fetchFocuses, pinFocus, resolveFocus,
-    fetchOutcomes, fetchExploreTimeOfDay, fetchMealSize, fetchInsulin, fetchDayNavigator,
+    fetchOutcomes, fetchExploreTimeOfDay, fetchMealSize, fetchInsulin, fetchLowEvents, fetchDayNavigator,
     fetchTimeline, fetchCarbs, fetchModelView, createCarb, updateCarb, fetchPrompts, answerPrompt,
   };
 }

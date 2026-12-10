@@ -53,6 +53,7 @@ function fakeClient(served = history()) {
     fetchExploreTimeOfDay: answer('time-of-day', () => ({})),
     fetchMealSize: answer('meal-size', () => ({ window: null, sizes: [] })),
     fetchInsulin: answer('insulin', () => ({ window: null, delivery_days: 0 })),
+    fetchLowEvents: answer('low-events', () => ({ window: null })),
     fetchDayNavigator: answer('navigator', (month) => ({ month: month ?? '2026-01', days: [] })),
     fetchCredentials: answer('credentials', () => ({ configured: false, email: null, region: null })),
     fetchPumpSettings: answer('pump', () => ({ configured: false })),
@@ -69,6 +70,7 @@ function fakeClient(served = history()) {
     setGuidancePreference: answer('snooze', () => ({})),
     answerPrompt: answer('answer', () => ({ carb_entry_id: null })),
     createCarb: answer('log', () => ({})),
+    updateCarb: answer('grams', () => ({})),
   };
   const count = (name, where = () => true) => calls.filter((c) => c.name === name && where(c)).length;
   return { client, calls, count };
@@ -149,6 +151,7 @@ test('switching tabs back and forth reads nothing again', async () => {
   assert.equal(fake.count('time-of-day'), 3, 'one profile per Overview window, Day\'s among them');
   assert.equal(fake.count('meal-size'), 3, 'one Meal size per Overview window');
   assert.equal(fake.count('insulin'), 3, 'one insulin answer per Overview window');
+  assert.equal(fake.count('low-events'), 3, 'one low events answer per Overview window');
   assert.equal(fake.count('trials', (c) => !detail(c)), 1);
 });
 
@@ -1662,4 +1665,151 @@ test('the Overview reads each window\'s insulin once, the first window first, tr
   const again = fake.calls.filter((c) => c.name === 'insulin').slice(4).map((c) => c.args[0]);
   assert.equal(again[0], 14, 'the Overview\'s Retry reads its first window first');
   assert.deepEqual(again.sort((a, b) => a - b), [14, 30, 90], 'and every window again, once');
+});
+
+test('the Overview reads each window\'s low events once, the first window first, trimmed to what the card draws, and again on Retry and until current (#692)', async () => {
+  const fake = fakeClient();
+  const figures = (days) => ({
+    window: { start: '2024-02-01 00:00:00', end: '2024-05-01 00:00:00', data_days: days },
+    lows: 4,
+    previous: { start: '2024-01-01 00:00:00', end: '2024-02-01 00:00:00', lows: 3, reading_days: days, data_days: days },
+    answers: { confirmed_rescue: 2, explicit_no: 1, not_sure: 1 },
+    carb_logged_lows: 1,
+    preempted_lows: 2,
+    observed_days: days - 1,
+  });
+  let behind = true;
+  fake.client.fetchLowEvents = (...args) => {
+    fake.calls.push({ name: 'low-events', args });
+    return Promise.resolve({ ...figures(args[0]), lows_by_day: [{ date: '2024-04-30' }],
+      ...(args[0] === 14 && behind ? { input_data_age: { revision: 1, covers_to: '2026-01-01 00:00:00' } } : {}) });
+  };
+  const live = createLive({ client: fake.client, glossary: [], pause: () => Promise.resolve() });
+  await live.readTab('overview');
+  assert.equal(fake.calls.find((c) => c.name === 'low-events').args[0], 14, 'the first window first');
+  for (const window of ['30', '90', '30', '14']) await live.readWindow(window);
+  assert.deepEqual(fake.calls.filter((c) => c.name === 'low-events').map((c) => c.args[0]), [14, 30, 90],
+    'each window once');
+  assert.deepEqual(live.answers.overview.wearer.low_events['90'], figures(90),
+    'kept to the fields gen_ui_fixtures._low_event keeps, a served extra dropped');
+  // An answer from before the last write marks the Overview on its window, and is read again until current (#566).
+  assert.equal(live.behind('overview'), true, 'the 14 d low events are an earlier answer');
+  behind = false;
+  await live.catchUp('overview');
+  assert.equal(live.behind('overview'), false, 'read again until current');
+  assert.deepEqual(fake.calls.filter((c) => c.name === 'low-events').map((c) => c.args[0]), [14, 30, 90, 14],
+    'only the window that was behind');
+  await live.retryTab('overview');
+  await new Promise((resolve) => { setImmediate(resolve); });
+  const again = fake.calls.filter((c) => c.name === 'low-events').slice(4).map((c) => c.args[0]);
+  assert.equal(again[0], 14, 'the Overview\'s Retry reads its first window first');
+  assert.deepEqual(again.sort((a, b) => a - b), [14, 30, 90], 'and every window again, once');
+});
+
+test('a low events read that fails for the window switched to marks the Overview stale, and Retry clears it (#692)', async () => {
+  const fake = fakeClient();
+  let failing = true;
+  fake.client.fetchLowEvents = (...args) => {
+    fake.calls.push({ name: 'low-events', args });
+    return args[0] === 30 && failing ? Promise.reject(new Error('unreachable')) : Promise.resolve({ window: null });
+  };
+  const live = createLive({ client: fake.client, glossary: [] });
+  await live.readTab('overview');
+  await assert.rejects(live.readWindow('30'));
+  assert.equal(live.stale('overview'), true, 'the window on screen failed');
+  failing = false;
+  await live.retryTab('overview');
+  assert.equal(live.stale('overview'), false, 'Retry read it');
+});
+
+// The Day writes and the Overview's reads they change (#692, design.md "Day writes change the Overview's
+// answers"): a Prompt answer the reads that drop false lows by the answers or count them, a carb write the
+// reads that count the Carb log. No write reads them again itself; the Overview reads them when next shown.
+const ANSWERED = { detector: 'low', anchorT: '2026-01-05 03:00:00' };
+const DAY_WRITES = {
+  carbs: (live) => live.dayWrites.answer(ANSWERED, 'carbs'),
+  no: (live) => live.dayWrites.answer(ANSWERED, 'no'),
+  'false-low': (live) => live.dayWrites.answer(ANSWERED, 'false-low'),
+  'Log carbs': (live) => live.dayWrites.logCarbs(30, '2026-01-05 12:00'),
+  'a grams edit': (live) => live.dayWrites.grams(7, 20),
+};
+const ANSWER_READS = { 'low-events': 3, 'time-of-day': 3, 'meal-size': 3, outcomes: 3, analyze: 3, insulin: 0 };
+const CARB_READS = { 'low-events': 3, insulin: 3, analyze: 3, 'time-of-day': 0, 'meal-size': 0, outcomes: 0 };
+const OVERVIEW_READS = Object.keys(ANSWER_READS);
+const counted = (fake, since = {}) => Object.fromEntries(OVERVIEW_READS.map((name) => [name, fake.count(name) - (since[name] ?? 0)]));
+
+/** How many times each Overview read is made again once `write` is made on the Day tab and the Overview is
+ *  next shown, with the Queue and the Overview read before it. */
+async function overviewReadsAfter(write, { refused = false } = {}) {
+  const fake = fakeClient();
+  if (refused) {
+    const no = () => Promise.reject(refusal(409));
+    Object.assign(fake.client, { answerPrompt: no, createCarb: no, updateCarb: no });
+  }
+  const live = createLive({ client: fake.client, glossary: [] });
+  await live.readTab('queue');
+  await live.readTab('overview');
+  await landed();
+  const before = counted(fake);
+  await write(live).catch(() => undefined);
+  assert.deepEqual(counted(fake, before), Object.fromEntries(OVERVIEW_READS.map((name) => [name, 0])),
+    'the write reads none of them itself');
+  await live.readTab('overview');
+  await landed();
+  return { fake, again: counted(fake, before) };
+}
+
+for (const kind of ['carbs', 'no', 'false-low']) {
+  test(`after a Prompt answer (${kind}) the Overview reads again what the answers change, and not the insulin (#692)`, async () => {
+    const { fake, again } = await overviewReadsAfter(DAY_WRITES[kind]);
+    assert.deepEqual(again, ANSWER_READS);
+    assert.deepEqual(fake.calls.filter((c) => c.name === 'analyze').slice(-3).map((c) => c.args[0]).sort(),
+      [14, 90, undefined], 'the analysis, and the 14 and 90 d basal estimates');
+    for (const name of ['low-events', 'time-of-day', 'meal-size', 'outcomes']) {
+      assert.deepEqual(fake.calls.filter((c) => c.name === name).slice(-3).map((c) => c.args[0]).sort(),
+        [14, 30, 90], `${name}: every window once`);
+    }
+  });
+}
+
+for (const kind of ['Log carbs', 'a grams edit']) {
+  test(`after ${kind} the Overview reads again what the Carb log changes, and not the profiles, Meal size or outcomes (#692)`, async () => {
+    const { fake, again } = await overviewReadsAfter(DAY_WRITES[kind]);
+    assert.deepEqual(again, CARB_READS);
+    for (const name of ['low-events', 'insulin']) {
+      assert.deepEqual(fake.calls.filter((c) => c.name === name).slice(-3).map((c) => c.args[0]).sort(),
+        [14, 30, 90], `${name}: every window once`);
+    }
+  });
+}
+
+test('a refused Day write forgets the same Overview reads as a saved one (#692)', async () => {
+  for (const [kind, expected] of [['no', ANSWER_READS], ['Log carbs', CARB_READS], ['a grams edit', CARB_READS]]) {
+    const { again } = await overviewReadsAfter(DAY_WRITES[kind], { refused: true });
+    assert.deepEqual(again, expected, kind);
+  }
+});
+
+// The Queue's and Changes' reads rest on the analysis too: the findings and the guidance composed from them, the
+// Focus list's pinnable Patterns, the case files, and the Trial roster, whose comparisons drop false lows and read
+// the Carb log. So every Day write makes both read them again when next shown (#692).
+test('after any Day write the Queue and Changes read again what rests on the analysis (#692)', async () => {
+  for (const [kind, write] of Object.entries(DAY_WRITES)) {
+    const fake = fakeClient();
+    const live = createLive({ client: fake.client, glossary: [] });
+    await live.readTab('queue');
+    await live.readTab('changes');
+    const QUEUE_READS = ['findings', 'guidance', 'focus', 'case-preparation', 'analyze'];
+    const roster = () => fake.count('trials', (c) => !detail(c));
+    const before = Object.fromEntries(QUEUE_READS.map((name) => [name, fake.count(name)]));
+    const rosters = roster();
+    await write(live);
+    await live.readTab('queue');
+    assert.deepEqual(Object.fromEntries(QUEUE_READS.map((name) => [name, fake.count(name) - before[name]])),
+      Object.fromEntries(QUEUE_READS.map((name) => [name, 1])), `${kind}: the Queue reads each again once`);
+    assert.equal(roster(), rosters + 1, `${kind}: the roster once, shared`);
+    await live.readTab('changes');
+    assert.equal(roster(), rosters + 1, `${kind}: Changes reads no second roster`);
+    assert.equal(fake.count('trials', detail) > 1, true, `${kind}: Changes reads its active change again`);
+  }
 });

@@ -1816,7 +1816,7 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
   (#692 piece 1). The card is built in the component library on the served
   fixtures (`LowEventsCard`); #692's piece 4 puts it on the Overview, and
   §1.1, §1.3 and §1.5 follow then.
-  - **The rules** (ADR 692, `openspec/changes/overview-low-events-card-lock/design.md`):
+  - **The rules** (ADR 692, `openspec/changes/archive/2026-12-10-overview-low-events-card-lock/design.md`):
     1. It counts Lows (§1.5 with piece 4; CONTEXT.md's Low, ADR 553) over the
        window the Overview shows, and compares the count with the window of
        the same length before it.
@@ -1952,7 +1952,7 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
   gains its four rows in that entry's wording (Low, Carbs eaten, No carbs,
   Pre-empted low). The row follows the Overview body's width, three across
   from a 968 px body, which a 1120 px viewport gives (ADR 692,
-  `openspec/changes/overview-low-events-card/design.md`).
+  `openspec/changes/archive/2026-12-10-overview-low-events-card/design.md`).
   - **Must survive** (each shown in a render or a story's play), superseding
     the 2026-10-26 #634 list, with the 2026-12-10 entry's additions and its
     two amended items applied:

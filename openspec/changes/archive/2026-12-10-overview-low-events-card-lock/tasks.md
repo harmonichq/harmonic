@@ -26,4 +26,4 @@
 
 - [x] 4.1 Render every story at both frames from synthetic fixtures and attach the renders to the pull request, which names every default and open item and asks Connor to replay and say "locked" — the renders were put to Connor through the coordinating session, which replayed them with him
 - [x] 4.2 After "locked" (in revise): the header's locked line quoting him, with the commit; any default he changed, applied and re-rendered; piece 3 named as the build on #692 — "lock it and build it" (2026-12-10), at `a3efa3b6`; his votes and "Drop the row" applied and re-rendered; the header names #692's next piece as the build
-- [ ] 4.3 The full pull-request gate (AGENTS.md) once, on the commit that will be pushed
+- [x] 4.3 The full pull-request gate (AGENTS.md) once, on the commit that will be pushed

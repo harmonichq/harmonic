@@ -1318,7 +1318,9 @@ def model_view_marks(model_view: dict) -> dict:
 def _prompts(scratch: pathlib.Path) -> dict:
     """Day's Prompts (ADR 693): the wearer cut part-way through the day after its
     two prompted lows, so its last day holds them. The person answers the
-    prompts Day shows: ``wearer-pending`` is read before they answer one No,
+    prompts Day shows, not the recipe's week: cut a day earlier, that week
+    reaches two lows the carb log leaves uncovered, which the shared wearer's
+    never did. ``wearer-pending`` is read before they answer one No,
     ``wearer`` (the top-level ``prompts``) after it, and ``wearer-answered`` once
     the rest are answered Yes."""
     _, client = _wearer(scratch, "wearer-prompts", trial=True, answer=False, days=PROMPTS_DAYS)

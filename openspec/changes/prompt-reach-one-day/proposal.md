@@ -44,8 +44,9 @@ one day and then drop the prompt.
 - **The app's contract tests keep one store with Prompts.** Every store the app
   job serves holds its prompts more than a day before its last reading. One
   new emitted-only QA case serves a low and an unanswered rise inside its last
-  day, and one of each just over a day before it, so the live adapter's Day
-  Prompts check still runs on the real engine and pins the boundary.
+  day, a rise whose onset is ten minutes over a day before it (its peak
+  inside the day), and a low about three hours earlier, so the live adapter's
+  Day Prompts check still runs on the real engine and pins the boundary.
 
 ## Not in this change
 

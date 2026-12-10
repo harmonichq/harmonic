@@ -4833,11 +4833,15 @@ control.
 
 The Overview SHALL show the Insulin summary and the Bolus review for the window it
 is switched to, below Meal size, reading the served insulin answer for that window.
-On desktop the two SHALL share one row sized to its own content, and the rows of
-the basal estimate and Meal size SHALL keep their one height; on the phone they
-SHALL stack after Meal size, Insulin summary first. A window not yet read SHALL
-show the cards' skeletons, and a store with no delivery their "No data". The app
-SHALL read the answer again after a write as it reads the Overview's other cards.
+On desktop the two SHALL share one row with the low events card, which stands
+first, the row sized to its own content, and the rows of the basal estimate and
+Meal size SHALL keep their one height; from a 1120 px viewport the three SHALL
+stand side by side, and from 768 to 1119 px the two insulin cards SHALL keep a
+half of the row each, one height with each other, under the low events card. On
+the phone they SHALL stack after the low events card, Insulin summary first. A
+window not yet read SHALL show the cards' skeletons, and a store with no
+delivery their "No data". The app SHALL read the answer again after a write as
+it reads the Overview's other cards.
 
 #### Scenario: The cards follow the window switch
 
@@ -4850,7 +4854,7 @@ SHALL read the answer again after a write as it reads the Overview's other cards
 - **GIVEN** the Overview on desktop with the wearer's answers
 - **WHEN** it renders
 - **THEN** the basal estimate and Meal size rows are one height, and the insulin
-  row is as tall as its taller card's content
+  row is as tall as its tallest card's content
 
 #### Scenario: No delivery
 
@@ -5138,3 +5142,177 @@ in again, while any other failure SHALL leave what is held as it is.
 - **WHEN** its status read is refused
 - **THEN** Settings shows the Token field and not Sign out
 - **AND** it still does on the next visit before any read lands
+
+### Requirement: On a screen that holds the rail the document never scrolls
+
+In the rail layout, on a screen at least as tall as the rail, the app's
+document SHALL never be scrollable: the rail SHALL stay in place and only a
+screen's pane SHALL scroll. Nothing a screen draws inside a pane, a box read
+only by a screen reader among them, SHALL make the document taller or wider
+than the screen. On a screen shorter than the rail the document SHALL still
+scroll every control into reach.
+
+#### Scenario: The Overview on a laptop screen
+
+- **GIVEN** the Overview on a 1280 × 720 screen
+- **WHEN** the person scrolls over the rail, or past the end of the pane
+- **THEN** the document does not scroll, the rail stays at the top of the
+  screen, and nothing below the app is left undrawn
+
+#### Scenario: Every tab on a laptop screen
+
+- **GIVEN** each of the five tabs on a 1280 × 720 screen
+- **WHEN** its screen has drawn
+- **THEN** the document is no taller and no wider than the screen
+
+### Requirement: The low events card prints only the served low events answer
+
+The component library's low events card SHALL print, for one window of the
+served low events answer (`/api/explore/low-events?days=N`), the window's Low
+count and its change against the previous window of the same length, fewer
+Lows drawn as the good way; one count of the confirmed rescue tally and the
+Lows a hand-logged Carb log entry covers, summed; the explicit no and not sure
+tallies; and the window's Pre-empted lows as a count apart from the Low count.
+Where the window's observed days are 0, it SHALL print "–" and no number in
+place of the summed count, the two tallies and the Pre-empted lows. Every
+number the card prints SHALL be a field of that answer, or a sum or difference
+of its fields. The card SHALL print no rate,
+no percentage, no number divided by a rescue or answer count, no remainder of
+Lows with no record, and no word that reads a Low with no answer as untreated.
+It SHALL draw no change and print no previous count against a previous window
+whose Low count is null or that is only partly recorded.
+A null window SHALL show "No data". The card SHALL carry no control.
+
+#### Scenario: A populated window
+
+- **GIVEN** the served low events answer for `wearer-rescue-log` at 14 days
+- **WHEN** the card renders
+- **THEN** each printed value equals its served field in its format, the
+  change equals the served Low count less the served previous count, the
+  confirmed rescues and the carb-logged Lows are printed as one count, their
+  sum, and no printed text holds a percent sign
+
+#### Scenario: Pre-empted lows stand apart
+
+- **GIVEN** the served answer for `wearer-rescue-log` at 14 days, whose
+  Pre-empted low count is above zero
+- **WHEN** the card renders
+- **THEN** the Pre-empted low count is printed apart from the Low count, and
+  neither the Low count nor any tally includes it
+
+#### Scenario: A window the Carb log never watched
+
+- **GIVEN** the served answer for `wearer` at 30 days, with Lows and 0 observed
+  days
+- **WHEN** the card renders
+- **THEN** it prints the Low count, and "–" with no number for the summed
+  count, the two tallies and the Pre-empted lows; no 0 stands for them, and
+  no word on it names a Low as untreated
+
+#### Scenario: A previous window with no Low count
+
+- **GIVEN** a served answer whose previous Low count is null
+- **WHEN** the card renders
+- **THEN** it prints the window's Low count with no change, and no previous
+  count of 0
+
+#### Scenario: A partly recorded previous window
+
+- **GIVEN** a served answer whose previous window holds fewer reading days than
+  days, and more than none
+- **WHEN** the card renders
+- **THEN** it draws no change and prints no previous count
+
+#### Scenario: No data
+
+- **GIVEN** a store whose served window is null
+- **WHEN** the card renders
+- **THEN** it shows "No data" under its title and no number
+
+### Requirement: The Overview shows the low events card for its window
+
+The Overview SHALL show the low events card for the window it is switched to,
+reading the served low events answer for that window, first in the row of the
+Insulin summary and the Bolus review. On desktop from a 1120 px viewport the
+three SHALL stand side by side at one height, the row as tall as its tallest
+card's content; from 768 to 1119 px the card SHALL span the row above the two
+insulin cards, at its own content's height, the two insulin cards one height
+with each other. On the phone the card SHALL stand directly above the Insulin
+summary. No title, label or value in the row SHALL wrap, and the document SHALL
+not scroll, at any width from 768 px up. A window not yet read SHALL show the
+card's skeleton, and a store with no reading its "No data". Where the served
+observed days are 0, the card SHALL print "–" for Carbs eaten, No carbs, Not
+sure and Pre-empted lows. An answer the engine serves from before its last
+write SHALL mark the Overview stale, and the app SHALL read it again until it
+is current, as it reads the Overview's other cards. After a Prompt answer or a
+Carb log write on the Day tab, the app SHALL read again, when the Overview is
+next shown, the low events and every other Overview answer whose served result
+reads what that write changed: after a Prompt answer the glucose profiles, Meal
+size, the outcomes and the analysis; after a Carb log write the insulin
+answer and the analysis. After a Prompt answer the app SHALL also read the Day
+tab's navigator and every month it read again, drawing each as it was until its
+new answer lands. A Day write SHALL NOT make the Queue send a Setting write on
+guidance other than the one its drawn card came from.
+
+#### Scenario: A Prompt answer is not drawn over
+
+- **GIVEN** the Overview has drawn its answers
+- **WHEN** the person answers a Low on the Day tab, and then shows the Overview
+- **THEN** the app reads the low events, the glucose profiles, Meal size, the
+  outcomes and the analysis again before drawing them as current, and not the
+  insulin answer
+
+#### Scenario: A Carb log write is not drawn over
+
+- **GIVEN** the Overview has drawn its answers
+- **WHEN** the person logs carbs, or edits a carb entry's grams, on the Day
+  tab, and then shows the Overview
+- **THEN** the app reads the low events, the insulin answer and the analysis
+  again before drawing them as current, and not the glucose profiles, Meal size
+  or the outcomes
+
+#### Scenario: A False low is not drawn over on the Day tab
+
+- **GIVEN** the Day tab has drawn its navigator and another month
+- **WHEN** the person answers a Low False low
+- **THEN** the app reads the navigator and that month again with the Prompts,
+  and a Carb log write reads neither again
+
+#### Scenario: A Done after a Day write names the drawn card
+
+- **GIVEN** the Queue has drawn a Setting card
+- **WHEN** the person answers a Prompt or writes the Carb log on the Day tab,
+  and then presses Done on that card before the Queue is read again
+- **THEN** the Done carries the guidance the drawn card came from, so the
+  engine refuses it as stale rather than record another suggestion
+
+#### Scenario: The card follows the window switch
+
+- **GIVEN** the Overview on the showcase at 14 days
+- **WHEN** the person switches to 30 days
+- **THEN** the card prints the served 30-day Low count and draws no change,
+  because the previous 30 days are only partly recorded
+
+#### Scenario: A rise against a previous window without a Low
+
+- **GIVEN** the showcase at 14 days, which serves 5 Lows against a fully
+  recorded previous window of 0
+- **WHEN** the Overview renders
+- **THEN** the card prints 5 with a rising change of 5 drawn as adverse, and
+  "–" for the four Carb log counts
+
+#### Scenario: Three across, or spanning
+
+- **GIVEN** the Overview on desktop with the wearer's answers
+- **WHEN** it renders at 1440 px and at 1024 px
+- **THEN** at 1440 px the three cards stand side by side at one height, and at
+  1024 px the card spans the row above the two insulin cards; nothing in the
+  row wraps and only the pane scrolls
+
+#### Scenario: An earlier answer is not drawn as current
+
+- **GIVEN** the low events answer for the window shown carries the age of an
+  earlier answer
+- **WHEN** the Overview draws it
+- **THEN** the Overview is marked stale, and it is read again until the answer
+  is current

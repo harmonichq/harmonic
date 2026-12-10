@@ -40,5 +40,5 @@
 
 ## 5. Records and the gate
 
-- [ ] 5.1 The pull request body in the app's terms: what the Overview will be able to show, that every figure is a count and an unlogged Low stays unknown, the false-low line and its approval, why the wearer needed a rescue-log store, the known differences from the Days tab's day marks until `days-count-lows-as-the-card` lands, and what to check
+- [x] 5.1 The pull request body in the app's terms: what the Overview will be able to show, that every figure is a count and an unlogged Low stays unknown, the false-low line and its approval, why the wearer needed a rescue-log store, the known differences from the Days tab's day marks until `days-count-lows-as-the-card` lands, and what to check
 - [x] 5.2 Run the full pull-request gate from AGENTS.md ("Install, test, run": the build, pytest, the frontend tests, the Storybook suite, the smoke test and every contract-test case, OpenSpec validation, the ADR, product-name, allowlist and public-tree guards, and the four drift checks plus the UI fixture `--check`) once, on the commit that will be pushed, and paste the full output into the pull request

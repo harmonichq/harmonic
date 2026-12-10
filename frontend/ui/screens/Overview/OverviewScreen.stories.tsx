@@ -95,6 +95,8 @@ const contentHeight = (card: Element) =>
  *  pane the one scroller. */
 type Row = 'three' | 'spanning';
 const row = (shape: Row): Story['play'] => async ({ canvasElement }) => {
+  // Measured with the app's own font loaded, never its wider fallback.
+  await document.fonts.ready;
   const insulin = canvasElement.querySelector('.ui-overview__insulin')!;
   const cards = [...insulin.children];
   await expect(cards.map((card) => card.className)).toEqual([
@@ -147,6 +149,7 @@ const framed = (width: number, height: number, shape: Row, play?: Story['play'])
   ...story('desktop', { store: 'wearer' }),
   parameters: { frame: { width, height, padding: 0 } },
   play: async (context) => {
+    await document.fonts.ready;
     await play?.(context);
     await row(shape)!(context);
   },
@@ -206,6 +209,7 @@ export const StaleDesktop: Story = { ...story('desktop', { store: 'wearer', stat
  *  ends inside it), the basal estimate, Meal size and the insulin cards follow,
  *  and scrolled to the end the last of them, the Bolus review, is in view. */
 const scrolled: Story['play'] = async ({ canvasElement }) => {
+  await document.fonts.ready;
   const page = canvasElement.querySelector<HTMLElement>('[data-scroll="page"]')!;
   const top = page.getBoundingClientRect();
   const profile = canvasElement.querySelector('.ui-overview__profile')!.getBoundingClientRect();
@@ -230,6 +234,7 @@ export const ScrolledDesktop: Story = { ...story('desktop', { store: 'wearer' })
  *  other and as tall as the tallest one's content, so it stretches neither
  *  them nor the rows above (§2.5, 2026-10-26 #634; 2026-12-10 #692). */
 const oneHeight: Story['play'] = async ({ canvasElement }) => {
+  await document.fonts.ready;
   const grid = canvasElement.querySelector('.ui-overview__estimates')!;
   const cards = [...grid.querySelectorAll(':scope > .ui-scard')];
   await expect(cards.map((card) => card.classList.contains('ui-meal-size'))).toEqual([false, true]);
@@ -258,6 +263,7 @@ const oneHeight: Story['play'] = async ({ canvasElement }) => {
  *  the Low events card, the Insulin summary and the Bolus review follow it, in
  *  that order, each card under the one before (#634, #692). */
 const inProportion: Story['play'] = async ({ canvasElement }) => {
+  await document.fonts.ready;
   const [basal, meals] = [...canvasElement.querySelectorAll('.ui-overview__estimates > .ui-scard')];
   await expect(meals.getBoundingClientRect().height).toBeLessThanOrEqual(basal.getBoundingClientRect().height * 1.4);
   const cards = [...canvasElement.querySelectorAll('.ui-scard')];

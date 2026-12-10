@@ -1790,26 +1790,51 @@ test('a refused Day write forgets the same Overview reads as a saved one (#692)'
   }
 });
 
-// The Queue's and Changes' reads rest on the analysis too: the findings and the guidance composed from them, the
-// Focus list's pinnable Patterns, the case files, and the Trial roster, whose comparisons drop false lows and read
-// the Carb log. So every Day write makes both read them again when next shown (#692).
-test('after any Day write the Queue and Changes read again what rests on the analysis (#692)', async () => {
+// A Queue Setting write sends the guidance it reads, and the engine records its own current suggestion for the
+// subject. So a Day write leaves the Queue's guidance as read: a Done pressed while the Queue draws its card
+// from before the write names that card's guidance, which the engine refuses as stale, never recording a
+// suggestion other than the one drawn (#692, review A1).
+test('a Done after a Day write is sent on the guidance the drawn card came from (#692)', async () => {
   for (const [kind, write] of Object.entries(DAY_WRITES)) {
+    let generation = 1;
     const fake = fakeClient();
+    fake.client.fetchGuidance = (...args) => {
+      fake.calls.push({ name: 'guidance', args });
+      return Promise.resolve({ analysis_generation: `g${generation}`, input_revision: generation,
+        candidates: history().candidates });
+    };
+    const written = (run) => (...args) => { generation = 2; return run(...args); };
+    Object.assign(fake.client, { answerPrompt: written(fake.client.answerPrompt),
+      createCarb: written(fake.client.createCarb), updateCarb: written(fake.client.updateCarb) });
+    const sent = [];
+    fake.client.recordDone = (body) => { sent.push(body); return Promise.resolve({}); };
     const live = createLive({ client: fake.client, glossary: [] });
     await live.readTab('queue');
-    await live.readTab('changes');
-    const QUEUE_READS = ['findings', 'guidance', 'focus', 'case-preparation', 'analyze'];
-    const roster = () => fake.count('trials', (c) => !detail(c));
-    const before = Object.fromEntries(QUEUE_READS.map((name) => [name, fake.count(name)]));
-    const rosters = roster();
     await write(live);
-    await live.readTab('queue');
-    assert.deepEqual(Object.fromEntries(QUEUE_READS.map((name) => [name, fake.count(name) - before[name]])),
-      Object.fromEntries(QUEUE_READS.map((name) => [name, 1])), `${kind}: the Queue reads each again once`);
-    assert.equal(roster(), rosters + 1, `${kind}: the roster once, shared`);
-    await live.readTab('changes');
-    assert.equal(roster(), rosters + 1, `${kind}: Changes reads no second roster`);
-    assert.equal(fake.count('trials', detail) > 1, true, `${kind}: Changes reads its active change again`);
+    await live.queueWrites.done('pattern:p0').catch(() => undefined);
+    assert.equal(sent[0].analysis_generation, 'g1', `${kind}: the drawn card's guidance`);
+  }
+});
+
+// The Day tab's navigator and the months it stepped to count Lows without the false lows the Prompt answers
+// mark (#697), so a Prompt answer reads them again with the Prompts, Day being on screen; the navigator reads
+// no Carb log, so a carb write leaves them (#692).
+test('a Prompt answer reads the navigator and every month read again, and a carb write does not (#692)', async () => {
+  for (const [kind, again] of [['false-low', 1], ['no', 1], ['Log carbs', 0], ['a grams edit', 0]]) {
+    const fake = fakeClient();
+    const live = createLive({ client: fake.client, glossary: [] });
+    await live.readTab('day');
+    await live.readMonth('2025-12');
+    const reads = (month) => fake.count('navigator', (c) => c.args[0] === month);
+    const [own, other] = [reads(undefined), reads('2025-12')];
+    const held = live.answers.day.months['2025-12'];
+    await DAY_WRITES[kind](live).catch(() => undefined);
+    assert.equal(live.answers.day.months['2025-12'] !== undefined, true, `${kind}: the month stays drawn`);
+    assert.equal(reads(undefined), own + again, `${kind}: the navigator`);
+    assert.equal(reads('2025-12'), other + again, `${kind}: the month read before`);
+    await live.readTab('day');
+    await live.readMonth('2025-12');
+    assert.equal(reads(undefined), own + again, `${kind}: read once, not again when next shown`);
+    if (!again) assert.equal(live.answers.day.months['2025-12'], held, `${kind}: the month as it was`);
   }
 });

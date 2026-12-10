@@ -51,17 +51,17 @@ import { queued } from '../queue-order.js';
 /** The account rows never print the address (lock, Settings: "never show a real email"). */
 const MASK = '••••••••';
 const WINDOWS = ['14', '30', '90'];
-/** The reads a Day write changes, which it forgets so each tab reads them again when next shown (#692). Every
- *  one reads the analysis, which drops false lows by the Prompt answers and reads the Carb log: the analysis
- *  itself, the 30 d basal estimate among it, and the Queue's and Changes' reads that rest on it (the findings,
- *  the guidance and Focus list composed from them, the case files, and the Trial roster, whose comparisons read
- *  both). A Prompt answer also changes the Overview's reads that drop false lows or count the answers: the low
- *  events, the profiles, Meal size, the outcomes and the basal estimates. A carb write changes those that count
- *  the Carb log: the low events, the insulin (its Average daily carbs) and the basal estimates. */
-const DAY_CHANGES = ['analyze', 'queue', 'findings', 'guidance', 'focus', 'trials', 'changes'];
-const ANSWER_CHANGES = [...DAY_CHANGES, 'outcomes',
+/** The Overview's reads a Day write changes, which it forgets so the Overview reads them again when next shown
+ *  (#692). Both kinds change the analysis, which drops false lows by the Prompt answers and reads the Carb log,
+ *  the 30 d basal estimate among it, and the basal estimates. A Prompt answer also changes the reads that drop
+ *  false lows or count the answers: the low events, the profiles, Meal size and the outcomes. A carb write
+ *  changes those that count the Carb log: the low events and the insulin (its Average daily carbs).
+ *  The Queue's reads rest on the analysis too, but are not forgotten here: its Setting writes send the guidance
+ *  they read, so one read afresh while the Queue still draws its earlier card would record a suggestion other
+ *  than the one drawn; kept, the engine refuses such a write as stale (design.md, #692). */
+const ANSWER_CHANGES = ['analyze', 'outcomes',
   ...WINDOWS.flatMap((w) => [`low-events ${w}`, `time-of-day ${w}`, `meal-size ${w}`, `basal ${w}`])];
-const CARB_CHANGES = [...DAY_CHANGES, ...WINDOWS.flatMap((w) => [`low-events ${w}`, `insulin ${w}`, `basal ${w}`])];
+const CARB_CHANGES = ['analyze', ...WINDOWS.flatMap((w) => [`low-events ${w}`, `insulin ${w}`, `basal ${w}`])];
 /** The pauses before each read again of an answer the engine served from before its last sync (#566); after
  *  the last, each pause doubles, up to the ceiling, which repeats until it is current (#651, ADR 653). */
 const CATCH_UP_MS = [1000, 2000, 4000, 8000, 15000, 30000];
@@ -813,9 +813,13 @@ export function createLive({ client, glossary, memory = null,
   let burst = null;
   const readAnswersBack = () => {
     const days = shownDays();
-    forget('prompts', ...days.map((iso) => `day ${iso}`), ...ANSWER_CHANGES);
+    // The navigator and each month read count Lows without the false lows the answers mark (#697): Day is on
+    // screen, so they are read again here, each drawn as it was until it lands (#692).
+    const months = Object.keys(answers.day.months);
+    forget('prompts', 'navigator', ...months.map((m) => `month ${m}`), ...days.map((iso) => `day ${iso}`),
+      ...ANSWER_CHANGES);
     days.filter((iso) => iso !== onScreen).forEach((iso) => { delete answers.day.days[iso]; });
-    return prompts().then(() => remember(), () => undefined);
+    return Promise.allSettled([prompts(), navigator(), ...months.map(month)]).then(() => remember());
   };
 
   const dayWrites = {

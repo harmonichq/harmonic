@@ -26,7 +26,7 @@ boundaries").
 | Component | `frontend/ui/components/LowEventsCard/` | Built; `PlacementMock*` stories (`LowEventsCard.stories.tsx:173-266`) mock the placement on today's Overview | The three `PlacementMock*` stories and their `Placed` helper are deleted; their checks move to `Screens/Overview` |
 | Client | `frontend/data.js:224-230` (`fetchMealSize`, `fetchInsulin`), export list `:293` | No low events read | `fetchLowEvents(days)` beside `fetchInsulin`, exported |
 | Live adapter | `frontend/ui/app/live.js:115-119` `insulinFigures`, `:156` `empty()`, `:281-288` `insulin`/`overviewWindow`, `:471` the Overview's keys, `:483` `drawnKeys`, `:889-891` `readWindow`'s doc | No low events | A trim `lowEventFigures` mirroring `_LOW_EVENT_FIELDS`, `low_events: {}` in `empty()`, `lowEvents(window)` under `once('low-events <w>')` through `served()`, inside `overviewWindow`, in the keys and `drawnKeys` |
-| Day writes | `live.js:789-794` `readAnswersBack` (every Prompt answer: Yes, No, Not sure, False low), `:836-838` `grams`, `:842-849` `logCarbs`; `write` (`:565-572`) forgets its keys in `finally`; `readAll` (`:497-500`) reads only forgotten keys again | Each forgets only `prompts` and `day <iso>` keys, so the Overview's, the Queue's and Changes' landed answers stay as they were | A Prompt answer also forgets `ANSWER_CHANGES`, and both carb writes `CARB_CHANGES`: the Overview, Queue and Changes reads each changes (below) |
+| Day writes | `live.js:789-794` `readAnswersBack` (every Prompt answer: Yes, No, Not sure, False low), `:836-838` `grams`, `:842-849` `logCarbs`; `write` (`:565-572`) forgets its keys in `finally`; `readAll` (`:497-500`) reads only forgotten keys again | Each forgets only `prompts` and `day <iso>` keys, so the Overview's and Day's navigator's landed answers stay as they were | A Prompt answer also forgets `ANSWER_CHANGES` and reads back the navigator and months, and both carb writes forget `CARB_CHANGES` (below) |
 | Screen | `frontend/ui/screens/Overview/OverviewScreen.tsx:180-186` the insulin row, `.css:36-40, 65-68` | Two cards | The card first in the row; the row's widths (ADR below) |
 | App | `frontend/ui/app/App.tsx:186-190` draws `OverviewScreen` with `store="wearer"` | Unchanged | None: the screen reads the selector |
 | Glossary page | `frontend/ui/app/main.tsx:11` imports `glossary` from the fixture JSON | §1.5 as it stands | Gains Low, Carbs eaten, No carbs and Pre-empted low through the regeneration |
@@ -224,7 +224,8 @@ what the write changed:
 | Outcomes (`outcomes`) | yes: false-low spans (`outcomes.py:416`) | no | a Prompt answer |
 | Insulin (`insulin <w>`) | no | yes: Average daily carbs adds each entry's grams (`insulin_summary.py:67, 117`) | Log carbs; a grams edit |
 | The analysis (`analyze`, `basal <w>`) | yes (`api.py:804, 818`) | yes: the exclusion signal (`api.py:803, 817`) | a Prompt answer; Log carbs; a grams edit |
-| The Queue (`queue`, `findings`, `guidance`, `focus`) and the Trial roster (`trials`, `changes`) | yes: through the analysis, and the exposures' false-low spans (`explore_exposures.py:139`); the roster's comparisons drop false lows (`follow_up_comparison.py:329-330`) | yes: through the analysis; the roster's comparisons read the Carb log (`follow_up_comparison.py:331`) | a Prompt answer; Log carbs; a grams edit |
+| Day's navigator and the months read (`navigator`, `month <YYYY-MM>`) | yes: its Lows drop false lows (`day_navigator.py:113`, `low_events.py:70`) | no: it reads the readings and the answers only | a Prompt answer, read again with the Prompts (Day is on screen) |
+| The Queue (`queue`, `findings`, `guidance`, `focus`) and the Trial roster (`trials`, `changes`) | yes: through the analysis, and the exposures' false-low spans (`explore_exposures.py:139`); the roster's comparisons drop false lows (`follow_up_comparison.py:329-330`) | yes: through the analysis; the roster's comparisons read the Carb log (`follow_up_comparison.py:331`) | none: held (below) |
 
 - A Prompt answer of any kind forgets the false-low readers, not only a False
   low: an answer replaces the Prompt's earlier one, which may have been a
@@ -235,8 +236,8 @@ what the write changed:
   the Queue read it again: the Queue draws its composed read (`queue`), which
   stays landed, and `readAll` reads only forgotten keys. `basal 30` reads
   through `analyze`, so both are forgotten.
-- **The Queue and Changes had the same defect, found in the build** (the
-  coordinating session asked for the Queue's reads to be checked,
+- **The Queue and Changes have the same staleness, found in the build and
+  held** (the coordinating session asked for the Queue's reads to be checked,
   2026-12-10). Every Queue read rests on the analysis: the findings snapshot
   is prepared from the 30-day analysis, scenarios and exposures
   (`api.py:507-522`), the guidance is composed from it (`api.py:573`), the
@@ -246,23 +247,36 @@ what the write changed:
   every write advances, and its comparisons read both the answers and the
   Carb log. Before this change a Day write forgot none of them, so the Queue
   and Changes drew their pre-write answers as current until a Retry, a Queue
-  write or a sync. A red test (`after any Day write the Queue and Changes read
-  again what rests on the analysis`) showed it, the analysis included. The
-  fix is the same key-list shape: both lists start from `DAY_CHANGES`, the
-  analysis and the Queue's and Changes' keys (`queue`, `findings`,
-  `guidance`, `focus`, `trials`, `changes`), so each tab reads them again
-  when next shown.
+  write or a sync. Forgetting them, as a first build of this change did, is
+  not safe (review A1, 2026-12-10): a Queue Setting write sends the guidance
+  it reads at send time (`live.js` `SENDS`), and Done carries only the subject,
+  the guidance's generation and the input revision; the engine records its
+  own current candidate's items for the subject (`api.py:1748-1766`,
+  `selected_source` `:1728-1735`). With the guidance forgotten, a Done pressed
+  while the Queue still draws its card from before the write is sent on the
+  new guidance and accepted, recording a suggestion other than the one drawn.
+  Kept, the Done carries the drawn card's generation, which the write has
+  made stale, and the engine refuses it (`stale_source`). So a Day write
+  forgets none of the Queue's or Changes' reads; the test `a Done after a Day
+  write is sent on the guidance the drawn card came from` pins it. Reading
+  them again safely needs the Queue's writes to send the guidance the drawn
+  card came from, a mechanism the coordinating session has not admitted.
+- **The navigator and the months read** count Lows without the false lows
+  the answers mark (since #697), so a Prompt answer forgets `navigator` and
+  each `month <m>` read and reads them again with the Prompts: Day is on
+  screen, so "read when next shown" would not reach them. Each stays drawn
+  until its new answer lands. A carb write leaves them: the navigator reads no
+  Carb log (`build_day_navigator`, `day_navigator.py:99-133`).
 - `time-of-day 14` is also the Day tab's; it is read again on its next
   showing, once.
 
 So `live.js` defines, once beside `WINDOWS`, `ANSWER_CHANGES` and
-`CARB_CHANGES` as the table's columns give them, each built on `DAY_CHANGES`,
-the part every Day write changes (the analysis, the Queue's and Changes'
-reads). `readAnswersBack` forgets the first, and `grams` and `logCarbs` both
-forget the second. There are two lists because the two kinds of write change
-different reads, and no third copy of either. No write reads them back: the
-Day tab is on screen, and each tab reads them when next shown, through the
-same `once` path as its first read. The server
+`CARB_CHANGES` as the table's columns give them. `readAnswersBack` forgets
+the first, with the navigator and the months it reads back, and `grams` and
+`logCarbs` both forget the second. There are two lists because the two kinds
+of write change different reads, and no third copy of either. No write reads
+the Overview's back: the Day tab is on screen, and the Overview reads them
+when next shown, through the same `once` path as its first read. The server
 may answer with its labelled predecessor while it recomputes, which marks the
 Overview behind until it is caught up (ADR 566). `write` forgets in `finally`,
 so a refused write forgets them too, as it does its day keys. The adapter has

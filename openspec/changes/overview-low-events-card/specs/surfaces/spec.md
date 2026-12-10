@@ -20,9 +20,10 @@ Carb log write on the Day tab, the app SHALL read again, when the Overview is
 next shown, the low events and every other Overview answer whose served result
 reads what that write changed: after a Prompt answer the glucose profiles, Meal
 size, the outcomes and the analysis; after a Carb log write the insulin
-answer and the analysis. After either, the Queue and Changes SHALL read again,
-when next shown, the findings, the guidance, the Focus list, the case files and
-the Trial roster, which rest on the analysis.
+answer and the analysis. After a Prompt answer the app SHALL also read the Day
+tab's navigator and every month it read again, drawing each as it was until its
+new answer lands. A Day write SHALL NOT make the Queue send a Setting write on
+guidance other than the one its drawn card came from.
 
 #### Scenario: A Prompt answer is not drawn over
 
@@ -41,14 +42,20 @@ the Trial roster, which rest on the analysis.
   again before drawing them as current, and not the glucose profiles, Meal size
   or the outcomes
 
-#### Scenario: A Day write is not drawn over on the Queue
+#### Scenario: A False low is not drawn over on the Day tab
 
-- **GIVEN** the Queue and Changes have drawn their answers
-- **WHEN** the person answers a Prompt, logs carbs or edits a carb entry's
-  grams on the Day tab, and then shows the Queue
-- **THEN** the app reads the findings, the guidance, the Focus list, the case
-  files, the analysis and the Trial roster again before drawing them as
-  current, and Changes reads its own again when next shown
+- **GIVEN** the Day tab has drawn its navigator and another month
+- **WHEN** the person answers a Low False low
+- **THEN** the app reads the navigator and that month again with the Prompts,
+  and a Carb log write reads neither again
+
+#### Scenario: A Done after a Day write names the drawn card
+
+- **GIVEN** the Queue has drawn a Setting card
+- **WHEN** the person answers a Prompt or writes the Carb log on the Day tab,
+  and then presses Done on that card before the Queue is read again
+- **THEN** the Done carries the guidance the drawn card came from, so the
+  engine refuses it as stale rather than record another suggestion
 
 #### Scenario: The card follows the window switch
 

@@ -1,46 +1,90 @@
 ## 0. Before
 
-- [ ] 0.1 Branch off a freshly fetched `origin/main` that holds #701's merge (the test "a Done after a Day write is sent on the guidance the drawn card came from" and `ANSWER_CHANGES` / `CARB_CHANGES` in `frontend/ui/app/live.js`); bring this plan's commit across from `702-plan`; record the base SHA
-- [ ] 0.2 Get the operator's answer to design.md open question 1 before task group 3's card change (3.4); every other task holds under either answer
+- [ ] 0.1 Wait for #701 to merge. Branch each piece off a freshly fetched `origin/main` that holds it (the test "a Done after a Day write is sent on the guidance the drawn card came from", and `ANSWER_CHANGES` / `CARB_CHANGES` in `frontend/ui/app/live.js`), bring this plan's commit across from `702-plan`, and record the base SHA. Pieces ship in the order 1, 2, 3. Piece 2 needs piece 1's token on the candidate it prints from, and piece 3 needs piece 1's refusal
 
-## 1. Red first (each fails for the stated reason before any fix)
+## 1. Piece 1: the engine compares the drawn suggestion (ADR 702 rules 1-4, 6)
 
-- [ ] 1.1 `frontend/ui/app/live.test.js`, the catch-up path: the fake serves a basal Setting candidate with `state_token: 't1'` and an `action` at 1.10 under a labelled predecessor read, then `t2` at 1.20 under a current one; the findings read stalls so the composed Queue read cannot land; `live.catchUp('queue')`, then a Done pressed with the drawn card's token. Assert the Done sends `state_token: 't1'`. Fails today: no token is sent, and the generation sent is the new read's
+### Red first. Each test fails for the stated reason before any fix.
+
+- [ ] 1.1 `frontend/ui/app/live.test.js`, the catch-up path. The fake serves a basal Setting candidate with `state_token: 't1'` and an action at 1.10 under a labelled predecessor read, then `t2` at 1.20 under a current read. The findings read stalls, so the composed Queue read cannot land. Call `live.catchUp('queue')`, then `queueWrites.done('setting:basal_rate', 't1')`. Assert the Done sends `state_token: 't1'` verbatim. Fails today: no token is sent
 - [ ] 1.2 The same through `live.retryTab('queue')`
-- [ ] 1.3 The Day-write path, for each of `DAY_WRITES` (`live.test.js:1729`): a Done after the write carries `state_token: 't1'` while the Queue still draws `t1`. Fails today: no token is sent
-- [ ] 1.4 The burst: two Dones on two Setting subjects, and a Snooze then a Done on one, the second pressed before the first is answered. Each sends its own card's token and a fresh read's `analysis_generation` and `input_revision`, different from the first's; both save against a fake engine that refuses a spent generation. Then a Retry after a refusal sends the token of the card the composed Queue draws when Retry is pressed. This pins rule 3 and the burst requirement
-- [ ] 1.5 Composition: with the guidance landed and the findings read stalled, `answers.queue.wearer.guidance` is still the drawn one (`t1`, 1.10) until the composed read lands. Fails today (`live.js:228-241`): the red run in design.md printed 1.2
-- [ ] 1.6 `frontend/ui/app/live.contract.test.mjs`, against the engine: for each store the contract test serves with a Setting card (the showcase, `c3-ic-trial`, `basal-and-carb-ratio-lower`), the card's printed suggested value equals the `recommended` of the candidate action a Done records at the card's block start. Record whether it fails, and on which store; that answers design.md Fact 2's theory
-- [ ] 1.7 Backend, `tests/test_setting_done.py`, through `POST /api/plan/apply` on a synthetic store built from N nights (never a hand-set flag): a Done with the current candidate's `state_token` records exactly that candidate's `done_items`; a Done whose token is another suggestion's (the store moved by a synthetic sync between the guidance read and the Done) is refused 409 `stale_source` and records no Plan; a Done without a token is refused 422; two Dones on two subjects, each on its own card's token and a fresh read's tokens, both record. Fails today: no token is read
-- [ ] 1.8 Backend, `tests/test_guidance_api.py`: a Snooze with a superseded token is refused 409 and stores no preference; with the current one it stores the baseline the token digests. `tests/test_durable_follow_up.py`: a durable Pattern Focus and a durable habit Focus with a superseded token are refused and record nothing. The habit Focus compares against the habit's own candidate, even where the Pattern's candidate supplies its decision context
-- [ ] 1.9 Backend: every guidance candidate, current and predecessor (`serve_stale`), carries `state_token`, equal to the digest of `baseline_for(candidate)`, and it is unchanged by a Snooze, a Done, an Undo and a Focus on any subject (follow-up writes)
+- [ ] 1.3 The superseded Retry (ADR 702 rule 2-3). The fake engine refuses a Done whose token is not current with 412 `superseded_suggestion`. Make a Done with `t1` while the engine serves `t2`. It is refused and held. The Queue reads again and draws `t2`. `queueWrites.retry()` sends the Done again with `t1`, the engine refuses it outright again, the held refusal is dropped (ADR 666), and the fake records no Plan. Fails today: the Retry re-reads the guidance and sends the current read, which the fake accepts
+- [ ] 1.4 The burst. Two Dones on two Setting subjects, and a Snooze then a Done on one, each second write made before the first is answered. Each sends its own card's token, plus a fresh read's `analysis_generation` and `input_revision` that differ from the first write's. Both save against a fake engine that refuses a spent generation. This pins the burst requirement under the new field
+- [ ] 1.5 Composition (rule 4). With the guidance landed and the findings read stalled, `answers.queue.wearer.guidance` still holds the drawn `t1` candidate until the composed read lands. Fails today (`live.js:228-241`): design.md's red run printed 1.2
+- [ ] 1.6 Focus. `queueWrites.pin(subject, lever, token)` and `pin(subject, undefined, token)` put `state_token` in the `pinFocus` request object beside its existing fields (ADR 594's lever, ADR 528's habit target). Undo still reads `applied_at` when it is sent, so an Undo made before its Done is answered still sends the Done's acknowledgment (`surfaces/spec.md:4735`)
+- [ ] 1.7 Backend: the token, behaviourally, built from analyzer output (a synthetic store of N nights, never a hand-set flag or a hand-written token). Every candidate in `/api/guidance` carries a non-empty `state_token`, including a predecessor answer read with `serve_stale`, except an absent row, which carries none. Its token changes when, between two stores, any recorded field changes: a basal action's recommended value; a member start only (`member_start_mins`, which the Snooze baseline alone does not cover, design.md Fact 4); a carb-ratio block's bounds or member starts (`ic_block_provenance`); a Pattern's chosen member action. It is unchanged across a Snooze, a Done, an Undo and a Focus on any subject, and across a restart that re-warms from the derived-results file. The test asserts equal or unequal tokens and never recomputes the digest
+- [ ] 1.8 Backend, `tests/test_setting_done.py`, through `POST /api/plan/apply`:
+  - a Done with the current token records exactly that candidate's `done_items`;
+  - a Done whose token is a superseded suggestion's (the store moved by a synthetic recorded-data write between the guidance read and the Done) is refused 412 `superseded_suggestion` with its message, and records no Plan;
+  - the same request sent again is refused again;
+  - a Done without a token is refused 422;
+  - two Dones on two subjects, each with its card's token and a fresh read's tokens, both record.
 
-## 2. The engine (ADR 702 rules 1-2)
+  Fails today: no token is read
+- [ ] 1.9 Backend, `tests/test_guidance_api.py`: a Snooze with a superseded token is refused 412 and stores no preference, and one with the current token stores its baseline. `tests/test_durable_follow_up.py`:
+  - a durable and a non-durable Pattern Focus, and a habit Focus, with a superseded token are refused 412 and record nothing;
+  - a pin without a token is refused 422, durable or not;
+  - a habit pin whose subject has no current candidate (its habit now owned by a Pattern, `guidance.py:298-302`) is refused, not recorded against the Pattern;
+  - with the current token, the Focus's decision context is the sent subject's candidate
 
-- [ ] 2.1 `ciq_autotune/guidance.py`: `state_token(candidate)` beside `baseline_for`, the SHA-256 of `baseline_for`'s canonical JSON (sorted keys, no whitespace); stamped on every candidate where the guidance composes its rows. 1.9 green
-- [ ] 2.2 `ciq_autotune/api.py`: one helper that, given the current source and the payload, refuses `stale_source` when the sent subject's current candidate's `state_token` differs from the payload's. `durable_request(..., creation=True)` requires `state_token`; the snooze endpoint requires it beside `generation`. Called from `apply_plan_endpoint`'s `apply`, `pin_focus_endpoint`'s `pin` (durable only), and `set_guidance_preference_endpoint`. 1.7 and 1.8 green
-- [ ] 2.3 Update every backend test that posts a Done, a Snooze or a durable pin to send the candidate's token, through the tests' own helpers where they have them; no test hand-writes a token
-- [ ] 2.4 `uv run python -m pytest tests/test_setting_done.py tests/test_guidance_api.py tests/test_durable_follow_up.py tests/test_read_beside_a_sync.py tests/test_api.py -q` green
+### Build
 
-## 3. The app (ADR 702 rules 3-6)
+- [ ] 1.10 `ciq_autotune/guidance.py`: `state_token(candidate)` beside `baseline_for`, the SHA-256 of the canonical JSON of `{"baseline": baseline_for(candidate), "items": done_items(candidate)}`, with `items` empty for anything but a Setting with action rows. Stamp it where the guidance composes its rows, skipping absent rows. 1.7 green
+- [ ] 1.11 `ciq_autotune/api.py`:
+  - one helper refuses 412 `superseded_suggestion` (a new entry in `_REFUSAL_MESSAGES`, "The suggestion changed since this page was read.", the detail shaped as the lifecycle's coded refusals with `follow_up_read`) when the payload's `state_token` is not the token of the candidate about to be recorded, and refuses when the sent subject has no current candidate;
+  - `state_token` is required on `apply_plan_endpoint`, `set_guidance_preference_endpoint` and every `pin_focus_endpoint` request (422);
+  - the helper is called inside `apply`'s and `pin`'s mutate, and in the snooze endpoint after its generation check;
+  - delete the habit pin's Pattern branch (`api.py:1905-1909`), naming the invariant that makes it unreachable for a tokened pin (`guidance.py:298-302` and the refusal);
+  - 1.8 and 1.9 green
+- [ ] 1.12 Every backend test that posts a Done, a Snooze or a pin sends the candidate's served token, through the tests' own helpers where they have them, read from `/api/guidance`
+- [ ] 1.13 `frontend/data.js`: `setGuidancePreference(subject, { generation, state_token, reason })`. `frontend/data.test.js`'s body test changes first
+- [ ] 1.14 `frontend/ui/app/live.js`:
+  - the guidance flattening moves into `queue()` (rule 4);
+  - `queueWrites.done(subject, token)`, `snooze(subject, token)` and `pin(subject, lever, token)` hold the token on the write;
+  - `SENDS` send it verbatim, and a Retry's re-send keeps the held write's token;
+  - Undo is unchanged.
 
-- [ ] 3.1 `frontend/data.js`: `setGuidancePreference(subject, { generation, state_token, reason })` sends the token; `frontend/data.test.js`'s snooze body test updated first
-- [ ] 3.2 `frontend/ui/app/live.js`: the flattening of the guidance moves from `guidance()` into `queue()`'s composition (rule 4); `queueWrites.done`, `snooze` and `pin` take the drawn token and hold it on the write; `SENDS` send it verbatim beside the fresh read's tokens they send today; a Retry's re-send takes each held write's token from the composed Queue when Retry is pressed; Undo takes `applied_at` from the composed Queue when the write is made. 1.1-1.5 green
-- [ ] 3.3 `frontend/ui/queue-model.ts`: each Queue item carries its candidate's `state_token`; `frontend/ui/screens/Queue/QueueScreen.tsx`: `liveDone`, `liveSnooze` and `livePin` pass it; the `writes` prop types gain the argument; `App.tsx` passes it through
-- [ ] 3.4 Gated on open question 1. If yes: `basalSetting` and `carbRatioSetting` print `suggested` from the candidate action covering the card's block start, traced to `queue.<store>.guidance.candidates[subject=…].0.action[…].recommended`; the lock's §4.2 entry gets a dated line naming the new source; nothing else on the card moves. 1.6 green. If no: record the answer in design.md and keep 1.6 as a pinned equality on the stores it holds for
-- [ ] 3.5 `QueueScreen.stories.tsx`: the `LiveQueue` fakes accept the token; a play on the Not saved story asserts a refused Done is held and the card redraws, and a Retry play asserts the re-send. `npm run build-storybook && UI_STORY=screens-queue node scripts/ui-stories.mjs check` and `UI_STORY=app-reads` green
-- [ ] 3.6 `uv run python scripts/gen_ui_fixtures.py` if the fixtures keep whole candidates, then `--check`; `uv run python scripts/gen_qa_e2e_db.py --check`; the focused QA tests for any serialized candidate literal that gains the token
+  1.1-1.6 green
+- [ ] 1.15 `frontend/ui/queue-model.ts`: each Queue item carries its candidate's `state_token`. `QueueScreen.tsx`: the `QueueWrites` types gain the trailing token, and `liveDone`, `liveSnooze` and `livePin` pass the item's. `App.tsx` passes it through
+- [ ] 1.16 `QueueScreen.stories.tsx`: the `LiveQueue` fakes accept the token. One play: a Done refused 412 holds "Not saved" with Retry, the card is back in the Queue, and a Retry clears the bar with nothing saved. `npm run build-storybook`, then `UI_STORY=screens-queue node scripts/ui-stories.mjs check` and `UI_STORY=app-reads` green
+- [ ] 1.17 `frontend/ui/app/live.contract.test.mjs`, against the real engine. The Queue model exposes each item's token, and the test passes it on Done (the showcase and `c3-ic-trial`) and on a Focus (`pattern-meal-two-causes`'s cause, `behavioral-missed-meal`'s habit), and asserts the engine records each. Also one Done with another card's token, asserting 412 and no Plan
+- [ ] 1.18 Regenerate `frontend/ui/__fixtures__/ui-fixtures.json` if it keeps whole candidates, then `uv run python scripts/gen_ui_fixtures.py --check`, `uv run python scripts/gen_qa_e2e_db.py --check`, and the focused QA tests for any serialized candidate literal
+- [ ] 1.19 Narrowed verify:
+  - `node --test frontend/ui/app/live.test.js frontend/data.test.js`;
+  - `uv run python -m pytest tests/test_setting_done.py tests/test_guidance_api.py tests/test_durable_follow_up.py tests/test_read_beside_a_sync.py tests/test_api.py -q`;
+  - `uv run python scripts/smoke_app.py --then node --test frontend/ui/app/live.contract.test.mjs`, then the same with `--case c3-ic-trial`, `--case pattern-meal-two-causes` and `--case behavioral-missed-meal`;
+  - `npx --yes @fission-ai/openspec@1.14.0 validate --all --strict` and `python3 scripts/check_adr_numbers.py`.
 
-## 4. Day writes refresh the Queue and Changes (#701's hold lifted)
+  Then the full pull-request gate once, on the pushed commit. Pull-request body in the app's terms, review depth Full
 
-- [ ] 4.1 Red first in `live.test.js`: after each of `DAY_WRITES`, showing the Queue again reads `guidance`, `findings` and `focus` once more and recomposes the Queue; showing Changes again reads the roster once more; neither is read by the write itself; Changes keeps drawing its answer until its read lands
-- [ ] 4.2 Invert #701's "a Done after a Day write is sent on the guidance the drawn card came from": it becomes "a Done after a Day write names the drawn card's token, and the Queue reads again when next shown", asserting `state_token: 't1'` on the Done and the new read on show. `overviewReadsAfter`'s counts are unchanged
-- [ ] 4.3 `live.js`: `ANSWER_CHANGES` and `CARB_CHANGES` gain `queue`, `findings`, `guidance`, `focus`, `changes` and `trials`; the comment at `live.js:54-61` says why it is now safe (ADR 702). 4.1 and 4.2 green
-- [ ] 4.4 `openspec/changes/overview-low-events-card/specs/surfaces/spec.md`'s last sentence ("A Day write SHALL NOT make the Queue send a Setting write on guidance other than the one its drawn card came from") is superseded by this change's requirement; if that change is archived first, this change's delta MODIFIES the archived requirement instead
+## 2. Piece 2: one card, one analysis (ADR 702 rule 5)
 
-## 5. Verify and ship
+- [ ] 2.1 Red first, backend, built from analyzer output. A synthetic store whose basal profile is edited at one slot inside the 30 d window, with pre-edit nights that agree: the state right after a Done is programmed. Assert that the pooled and unpooled 30 d analyses (`/api/analyze?window=30&pool=true` and `/api/analyze`) serve different `estimate.value` or `recommended` at that slot, and that the guidance candidate's action at that slot equals the pooled one. This pins design.md Fact 2 with literals from the recipe, never derived from the output at assertion time
+- [ ] 2.2 Red first, `live.test.js`: the Queue reads `fetchAnalysis(30, { pool: true })` under its own key, and the Overview's 30 d basal still reads the unpooled `analyze`. The Queue's tab keys and `drawnKeys` name the new key, so Retry and catch-up read it again, and the Overview's keys do not. Fails today: one shared `analyze` read
+- [ ] 2.3 Red first, the Queue stories: the Setting card's suggested value is traced to `queue.<store>.guidance.candidates[subject=…].0.action[…].recommended`, and its current, estimate, range, count and dots to the pooled analysis the Queue holds. This uses the "every number traced" precheck
+- [ ] 2.4 `frontend/data.js`: `fetchAnalysis(window, { pool })`, with its `data.test.js` URL test first. `live.js`: the Queue's pooled read, and the Queue's `answers.queue.wearer.analyze` composed from it. `queue-model.ts`: `basalSetting` and `carbRatioSetting` print `suggested` from the candidate action covering the card's block start, and the stale `§4.2` comment at `queue-model.ts:307-309` changes. 2.2 and 2.3 green
+- [ ] 2.5 `scripts/gen_ui_fixtures.py`: the Queue store reads the pooled analysis (`gen_ui_fixtures.py:1515`). Regenerate, then `--check`. `live.contract.test.mjs`'s Queue literals: unchanged, or updated with the reason (pooled) named in the commit. Warm roster: no change, since the pooled read is already warmed (`api.py:2028`). Its comment at `api.py:2031` ("The Queue's analysis, and the Overview's at 30 days") becomes the Overview's only, and the pooled entry's names the Queue. `_RECORDED_DATA_RESULTS` needs no change (the key starts `analyze`)
+- [ ] 2.6 The lock, `docs/design/recommendations-redesign.md`. These locked sentences change, read as built:
+  - §4.2 entry 10 (SettingCard), the Fields sentence "`analyze.basal[slot].current, recommended, estimate.value, estimate.lo, hi, days, evidence.night_roster[].delivered_rate`; `analyze.ic_blocks[].current_values, recommended, estimate.value, lo, hi, evidence.counted_runs[].true_ic` and its length (ADR 523)." `recommended` moves to `guidance.candidates[].action[].recommended` at the block start, and `analyze` is named as the pooled 30 d analysis;
+  - §4.2 entry 11 (EvidenceChart), the Fields sentence "`analyze.basal[slot].evidence.night_roster`; `analyze.ic_blocks[].evidence.counted_runs[].true_ic`.", named as the pooled 30 d analysis.
 
-- [ ] 5.1 Narrowed while iterating: `node --test frontend/ui/app/live.test.js frontend/data.test.js`; the backend files in 2.4; `UI_STORY=screens-queue`; one contract case: `uv run python scripts/smoke_app.py --then node --test frontend/ui/app/live.contract.test.mjs` and `--case c3-ic-trial`
-- [ ] 5.2 `npx --yes @fission-ai/openspec@1.14.0 validate --all --strict` and `python3 scripts/check_adr_numbers.py`
-- [ ] 5.3 The full pull-request gate in AGENTS.md once, on the commit that will be pushed
-- [ ] 5.4 The pull-request body in the app's terms: what a Done, a Snooze and a Focus now refuse, what the person sees when one is refused, and that a Prompt answer or a Carb log write now refreshes the Queue and Changes. Review depth Full
+  Then one dated §2.5 line records the change as a correctness fix (#702, ADR 702 rule 5): the card's suggestion is the value a Done records, and the card reads one analysis, the one the suggestion is built from. No earlier amendment and no locked header line is edited. QueueRow's setting state (entry 7) prints the same `SettingData` and names no field, so its sentences do not change
+- [ ] 2.7 Narrowed verify:
+  - `node --test frontend/ui/app/live.test.js frontend/data.test.js`;
+  - the backend file of 2.1;
+  - `UI_STORY=screens-queue`;
+  - the showcase, `c3-ic-trial` and `basal-and-carb-ratio-lower` contract cases.
+
+  Then the full gate once, on the pushed commit. Before and after renders of the Queue's Setting card per ui-craft `revise`
+
+## 3. Piece 3: Day writes refresh the Queue and Changes
+
+- [ ] 3.1 Red first, `live.test.js`: after each of `DAY_WRITES` (`live.test.js:1729`), showing the Queue again reads `guidance`, `findings`, `focus` and the Queue's pooled analysis once more and recomposes the Queue; showing Changes again reads the roster once more. Neither is read by the write itself, and Changes keeps drawing its answer until its read lands
+- [ ] 3.2 Invert #701's "a Done after a Day write is sent on the guidance the drawn card came from". It becomes "a Done after a Day write names the drawn card's token, and the Queue reads again when next shown", asserting `state_token: 't1'` on the Done and the new read on show. `overviewReadsAfter`'s counts are unchanged
+- [ ] 3.3 `live.js`: `ANSWER_CHANGES` and `CARB_CHANGES` gain `queue`, `findings`, `guidance`, `focus`, the Queue's pooled-analysis key, `changes` and `trials`. The comment at `live.js:54-61` says why it is now safe (ADR 702). 3.1 and 3.2 green
+- [ ] 3.4 This change's surfaces delta supersedes `openspec/changes/overview-low-events-card/specs/surfaces/spec.md`'s sentence "A Day write SHALL NOT make the Queue send a Setting write on guidance other than the one its drawn card came from". If that change is archived first, this delta MODIFIES the archived requirement instead
+- [ ] 3.5 Narrowed verify: `node --test frontend/ui/app/live.test.js`, then the full gate once, on the pushed commit
+
+## 4. Close
+
+- [ ] 4.1 After piece 3 merges: archive the change and roll its deltas into `openspec/specs/` in the one documentation-only pull request

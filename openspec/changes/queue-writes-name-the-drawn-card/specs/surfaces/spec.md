@@ -8,9 +8,9 @@ the generation and input revision of a guidance and Focus-list read made after
 the write before it was answered. The app SHALL NOT reuse a token a previous
 write has spent. A Done, a Snooze and a Focus SHALL also carry the state token
 of the card the person pressed, as the screen drew it, however long the write
-waits behind another; a Retry SHALL send the state token of the card drawn
-when Retry is pressed. The app SHALL pass a state token on verbatim and SHALL
-NOT compare it with anything (ADR 702).
+waits behind another, and a Retry SHALL send each held write with its own
+state token. The app SHALL pass a state token on verbatim and SHALL NOT compare
+it with anything (ADR 702).
 
 #### Scenario: Two snoozes fired without waiting both save
 
@@ -29,6 +29,15 @@ NOT compare it with anything (ADR 702).
 - **WHEN** the person presses Done on the drawn card
 - **THEN** the Done carries the drawn card's state token
 
+#### Scenario: A Retry never records a suggestion that was not pressed
+
+- **GIVEN** a Done refused because the card's suggestion was superseded
+- **AND** the Queue drawn again with the new suggestion and "Not saved" with
+  Retry
+- **WHEN** the person presses Retry
+- **THEN** the Done is sent again with the token of the card it was pressed on
+- **AND** nothing is recorded, and the refusal is no longer held
+
 ## ADDED Requirements
 
 ### Requirement: The Queue draws a card from one composed read
@@ -44,26 +53,29 @@ files read with it, so no card is drawn from two reads.
   still in flight
 - **THEN** the Queue still draws its earlier cards until the whole read lands
 
-### Requirement: A Setting card prints the suggestion a Done records
+### Requirement: A Setting card reads one analysis and prints the suggestion a Done records
 
-A Queue Setting card SHALL print, as its suggested value, the recommended value
-of the guidance candidate's action at the card's block, the value a Done on
-the card records. Its estimate, range, count and dots SHALL stay the analysis
-slot's or block's.
+The Queue SHALL read the pooled 30 d analysis the guidance is built from, under
+its own read. A Queue Setting card SHALL draw its current value, estimate,
+range, count and dots from that analysis, and SHALL print as its suggestion the
+recommended value of the guidance candidate's action at the card's block start:
+the value a Done on the card records there. The Overview's 30 d basal estimate
+SHALL keep its own unpooled read.
 
 #### Scenario: The printed suggestion is the recorded one
 
-- **GIVEN** a Queue Setting card
-- **WHEN** the person presses Done on it
+- **GIVEN** a basal slot whose setting was edited inside the window, so the
+  pooled and unpooled analyses differ there
+- **WHEN** the person presses Done on its Setting card
 - **THEN** the Plan item recorded at the card's block start carries the value
   the card printed as its suggestion
 
 ### Requirement: A Day write reads the Queue and Changes again when next shown
 
 After a Prompt answer or a Carb log write on the Day tab, the app SHALL read
-the Queue's guidance, findings and Focus list, and Changes' roster, again when
-each tab is next shown, drawing each as it was until its read lands. The write
-SHALL NOT read them itself.
+the Queue's guidance, findings, Focus list and analysis, and Changes' roster,
+again when each tab is next shown, drawing each as it was until its read
+lands. The write SHALL NOT read them itself.
 
 #### Scenario: A Prompt answer refreshes the Queue
 

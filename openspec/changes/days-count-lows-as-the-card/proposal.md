@@ -26,9 +26,10 @@ them."
   is exactly 70, a sensor gap of more than 30 minutes inside a stretch under
   70, and a flagged false low.
 - **A month reads as the whole history would.** The navigator still reads about
-  a month and a half of readings, not the whole history. Its Lows are the same
-  ones a whole-history read finds: the read takes a one-day margin, and widens
-  while its edge sits inside a run at or under 70.
+  a month and a half of readings, not the whole history. It calls the read's
+  `low_nadirs` bounded to that span. The read defines that bounded form and
+  tests that it finds the same Lows as a whole-history read. This change does
+  not edit `low_events.py`.
 - **Nothing else on the day changes.** Highs, time in range and the sparkline
   keep their current rules. The route, its cache key, its place in the warm
   roster and its response shape are unchanged.
@@ -56,8 +57,7 @@ them."
     a false low removes readings from the count only, never from the store;
   - silent incorrect success: a served per-day count that is not the number of
     Lows whose lowest reading falls on that day. That includes a Low counted on
-    two days, a flagged false low still counted, a month read whose edge
-    changes a Low, and two months serving one padded day with different counts.
+    two days, a flagged false low still counted, and two months serving one padded day with different counts.
     It also includes a stale count after a prompt answer is written;
   - the day marks and the card's count disagreeing for a calendar-day window;
   - any change to advice, staging or a Finding.
@@ -76,7 +76,7 @@ them."
 - **Unsupported:** a store with no readings. Every day serves `has_data: false`
   and 0 Lows, as today.
 - **Evidence owed:**
-  - the acceptance test in tasks 3.1, built from readings and asserting
+  - the acceptance test in tasks 2.1, built from readings and asserting
     literals, never derived from either read's output;
   - the existing navigator, warm-order and follow-up-read tests green;
   - the navigator's cold time on the wearer fixture store and on the showcase,

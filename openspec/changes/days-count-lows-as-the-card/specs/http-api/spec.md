@@ -28,7 +28,7 @@ Finding, staging rule or advice SHALL read the count.
 
 #### Scenario: A false low is no Low
 
-- **GIVEN** a Low answered `false-low`
+- **GIVEN** a Low whose nadir is under 70, answered `false-low`
 - **WHEN** the navigator is read
 - **THEN** its day does not count it
 - **AND** when the answer is cleared, the next read counts it again
@@ -39,8 +39,8 @@ Finding, staging rule or advice SHALL read the count.
 - **WHEN** the navigator is read for each month and the low events read at 14 and at 30 days
 - **THEN** for each window and its previous window, the per-day `lows` summed over its days equal that window's Low count
 
-#### Scenario: A month's edge changes no Low
+#### Scenario: Two months serving one day count it the same
 
-- **GIVEN** a run at or under 70 lasting more than a day across the edge of one month's read, and a Low across the first of a month
+- **GIVEN** a Low across the first of a month
 - **WHEN** both months are read
-- **THEN** the long run is one Low on the day of its nadir, and the day both months serve carries the same count in each
+- **THEN** the day both months serve carries the same count in each, and the Low is counted on the day of its nadir only

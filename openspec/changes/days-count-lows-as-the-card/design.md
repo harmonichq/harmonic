@@ -38,11 +38,9 @@ This change removes one of them and adds none.
 
 ## ADR 692 — The navigator reads the Lows through one named seam in `low_events.py`
 
-The read's draft (`openspec/changes/overview-low-events-read/`, #692 piece 2)
-exposes only `build_low_event_windows(store, *, windows=DATA_DAYS)`. That
-function returns windowed totals and no instants. The navigator cannot call it
-without re-deriving Lows. This change therefore needs one function in
-`ciq_autotune/low_events.py`:
+The read (`openspec/changes/overview-low-events-read/`, #692 piece 2, its ADR
+"One function turns readings into Lows, for the read and the Days tab")
+defines, implements and tests this function in `ciq_autotune/low_events.py`:
 
 ```python
 def low_nadirs(store: Store, start: datetime | None = None,
@@ -51,62 +49,26 @@ def low_nadirs(store: Store, start: datetime | None = None,
     removed, each exactly as a read of the whole history anchors it."""
 ```
 
-- Unbounded (`start` and `end` None), it is the read's steps 1 to 3:
-  `store.cgm_readings()` once,
-  `drop_readings(cgm, false_low_spans(cgm, store.prompt_responses()))`, then
-  `collect_anchors((), dropped)`, keeping `AnchorKind.LOW`. Boluses and basal
-  make no LOW anchor (anchors.py:242-244), so the empty bolus sequence changes
-  no Low.
-- The read's Low counts (its window and its previous window) are counts of
-  `low_nadirs(store)` by window.
-- If the read merges with this function already, this change only calls it. If
-  the read merges without it, this change moves the read's Low steps into
-  `low_nadirs` and has `build_low_event_windows` call it. That is a move, not a
-  copy, and the read's own tests must stay green unchanged. Either way, one
-  function in the tree turns readings into Lows for both surfaces.
+The read counts its window's and its previous window's Lows from one
+unbounded call, `low_nadirs(store)`. The read also owns the bounded form: a
+one-day margin, widened while the read's edge sits inside a run at or under 70.
+It also owns the test that a bounded call equals the unbounded result kept to
+`[start, end)`.
 
-## ADR 692 — A bounded read finds the Lows a whole read finds
+This change calls `low_nadirs(store, win_start, win_end)` once per navigator
+month. The bounds are the padded span `build_day_navigator` already reads
+(day_navigator.py:110-112, `_PAD_DAYS = 7` at :39). The change counts the
+returned nadirs by `t.date()`. It does not edit `low_events.py`, and it does
+not restate or re-test the bounded rule. The bound exists for the navigator.
+The navigator is computed on the warm roster (api.py:2021) and on every month
+the Day screen steps to, and it must stay month-sized (ADR 692, cost).
 
-The navigator answers one month at a time, padded by `_PAD_DAYS = 7`
-(day_navigator.py:39, 110-112). It is computed on the warm roster
-(api.py:2021) and on every month the Day screen steps to. It must stay
-month-sized, so `low_nadirs(store, start, end)` reads a bounded series. A
-truncated series can change a Low in two ways. A run cut at the series edge
-anchors at the wrong nadir. A false-low span whose run lies outside the series
-does not resolve (`excursion_span` returns None when no reading under 70 sits
-within 15 minutes of the anchor, false_low.py:99-103). The analysis avoids the
-second by computing spans "once here off the full CGM so the anchor's whole
-excursion resolves" (analyze.py:174-182).
-
-The bounded rule:
-
-1. Read `store.cgm_readings(start − 1 day, end + 1 day)`.
-2. While the series' first reading is at or under 70 and the store holds an
-   earlier reading, move the read's start back one more day. While its last
-   reading is at or under 70 and the store holds a later reading, move the
-   read's end forward one more day.
-3. Drop false lows over that series with every prompt response, collect LOW
-   anchors, and keep the nadirs in `[start, end)`.
-
-Why it is exact, as theory until the test in tasks 3.1 proves it on a run that
-crosses the read's edge:
-
-- After step 2, every run at or under 70 that touches `[start, end)` lies
-  wholly inside the read. Both bounding readings (one above 70, or a gap of
-  more than 30 minutes) are inside it too.
-- A false-low span reaches at most 120 minutes before its run
-  (`_BACK_SCAN_CAP_MIN`, false_low.py:57) and at most 180 minutes after its
-  nadir (`segment_rebound_horizon_min`, scenario_config.py:91,
-  segment.py:354). Both fit inside the one-day margin.
-- `store.cgm_readings` already answers a ranged read "exactly as the whole read
-  does" across slot edges (store.py:1263-1287). This rule does the same for
-  runs.
-
-Step 2 is a guard at a trust boundary: the CGM feed is external input, and a
-sensor can read at or under 70 for more than a day without a 30-minute gap.
-
-The read can keep calling `low_nadirs(store)` unbounded. The bound is the
-navigator's need, not the read's.
+**The false-low line.** The read proposes, pending the operator's approval,
+that a false-low span also covers a flagged run whose nadir is exactly 70. This
+change takes no position on that line. The navigator inherits whatever
+`low_nadirs` drops. So the day marks and the card agree under either outcome,
+and this change's false-low cases use a flagged Low that reaches below 70,
+which is dropped under either outcome.
 
 ## ADR 692 — The navigator's cache needs no new marker
 
@@ -143,7 +105,7 @@ read to the navigator's month, a few milliseconds. A whole-history read per
 month would grow with the history, by roughly 0.5 s for two years extrapolated
 from the probe. That growth is why the read is bounded.
 
-Measured in tasks 2.3, with both numbers recorded in the pull request:
+Measured in tasks 1.3, with both numbers recorded in the pull request:
 
 - the navigator's cold time on the wearer fixture store and on the showcase,
   before and after;
@@ -227,7 +189,7 @@ An unfiltered whole-tree grep for `day_navigator`, `day-navigator`,
   basal-and-carb-ratio-lower, pattern-correction-collapse,
   behavioral-missed-meal or pattern-meal-two-causes. Its `prompts.lows` are
   Prompts, a different fact. This change adds one showcase literal (tasks
-  3.4). A probe of the showcase under both rules found the same per-day counts
+  2.4). A probe of the showcase under both rules found the same per-day counts
   (26 June 1, 27 June 1, 28 June 2, 29 June 1; five Lows), matching the read
   draft's probe of five Lows. So no existing literal moves.
 - **Backend tests.** `tests/test_day_navigator.py` tests `_day_stats` lows

@@ -88,6 +88,7 @@ EXPECTED_ACTIVE_KINDS = {
     "ic-dose-stamped-isf": None,
     "behavioral-carb-undercount-segment": None,
     "pattern-meal-two-causes": None,
+    "prompt-last-day": None,
 }
 
 

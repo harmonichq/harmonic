@@ -15,9 +15,11 @@ behind one seam everything fragile about that:
   the anchors are recomputed live every call (never stored), and a recomputation
   can shift an anchor by a reading or two, so an exact match would resurrect an
   already-answered prompt. See :data:`ANCHOR_TOLERANCE`.
-* **7-day expiry** — a candidate older than :data:`PROMPT_WINDOW_DAYS` is dropped
-  silently (no stored answer): recall is gone that far back, and a guessed label
-  is worse than none.
+* **one-day reach** — a candidate anchored more than :data:`PROMPT_REACH` before
+  the newest event is dropped silently (no stored answer): recall is gone that
+  far back, and a guessed label is worse than none. Its context is still derived
+  from the last :data:`PROMPT_DERIVATION_DAYS`, so a prompt inside the day is the
+  same prompt it was when the queue asked for a week (ADR 693).
 * **display cap** — at most :data:`DISPLAY_CAP`, oldest-first (answer the
   most-fadeable memories first). There is deliberately **no bulk-answer** path:
   bulk answers are noise by construction (if the queue routinely caps out, tune
@@ -45,15 +47,22 @@ from .analyzers.scenario.anchors import Anchor, AnchorKind, collect_anchors
 from .analyzers.scenario_config import ScenarioConfig
 from .store import wall_clock_now
 
-# The queue only asks about the last week: past that, recall is gone and a guessed
-# label pollutes the label flywheel more than a missing one does.
-PROMPT_WINDOW_DAYS = 7
+# The queue derives its prompts from the last week of events: the rebound ownership
+# the shared evaluation walk records, the missed-meal classifier's bolus look-back and
+# the low-prompt answers that walk reads all reach back past the day it asks about.
+PROMPT_DERIVATION_DAYS = 7
+
+# ...and asks about only the last day of it, counted back from the newest CGM or basal
+# event (the data clock, not the wall clock or a calendar day): past that, recall is
+# gone and a guessed label pollutes the label flywheel more than a missing one does
+# (ADR 693).
+PROMPT_REACH = timedelta(hours=24)
 
 # Show at most this many at once, oldest-first — the memories most likely to fade.
 DISPLAY_CAP = 10
 
 # Once answered, a prompt lingers on the ribbon only this long before dropping off,
-# so a week of answered ✓ pins doesn't bury the one or two still open (#165). Within
+# so a day of answered ✓ pins doesn't bury the one or two still open (#165). Within
 # the grace it stays a faded, reviseable ✓; past it, it's gone from the queue — the
 # stored answer and any carbs CarbEntry are untouched (still reviseable from the daily
 # report tab, just not the ribbon). Compared against WALL-CLOCK now, never the
@@ -347,21 +356,21 @@ def pending_prompts(
     *,
     carb_entries: Sequence[CarbEntry] = (),
     include_answered: bool = False,
-    window_days: int = PROMPT_WINDOW_DAYS,
+    reach: timedelta = PROMPT_REACH,
     cap: int = DISPLAY_CAP,
     answered_grace_hours: int = ANSWERED_GRACE_HOURS,
     wall_now: Optional[datetime] = None,
 ) -> List[Prompt]:
-    """The review-queue prompts: within the window, oldest-first, capped.
+    """The review-queue prompts: within the reach, oldest-first, capped.
 
     ``candidates`` are the live-derived questions (:func:`build_candidates`);
     ``responses`` are ``prompt_responses`` rows (plain dicts with ``detector`` /
-    ``anchor_t`` / ``answer`` / ``answered_at``); ``now`` dates the window and fills
+    ``anchor_t`` / ``answer`` / ``answered_at``); ``now`` dates the reach and fills
     ``age_days``.
 
     Every candidate is matched against the responses (within :data:`ANCHOR_TOLERANCE`
     of its ``(detector, anchor_t)``) and tagged with its ``answer`` (``None`` when
-    pending) — anything outside the ``window_days`` window drops silently.
+    pending) — anything anchored outside ``[now - reach, now]`` drops silently.
 
     ``carb_entries`` are the manual carb-log rows (:class:`CarbEntry`); a candidate with
     **no** stored answer that a manual carb *covers* (within :data:`CARB_COVERAGE_WINDOW`
@@ -374,7 +383,7 @@ def pending_prompts(
     its ``answered_at``; past that it drops out of the queue entirely (#165). The grace
     is measured against **wall-clock now** (``wall_now``, defaulting to
     :func:`~ciq_autotune.store.wall_clock_now`), NOT the event-time ``now`` that dates
-    the window — because ``answered_at`` is real wall-clock time while ``now`` may lag
+    the reach — because ``answered_at`` is real wall-clock time while ``now`` may lag
     it by days on a catch-up/demo DB. A dropped answered prompt is filtered *out*,
     never resurrected as pending (its response still matches it within
     :data:`ANCHOR_TOLERANCE`).
@@ -389,7 +398,7 @@ def pending_prompts(
 
     There is no bulk action in either mode, by design.
     """
-    cutoff = now - timedelta(days=window_days)
+    cutoff = now - reach
     grace = timedelta(hours=answered_grace_hours)
     wall_now = wall_now or wall_clock_now()
     index = _answered_index(responses)
@@ -432,16 +441,24 @@ def build_pending_prompts(
     *,
     now: Optional[datetime] = None,
     include_answered: bool = True,
-    window_days: int = PROMPT_WINDOW_DAYS,
+    reach: timedelta = PROMPT_REACH,
     cap: int = DISPLAY_CAP,
     answered_grace_hours: int = ANSWERED_GRACE_HOURS,
 ) -> List[Prompt]:
     """Store-facing wrapper the ``GET /api/prompts`` route calls (mirrors ``build_scenarios``).
 
-    Reads the last ``window_days`` of bolus / CGM / basal from ``store``, derives the
-    candidates, and matches them against ``store.prompt_responses()``. ``now`` defaults
-    to the latest event time (like ``build_scenarios``), not the wall clock, so a
-    demo / catch-up DB whose data lags real time still surfaces its recent prompts.
+    Reads the last :data:`PROMPT_DERIVATION_DAYS` of bolus / CGM / basal from
+    ``store``, derives the candidates, matches them against
+    ``store.prompt_responses()``, and asks only about those anchored within ``reach``
+    (one day by default) of ``now``. ``now`` defaults to the latest event time (like
+    ``build_scenarios``), not the wall clock, so a demo / catch-up DB whose data lags
+    real time still surfaces its recent prompts.
+
+    The derivation read stays seven days whatever the reach (ADR 693): a bolus, or an
+    over-treated low whose rebound owns a High, just before the day's edge still
+    decides the prompt just after it, and a low run crossing the edge anchors at its
+    own nadir. A prompt inside the day is therefore the same prompt, with the same
+    anchor, it would be at a week's reach.
 
     ``include_answered`` defaults to ``True`` — the UI wants the faded ✓ pins so the
     user can revise/clear a prior answer across reloads; the frontend derives the
@@ -459,15 +476,15 @@ def build_pending_prompts(
     Scenario records: a ``no`` recorded after the latest event restores its rebound
     High's question only once the data reaches past it (ADR 448).
 
-    Manual carb entries in the window are read as a second suppression signal (ADR 0011,
-    #166): a manual carb near a pending candidate covers it silently. Read from ``start``
-    with no upper bound so a treatment logged just *after* the latest pump event still
-    covers a candidate near ``now``.
+    Manual carb entries in the derivation window are read as a second suppression signal
+    (ADR 0011, #166): a manual carb near a pending candidate covers it silently. Read
+    from ``start`` with no upper bound so a treatment logged just *after* the latest pump
+    event still covers a candidate near ``now``.
     """
     now = now or store.latest_cgm_or_basal_timestamp() or datetime.now()
-    start = now - timedelta(days=window_days)
+    start = now - timedelta(days=PROMPT_DERIVATION_DAYS)
 
-    # Read only the window, not the whole history. The window is ``[start, now]``,
+    # Read only the derivation window, not the whole history. It is ``[start, now]``,
     # closed at both ends, and a store read is half-open and to the second, so the
     # read is bounded below and both ends are still applied here.
     since = format_t(start)
@@ -480,6 +497,6 @@ def build_pending_prompts(
     return pending_prompts(
         candidates, store.prompt_responses(), now,
         carb_entries=store.carb_entries(start),
-        include_answered=include_answered, window_days=window_days, cap=cap,
+        include_answered=include_answered, reach=reach, cap=cap,
         answered_grace_hours=answered_grace_hours,
     )

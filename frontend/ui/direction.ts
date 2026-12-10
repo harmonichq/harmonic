@@ -16,9 +16,10 @@ export type Change = {
 
 /** Which way each metric moves when it gets better (the consensus targets'
  *  direction: more time in range, less of everything else; a lower Peak and a
- *  higher Nadir; a habit that happens less), and null where neither way is
- *  better: Control-IQ's delivery against the Pump profile. The one table:
- *  Changes, the Overview and the Queue all read it. */
+ *  higher Nadir; a habit that happens less; fewer Lows, as Below 70's way, #692
+ *  pending the operator's vote), and null where neither way is better:
+ *  Control-IQ's delivery against the Pump profile. The one table: Changes, the
+ *  Overview and the Queue all read it. */
 export const GOOD = {
   tir: 'up',
   tbr: 'down',
@@ -29,6 +30,7 @@ export const GOOD = {
   peak: 'down',
   nadir: 'up',
   habit: 'down',
+  lows: 'down',
   delivered: null,
   above: null,
   below: null,

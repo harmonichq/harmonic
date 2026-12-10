@@ -1,0 +1,57 @@
+/* The Setting card's surface, title, "No data" and skeleton (SettingCard.css);
+   only the rows are here, at the insulin cards' sizes (InsulinSummaryCard.css). */
+
+/* One grid for the card: label, value and change, aligned like a table with no
+   cells; a rule across the card opens each block after the first. */
+.ui-low-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content minmax(40px, max-content);
+  column-gap: 12px;
+  align-items: baseline;
+  margin-top: 12px;
+}
+.ui-low-rows__row { display: contents; }
+.ui-low-rows__row > * { padding-top: 6px; }
+.ui-low-rows__rule {
+  grid-column: 1 / -1;
+  margin-top: 12px;
+  padding-top: 6px;
+  border-top: 1px solid var(--wk-rule);
+}
+
+.ui-low-rows__label {
+  min-width: 0;
+  color: var(--wk-ink-body);
+  font-size: var(--ui-type-body);
+  line-height: 22px;
+}
+.ui-low-rows__value {
+  color: var(--wk-ink);
+  font-size: var(--ui-type-body);
+  line-height: 22px;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* "of 14": the whole a count is part of, receded. */
+.ui-low-rows__of { color: var(--wk-ink-meta); }
+.ui-low-rows__change { line-height: 22px; white-space: nowrap; }
+
+/* A block's headline: its label strong, its value at the metric size. */
+.ui-low-rows__row--headline .ui-low-rows__label {
+  color: var(--wk-ink);
+  font-weight: var(--ui-weight-strong);
+}
+.ui-low-rows__row--headline .ui-low-rows__value {
+  font-size: var(--ui-type-title);
+  font-weight: var(--ui-weight-strong);
+  line-height: 28px;
+  letter-spacing: -.01em;
+}
+
+/* While loading, a bar where each cell's text will be, on the row's own line
+   height, so the skeleton stands as tall as the rows that replace it. */
+.ui-low-rows__bar { display: inline-block; height: 12px; vertical-align: middle; }
+.ui-low-rows__bar--headline { width: 120px; height: 14px; }
+.ui-low-rows__bar--count { width: 72px; }
+.ui-low-rows__bar--value { width: 32px; }

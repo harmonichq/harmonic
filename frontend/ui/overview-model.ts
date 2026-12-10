@@ -7,7 +7,8 @@
 // estimate are served per window, under `time_of_day.<window>` and
 // `analyze.<window>`; a window the live adapter has not read yet is absent.
 // The Meal size card is served per window too, under `meal_size.<window>` (#565),
-// and the insulin cards under `insulin.<window>` (#632, ADR 633).
+// and the insulin cards under `insulin.<window>` (#632, ADR 633), and the low
+// events card under `low_events.<window>` (#692).
 import { answers, sourced, type Format, type Sourced } from './answers';
 import { delta, type Change, type Metric } from './direction';
 import { PARAMETER_UNITS } from './settings-model';
@@ -373,6 +374,57 @@ export function bolusReview(store: OverviewStore, window: Window): BolusReviewDa
     byMethod: BOLUS_METHODS.map((key) => ({
       key, ...part(`${root}.by_method.${key}`, 'units', served.by_method[key]),
     })),
+  };
+}
+
+// --- LowEventsCard -------------------------------------------------------------
+
+/** The low events card over one window (ADR 692): counts only, each served. */
+export type LowEventsData = {
+  /** The window's Lows. */
+  lows: Sourced<number>;
+  /** Against the previous window of the same length, only when every one of
+   *  its days holds readings: none against a null or partly recorded count. */
+  change: Change | null;
+  /** The answer tallies: Yes, No and Not sure. */
+  yes: Sourced<number>;
+  no: Sourced<number>;
+  notSure: Sourced<number>;
+  /** The Lows a hand-logged Carb log entry covers, with no answer. */
+  carbLogged: Sourced<number>;
+  /** Pre-empted lows: never printed, so never among the Lows. */
+  preempted: Sourced<number>;
+  /** Observed rescue coverage: the days the Carb log watched of the window's days. */
+  watched: Sourced<number>;
+  days: Sourced<number>;
+};
+
+type LowEventsAnswer = {
+  window: { data_days: number } | null;
+  previous: { data_days: number; reading_days: number; lows: number | null } | null;
+};
+
+/** The low events over `window` (ADR 692): null when it has not been read
+ *  yet, 'none' when the window holds no reading. */
+export function lowEvents(store: OverviewStore, window: Window): LowEventsData | 'none' | null {
+  const served = (answers.overview[store] as { low_events?: Partial<Record<Window, LowEventsAnswer>> })
+    .low_events?.[window];
+  if (!served) return null;
+  if (!served.window) return 'none';
+  const root = `overview.${store}.low_events.${window}`;
+  const lows = sourced<number>(`${root}.lows`);
+  const previous = served.previous;
+  const whole = previous !== null && previous.lows !== null && previous.reading_days === previous.data_days;
+  return {
+    lows,
+    change: whole ? delta(sourced(`${root}.previous.lows`), lows, 'lows') : null,
+    yes: sourced(`${root}.answers.confirmed_rescue`),
+    no: sourced(`${root}.answers.explicit_no`),
+    notSure: sourced(`${root}.answers.not_sure`),
+    carbLogged: sourced(`${root}.carb_logged_lows`),
+    preempted: sourced(`${root}.preempted_lows`),
+    watched: sourced(`${root}.observed_days`),
+    days: sourced(`${root}.window.data_days`),
   };
 }
 

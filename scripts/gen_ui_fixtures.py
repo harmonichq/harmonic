@@ -43,6 +43,14 @@ Two committed outputs, one generator, one ``--check``:
   out, so no bolus units; ADR 633), ``wearer-no-delivery`` (its boluses and
   basal both left out: readings, but no day of delivery) and the unsynced store
   (no window).
+  ``/api/explore/low-events`` (#692) for each window, as served, is held for the
+  wearer (its Lows, with nothing the Carb log recorded by a window's end), its
+  first days (no observed day, no previous Lows), the unsynced store (no
+  window) and ``wearer-rescue-log``, whose every count is above zero: the
+  wearer's history, its person logging the treated lows of the fortnight's
+  first week as they happen, answering the three oldest low prompts Yes, No and
+  Not sure, and logging one Rescue carb where no reading near it is low. Of that
+  store only the low events are read.
 
   ``changes`` holds the Changes components' answers by store (the admission,
   every Trial on the roster, the Focus records with their served titles). The
@@ -203,6 +211,16 @@ FAILED_LABEL = fetch_error_label(requests.exceptions.ConnectionError(FAILED_ERRO
 # a real wearer's manual carb log runs at.
 LOGGING_DAYS = 14
 UNLOGGED_LOWS = 2
+# The rescue-log store's person (#692) logs the fortnight's treated lows as they
+# happen up to the last week, whose lows stay as prompts; answers the oldest of
+# those Yes, No and Not sure; and logs one Rescue carb this many days before the
+# last day, at the first half-hour from 16:00 with no reading at or under 75 mg/dL
+# within half an hour.
+PROMPTED_DAYS = 7
+RESCUE_LOG_ANSWERS = ("carbs", "no", "not-sure")
+RESCUE_DAYS_BEFORE = 3
+RESCUE_FROM_HOUR = 16
+RESCUE_CLEAR_MGDL = 75
 # The withheld day's second records: seconds after each reading, and mg/dL off it.
 WITHHELD_APART = 7
 WITHHELD_DISAGREE = 40
@@ -393,9 +411,11 @@ def _serve(database: pathlib.Path) -> TestClient:
 
 
 def _wearer(scratch: pathlib.Path, name: str, *, trial: bool, days: int = ui_patient.DAYS, answer: bool = True,
-            **change):
+            as_they_happen: bool = False, **change):
     """Ingest the wearer into a scratch store, as a sync would, and serve it.
-    ``answer=False`` leaves the one prompt the person answers to the caller."""
+    ``answer=False`` leaves the one prompt the person answers to the caller.
+    ``as_they_happen`` logs the fortnight's treated lows each at its own time,
+    up to the last week, instead of all but the latest few at the pinned clock."""
     database = scratch / f"{name}.sqlite"
     with Store.open(str(database)) as store:
         history = ui_patient.materialize(store, trial=trial, days=days, **change)
@@ -405,9 +425,13 @@ def _wearer(scratch: pathlib.Path, name: str, *, trial: bool, days: int = ui_pat
     # the latest few, and one remaining prompt answered.
     window_start = ui_patient.START + timedelta(days=ui_patient.DAYS - LOGGING_DAYS)
     logged = [low for low in history.treated_lows if low[0] >= window_start][:-UNLOGGED_LOWS]
+    if as_they_happen:
+        prompted = ui_patient.START + timedelta(days=ui_patient.DAYS - PROMPTED_DAYS)
+        logged = [low for low in history.treated_lows if window_start <= low[0] < prompted]
     for at, grams in logged:
-        _post(client, "/api/carbs", {"t": at.strftime("%Y-%m-%d %H:%M:%S"), "grams": grams,
-                                     "certainty": "estimate", "source": "manual"})
+        with clock_at(at) if as_they_happen else contextlib.nullcontext():
+            _post(client, "/api/carbs", {"t": at.strftime("%Y-%m-%d %H:%M:%S"), "grams": grams,
+                                         "certainty": "estimate", "source": "manual"})
     if answer:
         _answer_prompts(client, "no", count=1)
     return database, client
@@ -455,6 +479,7 @@ def fixtures() -> dict:
             "analyze": _windows(client),
             "meal_size": _meal_sizes(client),
             "insulin": _insulins(client),
+            "low_events": _low_events(client),
             "day_navigator": _day_navigator(client),
         }}
         day = _days(client, overview["wearer"]["day_navigator"])
@@ -492,7 +517,8 @@ def fixtures() -> dict:
         first_days_database, first_days = _wearer(scratch, "wearer-first-days", trial=False, days=FIRST_DAYS)
         overview["wearer-first-days"] = {"time_of_day": _profiles(first_days),
                                          "meal_size": _meal_sizes(first_days),
-                                         "insulin": _insulins(first_days)}
+                                         "insulin": _insulins(first_days),
+                                         "low_events": _low_events(first_days)}
         changes["wearer-first-days"] = _changes_store(first_days)
         # Everything the first days admit, snoozed: an empty Queue whose
         # Snoozed list holds them all (§1.3 Queue empty, Queue · Snoozed).
@@ -616,9 +642,12 @@ def fixtures() -> dict:
         overview["wearer-unsynced"] = {"outcomes": _outcomes(unsynced_client),
                                        "meal_size": _meal_sizes(unsynced_client),
                                        "insulin": _insulins(unsynced_client),
+                                       "low_events": _low_events(unsynced_client),
                                        "guidance": {"disposition": _get(unsynced_client, "/api/guidance")["disposition"]}}
         _require_meal_sizes(overview)
+        overview["wearer-rescue-log"] = {"low_events": _low_events(_rescue_log(scratch))}
         _require_insulin(overview)
+        _require_low_events(overview)
         settings["pump_settings"]["wearer-unsynced"] = _pump_settings(unsynced_client)
     return {
         "_generated_by": GENERATED_BY,
@@ -881,6 +910,64 @@ def _require_insulin(overview: dict) -> None:
         raise SystemExit(f"the insulin stores no longer serve their states: {rows} {first} {full} "
                          f"{no_bolus['delivery_days']} {no_bolus['bolus']['units']} "
                          f"{no_delivery['window']} {no_delivery['delivery_days']}")
+
+
+def _rescue_log(scratch: pathlib.Path) -> TestClient:
+    """The wearer whose person keeps the Carb log as the lows happen (#692)."""
+    database, client = _wearer(scratch, "wearer-rescue-log", trial=True, answer=False,
+                               as_they_happen=True)
+    with Store.open_readonly(str(database)) as store:
+        readings = [r for r in store.cgm_readings() if r.bg is not None]
+    last = max(r.t for r in readings)
+    with clock_at(last):
+        pending = [p for p in _get(client, "/api/prompts")
+                   if p["answer"] is None and p["detector"] == "low"]
+        for prompt, answer in zip(pending, RESCUE_LOG_ANSWERS):
+            entry = {"entry": {"grams": None, "certainty": "unknown"}} if answer == "carbs" else {}
+            _post(client, "/api/prompts/answer", {"detector": "low", "anchor_t": prompt["anchor_t"],
+                                                  "answer": answer, **entry})
+    day = datetime.combine(last.date() - timedelta(days=RESCUE_DAYS_BEFORE), datetime.min.time())
+    at = day + timedelta(hours=RESCUE_FROM_HOUR)
+    while any(abs(r.t - at) <= timedelta(minutes=30) and r.bg <= RESCUE_CLEAR_MGDL
+              for r in readings):
+        at += timedelta(minutes=30)
+    with clock_at(at):
+        _post(client, "/api/carbs", {"t": at.strftime("%Y-%m-%d %H:%M:%S"), "grams": 15,
+                                     "certainty": "estimate", "source": "manual"})
+    return client
+
+
+def _low_events(client: TestClient) -> dict:
+    """The low events for each window the Overview switches between (#692)."""
+    return {str(w): _low_event(client, w) for w in WINDOWS}
+
+
+_LOW_EVENT_FIELDS = ("window", "lows", "previous", "answers", "carb_logged_lows",
+                     "preempted_lows", "observed_days")
+
+
+def _low_event(client: TestClient, days: int) -> dict:
+    """``/api/explore/low-events``, trimmed to the shape ADR 692 serves."""
+    answer = _get(client, "/api/explore/low-events", days=days)
+    return {field: answer[field] for field in _LOW_EVENT_FIELDS}
+
+
+def _require_low_events(overview: dict) -> None:
+    """Fail unless each low events store still serves its state: at 14 days the
+    rescue log its Lows, its previous Lows, each answer kind, its carb-logged Lows
+    and its Pre-empted lows above zero, with some but not all days observed; the
+    first days no observed day and no previous Low count; the unsynced store no
+    window; and at 90 days the wearer no previous Low count."""
+    log = overview["wearer-rescue-log"]["low_events"]["14"]
+    first = overview["wearer-first-days"]["low_events"]["14"]
+    counts = [log["lows"], log["previous"]["lows"], *log["answers"].values(),
+              log["carb_logged_lows"], log["preempted_lows"]]
+    if (not all(count and count > 0 for count in counts)
+            or not 0 < log["observed_days"] < log["window"]["data_days"]
+            or first["observed_days"] != 0 or first["previous"]["lows"] is not None
+            or overview["wearer-unsynced"]["low_events"]["14"]["window"] is not None
+            or overview["wearer"]["low_events"]["90"]["previous"]["lows"] is not None):
+        raise SystemExit(f"the low events stores no longer serve their states: {log} {first}")
 
 
 def _day_navigator(client: TestClient) -> dict:

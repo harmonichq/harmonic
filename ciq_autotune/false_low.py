@@ -95,8 +95,9 @@ def excursion_span(
 
     # The nadir of the sub-low run the anchor belongs to: the lowest sub-low reading
     # in the contiguous run (gap-split) that contains a reading within tolerance of the
-    # anchor. Walk out from the nearest sub-low reading to the anchor.
-    lows = [(i, r) for i, r in enumerate(cgm_sorted) if r.bg is not None and r.bg < low_bg]
+    # anchor. Walk out from the nearest sub-low reading to the anchor. A sub-low
+    # reading is at or under the line, as a Low's run is (ADR 553, ADR 692).
+    lows = [(i, r) for i, r in enumerate(cgm_sorted) if r.bg is not None and r.bg <= low_bg]
     if not lows:
         return None
     near = min(lows, key=lambda ir: abs((ir[1].t - anchor_t).total_seconds()))

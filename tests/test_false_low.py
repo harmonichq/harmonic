@@ -113,6 +113,21 @@ class ExcursionSpanTest(unittest.TestCase):
             [a for a in collect_anchors((), kept) if a.kind is AnchorKind.LOW], [])
 
 
+    def test_a_70_inside_a_flagged_low_joins_its_two_parts(self):
+        # 65, 68, 70, 66, 62 flagged at 62 is one Low at the one line, so the flag
+        # drops all of it. Under the line alone, the 70 split it: only 70 to 62 and
+        # the rebound were dropped, and 65 and 68 stayed a printed low (ADR 692).
+        t0 = datetime(2026, 6, 21, 3, 0)
+        values = [110] * 6 + [90, 80, 65, 68, 70, 66, 62, 75, 100] + [110] * 12
+        cgm = [CgmReading(t=t0 + timedelta(minutes=5 * k), bg=bg, type="EGV")
+               for k, bg in enumerate(values)]
+        nadir = t0 + timedelta(minutes=60)
+        self.assertEqual(len(find_printed_lows(cgm, [], HarmConfig())), 1)
+        kept = drop_readings(cgm, false_low_spans(cgm, [_false_low_response(nadir)]))
+        self.assertEqual([r.bg for r in kept if r.bg <= 70], [])
+        self.assertEqual(find_printed_lows(kept, [], HarmConfig()), [])
+
+
 class HarmSuppressionTest(unittest.TestCase):
     """AC: without the flag the compression V mints a BASAL printed low; with it,
     zero printed lows. Exercises the exact composition ``analyze`` uses."""

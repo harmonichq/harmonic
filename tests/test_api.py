@@ -910,6 +910,17 @@ class OverviewInstantTest(unittest.TestCase):
     def test_after_a_write_every_window_answers_at_once_from_its_predecessor(self):
         """Each window's profile, Meal size, insulin and low events is served, labeled,
         while each is computed once."""
+        self._answers_from_predecessor_after(lambda client: client.post("/api/carbs", json={
+            "t": "2026-06-05 06:00:00", "grams": 20, "certainty": "exact"}))
+
+    def test_after_a_prompt_answer_every_window_answers_at_once_from_its_predecessor(self):
+        """A prompt answer is a write the low events read reads (#692): each window is
+        served, labeled, from its predecessor while it is computed again."""
+        self._answers_from_predecessor_after(lambda client: client.post(
+            "/api/prompts/answer",
+            json={"detector": "low", "anchor_t": "2026-06-05 06:00:00", "answer": "no"}))
+
+    def _answers_from_predecessor_after(self, write):
         import ciq_autotune.api as api_mod
         app = self._app()
         # No warm roster: only the reads ask for their results to be computed again.
@@ -937,8 +948,7 @@ class OverviewInstantTest(unittest.TestCase):
                           for path in paths for days in self._DAYS}
                 for body in before.values():
                     self.assertNotIn("input_data_age", body)
-                self.assertEqual(client.post("/api/carbs", json={
-                    "t": "2026-06-05 06:00:00", "grams": 20, "certainty": "exact"}).status_code, 200)
+                self.assertEqual(write(client).status_code, 200)
                 served = {}
                 with ThreadPoolExecutor(max_workers=3) as pool:
                     try:

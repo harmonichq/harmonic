@@ -13,6 +13,7 @@ days open on 10 Jan, and their previous 90 hold no reading.
 import tempfile
 import unittest
 from datetime import datetime, timedelta
+from unittest.mock import patch
 
 try:
     from fastapi.testclient import TestClient
@@ -192,6 +193,18 @@ class LowEventsReadTest(unittest.TestCase):
         _seed(self.tmp.name)
         self.assertEqual(self._body(90), _expected(
             90, lows=_LOWS_14 + 3, previous_reading_days=0, previous_lows=None))
+
+    def test_every_low_count_is_the_one_function_s(self):
+        """A Low the one path from readings to Lows returns is a Low the card counts:
+        the read derives no Low of its own (ADR 692)."""
+        import ciq_autotune.low_events as low_events
+        _seed(self.tmp.name)
+        real = low_events.low_nadirs
+        extra = datetime(2026, 4, 9, 12, 0)
+        with patch.object(low_events, "low_nadirs",
+                          side_effect=lambda store, *a, **k: sorted(real(store, *a, **k) + [extra])):
+            body = self._body(14)
+        self.assertEqual(body["lows"], _LOWS_14 + 1)
 
     def test_a_store_with_no_readings_serves_a_null_window(self):
         self.assertEqual(self._body(30), dict.fromkeys(

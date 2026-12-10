@@ -9,8 +9,9 @@ the ones beside it read one population.
 or under 70 ended by a reading above 70 or by more than 30 minutes with no reading,
 counted once at its nadir. Every ``false-low`` excursion's readings are dropped
 first, as every analysis drops them. :func:`low_nadirs` is the one path from
-readings to Lows: this read counts its nadirs, and the Days tab's low marks count
-the same ones by day.
+readings to Lows, and this read takes every Low count from it. The Days tab's low
+marks will count the same Lows by day once the change
+``days-count-lows-as-the-card`` makes them its second caller.
 
 **Per window** it serves the count of Lows whose nadir falls in it, and the count in
 the same-length window just before it, null when that window holds no reading; the
@@ -92,15 +93,16 @@ def low_nadirs(store, start: Optional[datetime] = None,
 def build_low_event_windows(store, *, windows: tuple = DATA_DAYS) -> dict:
     """Each window's low events, keyed by its days as text.
 
-    Every window ends at the same instant, so the history is read once: the Lows
-    from one unbounded pass, the answers and entries whole, and each window keeps
-    what falls in it."""
+    Every window ends at the same instant, so each input is read whole once: every
+    Low from one unbounded :func:`low_nadirs`, the answers and entries, and the
+    false-low-dropped readings the Pre-empted lows are judged against; each window
+    keeps what falls in it."""
     history = store.cgm_readings()
     if not history:
         return {str(days): dict.fromkeys(_FIELDS) for days in windows}
+    nadirs = low_nadirs(store)
     responses = store.prompt_responses()
     cgm = _without_false_lows(history, responses)
-    nadirs = _nadirs(cgm)
     reading_days = {r.t.date() for r in history if r.bg is not None}
     latest = max(r.t for r in history)
     end = datetime.combine(latest.date() + timedelta(days=1), time.min)

@@ -325,9 +325,8 @@ def carb_logged(
     *,
     responses: Sequence[dict],
     carb_entries: Sequence[CarbEntry],
-    detector: str = DETECTOR_LOW,
 ) -> List[datetime]:
-    """The ``anchors`` the queue drops silently: no stored ``detector`` answer
+    """The low ``anchors`` the queue drops silently: no stored low-prompt answer
     matches them, and a manual carb covers them (ADR 0011, ADR 692).
 
     The queue's own rules, in its own order: the answered-match first, coverage only
@@ -337,7 +336,7 @@ def carb_logged(
     index = _answered_index(responses)
     manual_carb_times = _manual_carb_times(carb_entries)
     return [at for at in anchors
-            if _matching_answer(detector, at, index) is None
+            if _matching_answer(DETECTOR_LOW, at, index) is None
             and _is_covered(at, manual_carb_times)]
 
 

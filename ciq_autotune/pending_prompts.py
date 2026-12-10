@@ -283,17 +283,17 @@ def _answered_index(responses: Sequence[dict]) -> Dict[str, List[tuple]]:
 
 
 def _matching_answer(
-    prompt: Prompt, index: Dict[str, List[tuple]]
+    detector: str, anchor_t: datetime, index: Dict[str, List[tuple]]
 ) -> Optional[tuple]:
-    """The matching ``(answer, answered_at)`` for ``prompt`` within
-    :data:`ANCHOR_TOLERANCE`, or ``None`` when the prompt is unanswered.
+    """The matching ``(answer, answered_at)`` for the ``detector`` question at
+    ``anchor_t`` within :data:`ANCHOR_TOLERANCE`, or ``None`` when it is unanswered.
 
     The tolerance absorbs recomputation drift: the anchor is derived live every call
     and can shift by a reading, so an exact match would resurrect an answered prompt.
     """
     tol = ANCHOR_TOLERANCE.total_seconds()
-    for at, ans, answered_at in index.get(prompt.detector, ()):  # type: ignore[arg-type]
-        if abs((at - prompt.anchor_t).total_seconds()) <= tol:
+    for at, ans, answered_at in index.get(detector, ()):
+        if abs((at - anchor_t).total_seconds()) <= tol:
             return ans, answered_at
     return None
 
@@ -309,15 +309,36 @@ def _manual_carb_times(carb_entries: Sequence[CarbEntry]) -> List[datetime]:
     return [e.t for e in carb_entries if e.source == "manual" and e.t is not None]
 
 
-def _is_covered(prompt: Prompt, manual_carb_times: Sequence[datetime]) -> bool:
-    """True iff a manual carb sits within :data:`CARB_COVERAGE_WINDOW` of ``prompt``.
+def _is_covered(anchor_t: datetime, manual_carb_times: Sequence[datetime]) -> bool:
+    """True iff a manual carb sits within :data:`CARB_COVERAGE_WINDOW` of ``anchor_t``.
 
     Detector-agnostic on purpose (ADR 0011): a logged carb is a source-agnostic "there
     were carbs here" fact, so it covers a ``low`` or a ``missed-meal`` candidate alike."""
     tol = CARB_COVERAGE_WINDOW.total_seconds()
     return any(
-        abs((t - prompt.anchor_t).total_seconds()) <= tol for t in manual_carb_times
+        abs((t - anchor_t).total_seconds()) <= tol for t in manual_carb_times
     )
+
+
+def carb_logged(
+    anchors: Sequence[datetime],
+    *,
+    responses: Sequence[dict],
+    carb_entries: Sequence[CarbEntry],
+    detector: str = DETECTOR_LOW,
+) -> List[datetime]:
+    """The ``anchors`` the queue drops silently: no stored ``detector`` answer
+    matches them, and a manual carb covers them (ADR 0011, ADR 692).
+
+    The queue's own rules, in its own order: the answered-match first, coverage only
+    as its fallback, so an anchor with both is the answer's, never counted here. The
+    Overview's low events read counts what this returns as the Lows the person
+    logged carbs for."""
+    index = _answered_index(responses)
+    manual_carb_times = _manual_carb_times(carb_entries)
+    return [at for at in anchors
+            if _matching_answer(detector, at, index) is None
+            and _is_covered(at, manual_carb_times)]
 
 
 def pending_prompts(
@@ -381,11 +402,11 @@ def pending_prompts(
         if c.anchor_t < cutoff or c.anchor_t > now:
             continue                       # expired (or, defensively, in the future)
         age = (now - c.anchor_t).total_seconds() / 86400.0
-        match = _matching_answer(c, index)
+        match = _matching_answer(c.detector, c.anchor_t, index)
         if match is None:
             # No stored answer — but a manual carb the user already logged here covers
             # it (silently, no ✓), so we only surface the still-unaccounted-for ones.
-            if _is_covered(c, manual_carb_times):
+            if _is_covered(c.anchor_t, manual_carb_times):
                 continue
             pending.append(replace(c, age_days=age, answer=None))
             continue

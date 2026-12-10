@@ -35715,6 +35715,79 @@
         }
       }
     },
+    "wearer-focus-maturing": {
+      "low_events": {
+        "14": {
+          "answers": {
+            "confirmed_rescue": 0,
+            "explicit_no": 0,
+            "not_sure": 0
+          },
+          "carb_logged_lows": 0,
+          "lows": 12,
+          "observed_days": 0,
+          "preempted_lows": 0,
+          "previous": {
+            "data_days": 14,
+            "end": "2025-04-15 00:00:00",
+            "lows": 23,
+            "reading_days": 14,
+            "start": "2025-04-01 00:00:00"
+          },
+          "window": {
+            "data_days": 14,
+            "end": "2025-04-29 00:00:00",
+            "start": "2025-04-15 00:00:00"
+          }
+        },
+        "30": {
+          "answers": {
+            "confirmed_rescue": 0,
+            "explicit_no": 0,
+            "not_sure": 0
+          },
+          "carb_logged_lows": 0,
+          "lows": 42,
+          "observed_days": 0,
+          "preempted_lows": 0,
+          "previous": {
+            "data_days": 30,
+            "end": "2025-03-30 00:00:00",
+            "lows": 37,
+            "reading_days": 27,
+            "start": "2025-02-28 00:00:00"
+          },
+          "window": {
+            "data_days": 30,
+            "end": "2025-04-29 00:00:00",
+            "start": "2025-03-30 00:00:00"
+          }
+        },
+        "90": {
+          "answers": {
+            "confirmed_rescue": 0,
+            "explicit_no": 0,
+            "not_sure": 0
+          },
+          "carb_logged_lows": 0,
+          "lows": 79,
+          "observed_days": 0,
+          "preempted_lows": 0,
+          "previous": {
+            "data_days": 90,
+            "end": "2025-01-29 00:00:00",
+            "lows": null,
+            "reading_days": 0,
+            "start": "2024-10-31 00:00:00"
+          },
+          "window": {
+            "data_days": 90,
+            "end": "2025-04-29 00:00:00",
+            "start": "2025-01-29 00:00:00"
+          }
+        }
+      }
+    },
     "wearer-no-bolus": {
       "insulin": {
         "14": {
@@ -36129,6 +36202,79 @@
             "units": null
           },
           "delivery_days": 0,
+          "window": {
+            "data_days": 90,
+            "end": "2025-05-26 00:00:00",
+            "start": "2025-02-25 00:00:00"
+          }
+        }
+      }
+    },
+    "wearer-no-lows": {
+      "low_events": {
+        "14": {
+          "answers": {
+            "confirmed_rescue": 0,
+            "explicit_no": 0,
+            "not_sure": 0
+          },
+          "carb_logged_lows": 0,
+          "lows": 0,
+          "observed_days": 0,
+          "preempted_lows": 0,
+          "previous": {
+            "data_days": 14,
+            "end": "2025-05-12 00:00:00",
+            "lows": 0,
+            "reading_days": 14,
+            "start": "2025-04-28 00:00:00"
+          },
+          "window": {
+            "data_days": 14,
+            "end": "2025-05-26 00:00:00",
+            "start": "2025-05-12 00:00:00"
+          }
+        },
+        "30": {
+          "answers": {
+            "confirmed_rescue": 0,
+            "explicit_no": 0,
+            "not_sure": 0
+          },
+          "carb_logged_lows": 0,
+          "lows": 0,
+          "observed_days": 0,
+          "preempted_lows": 0,
+          "previous": {
+            "data_days": 30,
+            "end": "2025-04-26 00:00:00",
+            "lows": 0,
+            "reading_days": 30,
+            "start": "2025-03-27 00:00:00"
+          },
+          "window": {
+            "data_days": 30,
+            "end": "2025-05-26 00:00:00",
+            "start": "2025-04-26 00:00:00"
+          }
+        },
+        "90": {
+          "answers": {
+            "confirmed_rescue": 0,
+            "explicit_no": 0,
+            "not_sure": 0
+          },
+          "carb_logged_lows": 0,
+          "lows": 0,
+          "observed_days": 0,
+          "preempted_lows": 0,
+          "previous": {
+            "data_days": 90,
+            "end": "2025-02-25 00:00:00",
+            "lows": null,
+            "reading_days": 0,
+            "start": "2024-11-27 00:00:00"
+          },
           "window": {
             "data_days": 90,
             "end": "2025-05-26 00:00:00",

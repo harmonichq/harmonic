@@ -59,6 +59,7 @@ uv run python scripts/smoke_app.py --case basal-and-carb-ratio-lower --then node
 uv run python scripts/smoke_app.py --case pattern-correction-collapse --then node --test frontend/ui/app/live.contract.test.mjs
 uv run python scripts/smoke_app.py --case behavioral-missed-meal --then node --test frontend/ui/app/live.contract.test.mjs
 uv run python scripts/smoke_app.py --case pattern-meal-two-causes --then node --test frontend/ui/app/live.contract.test.mjs
+uv run python scripts/smoke_app.py --case prompt-last-day --then node --test frontend/ui/app/live.contract.test.mjs
 npx --yes @fission-ai/openspec@1.14.0 validate --all --strict # OpenSpec requirements and changes
 python3 scripts/check_adr_numbers.py       # decision-record naming guard
 python3 scripts/check_owned_identifiers.py # product-name guard
@@ -116,11 +117,15 @@ generator emits instead of the showcase.
   `basal-and-carb-ratio-lower` a queued carb ratio, `pattern-correction-collapse` a Pattern served as its
   one habit, with its case file, and a multi-cause drill-down whose Correction
   stacking cannot be focused (ADR 594), `behavioral-missed-meal` a standalone
-  habit's card, pinned into a Focus on the habit itself and ended (ADR 528), and
+  habit's card, pinned into a Focus on the habit itself and ended (ADR 528),
   `pattern-meal-two-causes` a Pattern that keeps its row with two causes,
   served largest harm first with each one's trace (ADR 593): its card opens
   the drill-down, and a Focus on its Late bolus cause watches that cause until
-  it is ended (ADR 594). A new screen-model fact is asserted here.
+  it is ended (ADR 594), and `prompt-last-day` Day's Prompts' one-day reach: a
+  low and a rise inside its last day are asked about, and a rise whose onset
+  is just over the day, and a low before it, are not (ADR 693). The showcase
+  and `pattern-correction-fold` hold their Prompts more than a day back, so
+  they assert none. A new screen-model fact is asserted here.
 - `frontend/app.browser.test.mjs` is the one browser smoke test: the built app
   opens each of its five tabs once at 1440×900, and each draws its primary
   content with no skeleton and no Unavailable. Its context sends

@@ -259,6 +259,16 @@ const EXPECTED = {
     pin: { subject: 'habit:missed_meal',
       focus: { kind: 'focus', habit: 'Missed / unannounced meal', pattern: null, maturing: true } },
   },
+  // The Prompts ask about the last day only (ADR 693): its low and its unbolused
+  // rise, never the rise whose onset is ten minutes over the day, though its peak
+  // is inside it, nor the low before that.
+  'prompt-last-day': {
+    queue: [],
+    change: { kind: 'none' },
+    done: null,
+    prompts: { lows: 1, low: { anchorT: '2024-05-03 16:00:00', bg: 54 },
+      rises: [{ anchorT: '2024-05-03 12:15:00', at: '2024-05-03 12:30:00', bg: 280 }] },
+  },
   'c3-trial': {
     queue: ['setting:basal_rate'],
     basal: { start: 60, end: 90, current: 0.6, suggested: 0.48, trial: false },

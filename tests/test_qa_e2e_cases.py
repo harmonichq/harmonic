@@ -71,6 +71,7 @@ EXPECTED_CASE_NAMES = (
     "ic-dose-stamped-isf",
     "behavioral-carb-undercount-segment",
     "pattern-meal-two-causes",
+    "prompt-last-day",
 )
 
 

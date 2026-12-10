@@ -1147,6 +1147,42 @@ def _materialize_behavioral_preempted_detector(store) -> None:
     ))])
 
 
+_PROMPT_RISE = (tuple(120.0 + 10.0 * i for i in range(17))
+                + tuple(280.0 - 8.0 * i for i in range(1, 21)))
+_PROMPT_RISE_ONSET = 13          # its first reading at or above 250 mg/dL
+_PROMPT_DIP = (110.0, 95.0, 80.0, 68.0, 58.0, 54.0, 58.0, 66.0, 80.0, 95.0, 110.0, 120.0)
+_PROMPT_DIP_NADIR = 5
+
+
+def _materialize_prompt_last_day(store) -> None:
+    """ADR 693: an unbolused rise and a sub-70 low inside the last day, which the
+    Prompts ask about, and one of each before it, which they do not: a rise
+    whose onset is ten minutes over the day (its peak inside it) and a low about
+    three hours earlier. A low five minutes over could not sit beside that rise
+    on one trace."""
+    first = _materialize_behavioral_background(store, span_days=3)
+    newest = datetime.combine(first + timedelta(days=3), datetime.min.time()) - timedelta(minutes=5)
+    edge = newest - timedelta(days=1)
+    cgm = []
+
+    def rise(onset: datetime) -> None:
+        start = onset - timedelta(minutes=5 * _PROMPT_RISE_ONSET)
+        cgm.extend((start + timedelta(minutes=5 * i), bg) for i, bg in enumerate(_PROMPT_RISE))
+
+    def low(nadir: datetime) -> None:
+        start = nadir - timedelta(minutes=5 * _PROMPT_DIP_NADIR)
+        cgm.extend((start + timedelta(minutes=5 * i), bg) for i, bg in enumerate(_PROMPT_DIP))
+
+    rise(edge - timedelta(minutes=10))
+    low(edge - timedelta(hours=3, minutes=5))
+    rise(edge + timedelta(hours=12, minutes=20))
+    low(edge + timedelta(hours=16, minutes=5))
+    store.upsert_cgm([{
+        "EventDateTime": when.strftime("%F %T"),
+        "Readings (CGM / BGM)": bg, "Description": "Synthetic EGV",
+    } for when, bg in cgm])
+
+
 def _materialize_basal_coverage(
     store, *, clean_rate: float | None, informative_nights: int = 30,
     programmed_rate: float | None = 0.6, recurring_lows: bool = False,
@@ -6947,5 +6983,33 @@ QA_CASES += (
             outcome_patterns=({'key': 'highs_after_meals', 'title': 'Highs after meals', 'subject': 'pattern:highs_after_meals', 'members': [{'subject': 'habit:carb_undercount', 'kind': 'habit', 'k': 4, 'price': 19, 'admitted': True, 'producer': 'scenario', 'lo': 0.1048, 'hi': 0.321, 'seriousness': 'info', 'action': 'habit:carb_undercount', 'admission_basis': 'low_confidence'}, {'subject': 'habit:late_bolus', 'kind': 'habit', 'k': 3, 'price': 19, 'admitted': True, 'producer': 'scenario', 'lo': 0.071, 'hi': 0.2665, 'seriousness': 'info', 'action': 'habit:late_bolus', 'admission_basis': 'low_confidence'}, {'subject': 'setting:carb_ratio', 'kind': 'setting', 'k': 0, 'price': 0, 'admitted': False, 'producer': 'tuning_levers', 'lo': None, 'hi': None, 'seriousness': None, 'seriousness_segments': [], 'action': None}], 'rate_levers': ['habit:carb_undercount', 'habit:late_bolus'], 'n': 21, 'k': 7, 'rate': 0.3333, 'wilson': {'lo': 0.2179, 'hi': 0.473}, 'wide': True, 'rate_producer': 'exposures', 'readiness': {'count': 21, 'gate': 12, 'verdict': 'ready'}, 'settled_price': 19, 'admission_route': 'habit_threshold', 'collapse': 'remain_pattern', 'action': 'habit:carb_undercount', 'seriousness': 'info', 'member_set_fingerprint': '94bea84f7eec2f3c'}, {'key': 'lows_after_meals', 'title': 'Lows after meals', 'subject': 'pattern:lows_after_meals', 'members': [{'subject': 'setting:carb_ratio', 'kind': 'setting', 'k': 0, 'price': 0, 'admitted': False, 'producer': 'tuning_levers', 'lo': None, 'hi': None, 'seriousness': None, 'seriousness_segments': [], 'action': None}], 'rate_levers': ['habit:meal_over_delivery'], 'n': 21, 'k': 0, 'rate': 0.0, 'wilson': {'lo': 0.0, 'hi': 0.0725}, 'wide': False, 'rate_producer': 'exposures', 'readiness': {'count': 21, 'gate': 12, 'verdict': 'ready'}, 'settled_price': 0, 'admission_route': 'none', 'collapse': 'remain_pattern', 'action': None, 'seriousness': None, 'member_set_fingerprint': '13141e472c40a768'}, {'key': 'highs_after_treating_lows', 'title': 'Highs after treating lows', 'subject': 'pattern:highs_after_treating_lows', 'members': [], 'rate_levers': ['habit:over_treated_low'], 'n': 0, 'k': 0, 'rate': None, 'wilson': None, 'wide': True, 'rate_producer': 'exposures', 'readiness': {'count': 0, 'gate': 12, 'verdict': 'withheld'}, 'settled_price': 0, 'admission_route': 'none', 'collapse': 'remain_pattern', 'action': None, 'seriousness': None, 'member_set_fingerprint': 'e3b0c44298fc1c14'}, {'key': 'lows_after_correcting_highs', 'title': 'Lows after correcting highs', 'subject': 'pattern:lows_after_correcting_highs', 'members': [], 'rate_levers': ['habit:correction_stacking', 'habit:correction_on_iob'], 'n': 0, 'k': 0, 'rate': None, 'wilson': None, 'wide': True, 'rate_producer': 'exposures', 'readiness': {'count': 0, 'gate': 12, 'verdict': 'withheld'}, 'settled_price': 0, 'admission_route': 'none', 'collapse': 'remain_pattern', 'action': None, 'seriousness': None, 'member_set_fingerprint': 'e3b0c44298fc1c14'}),
         ),
         30,
+    ),
+)
+
+
+# ADR 693: the Prompts ask about the last day only. An unbolused rise and a sub-70
+# low inside it, which the contract test reads off the served Prompts, and a rise
+# ten minutes over the day and a low before it, which it does not. Emitted only.
+QA_CASES += (
+    QaCase(
+        "prompt-last-day",
+        _materialize_prompt_last_day,
+        QaExpectation(
+            _explicit_rows({}), {}, {}, frozenset(),
+            frozenset({
+                ("2024-05-01", "2024-05-01 22:00:00", "2024-05-02 08:00:00"),
+                ("2024-05-02", "2024-05-02 22:30:00", "2024-05-03 08:00:00"),
+            }),
+            frozenset({('highs', '2024-05-03 00:00:00', 'fired'), ('highs', '2024-05-03 12:30:00', 'fired'), ('lows', '2024-05-02 20:50:00', 'clean'), ('lows', '2024-05-03 16:00:00', 'clean')}),
+            frozenset({'Highs after meals', 'Highs after treating lows', 'Lows after correcting highs', 'Lows after meals', 'Missed / unannounced meal'}),
+            {
+                ("missed_meal", "highs"): _verdict_tally(
+                    2, fired=2, outranked=0, near_miss=0, no_data=0, clean=0,
+                ),
+            },
+            0,
+            outcome_patterns=({'key': 'highs_after_meals', 'title': 'Highs after meals', 'subject': 'pattern:highs_after_meals', 'members': [{'subject': 'setting:carb_ratio', 'kind': 'setting', 'k': 0, 'price': 0, 'admitted': False, 'producer': 'tuning_levers', 'lo': None, 'hi': None, 'seriousness': None, 'seriousness_segments': [], 'action': None}], 'rate_levers': ['habit:carb_undercount', 'habit:late_bolus'], 'n': 0, 'k': 0, 'rate': None, 'wilson': None, 'wide': True, 'rate_producer': 'exposures', 'readiness': {'count': 0, 'gate': 12, 'verdict': 'withheld'}, 'settled_price': 0, 'admission_route': 'none', 'collapse': 'remain_pattern', 'action': None, 'seriousness': None, 'member_set_fingerprint': '13141e472c40a768'}, {'key': 'lows_after_meals', 'title': 'Lows after meals', 'subject': 'pattern:lows_after_meals', 'members': [{'subject': 'setting:carb_ratio', 'kind': 'setting', 'k': 0, 'price': 0, 'admitted': False, 'producer': 'tuning_levers', 'lo': None, 'hi': None, 'seriousness': None, 'seriousness_segments': [], 'action': None}], 'rate_levers': ['habit:meal_over_delivery'], 'n': 0, 'k': 0, 'rate': None, 'wilson': None, 'wide': True, 'rate_producer': 'exposures', 'readiness': {'count': 0, 'gate': 12, 'verdict': 'withheld'}, 'settled_price': 0, 'admission_route': 'none', 'collapse': 'remain_pattern', 'action': None, 'seriousness': None, 'member_set_fingerprint': '13141e472c40a768'}, {'key': 'highs_after_treating_lows', 'title': 'Highs after treating lows', 'subject': 'pattern:highs_after_treating_lows', 'members': [], 'rate_levers': ['habit:over_treated_low'], 'n': 2, 'k': 0, 'rate': 0.0, 'wilson': {'lo': 0.0, 'hi': 0.4509}, 'wide': False, 'rate_producer': 'exposures', 'readiness': {'count': 2, 'gate': 12, 'verdict': 'withheld'}, 'settled_price': 0, 'admission_route': 'none', 'collapse': 'remain_pattern', 'action': None, 'seriousness': None, 'member_set_fingerprint': 'e3b0c44298fc1c14'}, {'key': 'lows_after_correcting_highs', 'title': 'Lows after correcting highs', 'subject': 'pattern:lows_after_correcting_highs', 'members': [], 'rate_levers': ['habit:correction_stacking', 'habit:correction_on_iob'], 'n': 2, 'k': 0, 'rate': 0.0, 'wilson': {'lo': 0.0, 'hi': 0.4509}, 'wide': False, 'rate_producer': 'exposures', 'readiness': {'count': 2, 'gate': 12, 'verdict': 'withheld'}, 'settled_price': 0, 'admission_route': 'none', 'collapse': 'remain_pattern', 'action': None, 'seriousness': None, 'member_set_fingerprint': 'e3b0c44298fc1c14'}),
+        ),
+        3,
     ),
 )

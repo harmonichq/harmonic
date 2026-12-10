@@ -146,6 +146,24 @@ export const Populated: Story = { args: { data: populated }, play: printed('wear
 export const PopulatedDesktop: Story = {
   args: { data: populated }, parameters: COLUMN, play: printed('wearer-rescue-log', '14'),
 };
+/** The populated card at a third of the Overview's body at a 1120 px viewport, the narrowest three across
+ *  (307 px, ADR 692): every title, label and value on one line, measured with the app's font loaded. */
+const oneLine: Story['play'] = async (context) => {
+  await document.fonts.ready;
+  await printed('wearer-rescue-log', '14')!(context);
+  const card = context.canvasElement.querySelector('.ui-low-events')!;
+  await expect(Math.round(card.getBoundingClientRect().width)).toBe(307);
+  const lines = (el: Element) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size;
+  };
+  const texts = [...card.querySelectorAll('h2, [role="rowheader"], [role="cell"]')].filter((el) => el.textContent!.trim());
+  await expect(texts.filter((el) => lines(el) > 1).map((el) => el.textContent)).toEqual([]);
+};
+export const PopulatedThird: Story = {
+  args: { data: populated }, parameters: { frame: { width: 307 + 64, padding: 32 } }, play: oneLine,
+};
 export const Falling: Story = { args: { data: falling }, play: printed('wearer-rescue-log', '30') };
 export const FallingDesktop: Story = {
   args: { data: falling }, parameters: COLUMN, play: printed('wearer-rescue-log', '30'),

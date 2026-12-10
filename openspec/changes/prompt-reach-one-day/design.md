@@ -25,6 +25,15 @@ tests fail (four in `test_pending_prompts.py`, one each in
 `test_prompt_answer_reconcile.py` and `test_fetch_beside_follow_up_reconcile.py`),
 all because their prompts sit more than a day back.
 
+The library's fixture lever was measured the same way, on stores
+`ui_patient.materialize` builds with the logging recipe off. Cut at 82.875 days
+(2025-05-24 21:00), the wearer's last day holds exactly its two prompted lows,
+22:35 and 18:55, and a cut at 83 days holds one. Consecutive unbolused lunches
+never put two rises inside one day, from 74 to 83 (lunch onsets sit a day apart
+and each rise peaks after its onset). A lunch and a dinner unbolused on day 81,
+cut at the end of that day, leave two rises (14:15 and 19:55) and one low
+(22:30) inside the last day.
+
 **Decision.**
 
 1. A candidate is asked while `now − 24 hours ≤ anchor_t ≤ now`, closed at
@@ -48,6 +57,13 @@ all because their prompts sit more than a day back.
    An answer in flight when its prompt expires is saved, so the live
    adapter's held answers (ADR 677) never meet a refusal the person did not
    cause.
+
+5. The library's fixtures keep every stored answer and every block but the
+   Rises. A recipe answer picks its prompt from the queue at the seven-day
+   reach, which with the derivation read unchanged is exactly today's list.
+   The Day Prompts read two dedicated stores, cut where the measurements above
+   put the counts the stories step through, and the shared wearer is not
+   changed.
 
 **Consequences.** Fewer events are labelled over time, and the labels feed the
 analysis: `false-low` flags drop excursions from every analysis, `no` answers

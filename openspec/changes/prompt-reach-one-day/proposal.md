@@ -30,11 +30,17 @@ one day and then drop the prompt.
 - **The glossary and the comments follow.** `CONTEXT.md`'s **Carb-log prompt**
   says one day; the module and route comments that say seven days or "the
   last week" say one day.
-- **The library's fixtures keep their Prompts.** Every wearer store the
-  component library builds holds its prompted lows and rises more than a day
-  before its last reading, so at one day it would serve none. The generator's
-  recipe moves so the Day screen's Prompts keep the counts they step through
-  today, and the rescue-log store keeps its three answers.
+- **The library's fixtures keep their Prompts, and nothing else in them
+  moves.** Every wearer store the component library builds holds its prompted
+  lows and rises more than a day before its last reading, so at one day it
+  would serve none, and every recipe answer that picks its low off the queue
+  would answer nothing. The recipe answers keep answering the anchors they
+  answer today, read from the queue at its old seven-day reach, so no store's
+  stored answers change. The Day screen's Prompts are read from two dedicated
+  stores whose last day holds the same counts they step through today: one
+  cut part-way through the wearer's day after its two prompted lows, and the
+  rises store with a lunch and a dinner unbolused on its last day. The shared
+  wearer's history is untouched.
 - **The app's contract tests keep one store with Prompts.** Every store the app
   job serves holds its prompts more than a day before its last reading. One
   new emitted-only QA case serves a low and an unanswered rise inside its last
@@ -91,7 +97,12 @@ one day and then drop the prompt.
   - the library's `_require_prompts` families and the rescue-log store's
     low-events guard unchanged;
   - the new QA case's literal expectations and the contract test's Day
-    Prompts check against it, with the showcase and every other case
-    asserting no Prompts;
-  - every drift check green, with the UI fixtures' diff confined to the
-    Prompts and what follows from the moved recipe.
+    Prompts check against it, asserting its low's and its rise's anchors and
+    readings, with the showcase and `pattern-correction-fold` asserting no
+    Prompts and the other cases carrying no Prompts expectation, as today;
+  - a test that a store whose newest reading lags the wall clock by five days
+    still asks about a low twelve hours before that reading;
+  - a test that an expired answered low's answer and carb entry are still read
+    by the Scenario's low-prompt answers and the Overview's low events read;
+  - every drift check green, with the UI fixtures' diff confined to the three
+    Rises stores (task 3.4) and every other block byte-identical.

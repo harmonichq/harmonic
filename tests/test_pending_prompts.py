@@ -28,6 +28,7 @@ from ciq_autotune.pending_prompts import (
     Prompt,
     build_candidates,
     build_pending_prompts,
+    carb_logged,
     pending_prompts,
 )
 
@@ -479,6 +480,31 @@ class CarbCoverageTest(unittest.TestCase):
     def test_no_carbs_leaves_prompt_pending(self):
         c = prompt(DETECTOR_LOW, 30, 3, 0)
         self.assertEqual(len(pending_prompts([c], [], NOW, carb_entries=[])), 1)
+
+
+class CarbLoggedTest(unittest.TestCase):
+    """The anchors a manual carb covers with no stored answer: the Lows the queue
+    drops silently, by its own answered-match and coverage rules (ADR 692)."""
+
+    def test_returns_only_a_covered_unanswered_anchor(self):
+        covered = datetime(2026, 6, 30, 3, 0)
+        answered = datetime(2026, 6, 30, 9, 0)
+        prompt_only = datetime(2026, 6, 30, 13, 0)
+        far = datetime(2026, 6, 30, 18, 0)
+        entries = [carb(30, 3, 10), carb(30, 9, 10),
+                   carb(30, 13, 0, source="low-prompt"), carb(30, 18, 30)]
+        responses = [response(DETECTOR_LOW, answered, answer="not-sure")]
+        self.assertEqual(
+            carb_logged([covered, answered, prompt_only, far],
+                        responses=responses, carb_entries=entries),
+            [covered])
+
+    def test_an_answer_for_another_detector_does_not_match(self):
+        at = datetime(2026, 6, 30, 3, 0)
+        self.assertEqual(
+            carb_logged([at], responses=[response(DETECTOR_MISSED_MEAL, at)],
+                        carb_entries=[carb(30, 3, 5)]),
+            [at])
 
 
 class CarbCoverageStoreTest(unittest.TestCase):

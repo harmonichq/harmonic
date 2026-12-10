@@ -12,6 +12,7 @@ exercise it through the same public composition ``analyze`` / ``build_scenarios`
 import unittest
 from datetime import datetime, timedelta
 
+from ciq_autotune.analyzers.scenario.anchors import AnchorKind, collect_anchors
 from ciq_autotune.events import BolusEvent, CgmReading
 from ciq_autotune.false_low import (
     drop_readings,
@@ -95,6 +96,36 @@ class ExcursionSpanTest(unittest.TestCase):
                     "anchor_t": _ANCHOR.strftime("%Y-%m-%d %H:%M:%S")}
             self.assertEqual(false_low_spans(cgm, [resp]), [])
         self.assertEqual(len(false_low_spans(cgm, [_false_low_response()])), 1)
+
+    def test_a_flagged_low_at_exactly_70_is_dropped(self):
+        # A Low is a run at or under 70 (ADR 553), so a flag on one whose nadir is
+        # exactly 70 removes it, as a flag on a run under 70 does (ADR 692).
+        t0 = datetime(2026, 6, 21, 3, 0)
+        values = [110] * 6 + [72, 70, 70, 72] + [110] * 12
+        cgm = [CgmReading(t=t0 + timedelta(minutes=5 * k), bg=bg, type="EGV")
+               for k, bg in enumerate(values)]
+        nadir = t0 + timedelta(minutes=35)
+        spans = false_low_spans(cgm, [_false_low_response(nadir)])
+        self.assertEqual(len(spans), 1)
+        kept = drop_readings(cgm, spans)
+        self.assertEqual([r for r in kept if r.bg <= 70], [])
+        self.assertEqual(
+            [a for a in collect_anchors((), kept) if a.kind is AnchorKind.LOW], [])
+
+
+    def test_a_70_inside_a_flagged_low_joins_its_two_parts(self):
+        # 65, 68, 70, 66, 62 flagged at 62 is one Low at the one line, so the flag
+        # drops all of it. Under the line alone, the 70 split it: only 70 to 62 and
+        # the rebound were dropped, and 65 and 68 stayed a printed low (ADR 692).
+        t0 = datetime(2026, 6, 21, 3, 0)
+        values = [110] * 6 + [90, 80, 65, 68, 70, 66, 62, 75, 100] + [110] * 12
+        cgm = [CgmReading(t=t0 + timedelta(minutes=5 * k), bg=bg, type="EGV")
+               for k, bg in enumerate(values)]
+        nadir = t0 + timedelta(minutes=60)
+        self.assertEqual(len(find_printed_lows(cgm, [], HarmConfig())), 1)
+        kept = drop_readings(cgm, false_low_spans(cgm, [_false_low_response(nadir)]))
+        self.assertEqual([r.bg for r in kept if r.bg <= 70], [])
+        self.assertEqual(find_printed_lows(kept, [], HarmConfig()), [])
 
 
 class HarmSuppressionTest(unittest.TestCase):

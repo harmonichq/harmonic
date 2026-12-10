@@ -11,8 +11,11 @@
 /* One grid, every size's row laid into it, aligned like a table with no rules
    or cells: the size, its plot, its two values, and what follows At 3 h's.
    A size takes three grid rows from --ui-row: Climb's line, At 3 h's, and on
-   a phone the line "n of N meals" stands on. */
+   a phone the line "n of N meals" stands on. Positioned, so its hidden header
+   row is placed against the grid, inside the pane that scrolls it, and not
+   against the page, which it made taller than the screen (#696). */
 .ui-meal-size__grid {
+  position: relative;
   --ui-gap: 12px;
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr) max-content;

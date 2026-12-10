@@ -6,10 +6,14 @@ needs the day's own miniature glucose curve plus the low/high/TIR stats that dri
 the severity tint — a heavier feed than a flat severity cell, so it gets its own
 per-month GET rather than riding the per-day ``/api/model-view``.
 
-Severity *encoding* (the tint / glyph mapping — lows win the tie, etc.) is decided
-frontend-side in ``nav-chart.js`` (``navSeverity``) so the vocabulary lives in one
-place; this module only serves the raw per-day facts (``lows``, ``highs``, ``tir``)
-and the downsampled curve it maps.
+This module serves the raw per-day facts (``lows``, ``highs``, ``tir``) and the
+downsampled curve; the frontend decides how they are drawn.
+
+A day's ``lows`` is the number of **Lows** whose nadir falls on it (#692, ADR 692):
+the Overview's low events card's Lows, read through the one path from readings to
+Lows, :func:`~.low_events.low_nadirs`, so the day marks summed over any whole-day
+window equal the card's count. A Low over midnight counts once, on its nadir's day,
+and a flagged false low counts on none. Highs and time in range keep their own rule.
 
 Stdlib-only, like the rest of core — reads CGM straight off the store and buckets by
 pump-local calendar day (CGM is stored naive-local, so ``reading.t.date()`` is the
@@ -18,10 +22,12 @@ right wall-clock day; see CLAUDE.md on the CGM time model).
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import date as date_cls
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 
+from .low_events import low_nadirs
 from .store import Store
 
 # The full clinical y-domain the frontend sparklines map against; we don't clamp
@@ -48,21 +54,15 @@ def _month_bounds(month: str) -> tuple[date_cls, date_cls]:
 
 
 def _day_stats(bgs: List[float]) -> dict:
-    """TIR + distinct low/high excursion counts for one day's readings.
+    """TIR + distinct high excursion count for one day's readings.
 
-    Mirrors ``day-chart.js`` ``dayStats``: lows/highs are counted as *runs*
-    (distinct excursions), not per-5-min ticks, so a single 40-min low is one low.
+    Highs are counted as *runs* (distinct excursions), not per-5-min ticks, so a
+    single 40-min high is one high.
     """
     in_range = sum(1 for b in bgs if _LOW <= b <= _HIGH)
-    below = above = False
-    lows = highs = 0
+    above = False
+    highs = 0
     for b in bgs:
-        if b < _LOW:
-            if not below:
-                lows += 1
-                below = True
-        else:
-            below = False
         if b > _HIGH:
             if not above:
                 highs += 1
@@ -70,7 +70,6 @@ def _day_stats(bgs: List[float]) -> dict:
         else:
             above = False
     return {
-        "lows": lows,
         "highs": highs,
         "tir": round(in_range / len(bgs) * 100) if bgs else 0,
     }
@@ -112,6 +111,7 @@ def build_day_navigator(store: Store, month: str) -> dict:
     by_day: Dict[date_cls, list] = {}
     for r in store.cgm_readings(win_start, win_end):
         by_day.setdefault(r.t.date(), []).append(r)
+    lows = Counter(t.date() for t in low_nadirs(store, win_start, win_end))
 
     days: List[dict] = []
     d = first - timedelta(days=_PAD_DAYS)
@@ -121,6 +121,7 @@ def build_day_navigator(store: Store, month: str) -> dict:
         bgs = [r.bg for r in readings if r.bg is not None]
         row = {"iso": d.isoformat(), "has_data": bool(bgs)}
         if bgs:
+            row["lows"] = lows[d]
             row.update(_day_stats(bgs))
             row["curve"] = _curve(readings)
         else:

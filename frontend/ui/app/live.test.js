@@ -918,7 +918,7 @@ function movingEngine({ behind = false } = {}) {
     const value = rev === 'A' ? 1.1 : 1.2;
     return Promise.resolve({ basal: settingSlots(value).map((s) => ({ ...s, days: rev === 'A' ? 9 : 10 })), ic_blocks: [] });
   };
-  return { client: fake.client, move: () => { rev = 'B'; } };
+  return { client: fake.client, fake, move: () => { rev = 'B'; }, token: () => `t${rev}` };
 }
 /** The revision of the card the Queue draws, and of the analysis it prints its number from. */
 const drawnFrom = (live) => {
@@ -2063,31 +2063,131 @@ test('a refused Day write forgets the same Overview reads as a saved one (#692)'
   }
 });
 
-// A Queue Setting write sends the guidance it reads, and the engine records its own current suggestion for the
-// subject. So a Day write leaves the Queue's guidance as read: a Done pressed while the Queue draws its card
-// from before the write names that card's guidance, which the engine refuses as stale, never recording a
-// suggestion other than the one drawn (#692, review A1).
-test('a Done after a Day write is sent on the guidance the drawn card came from (#692)', async () => {
+// A Day write changes what the Queue and Changes read (#702, piece 3): the findings, the guidance and its pooled
+// analysis, and the Focus list's pinnable Patterns read the analysis, and the Trial roster's comparisons the meals
+// and the Carb log. So it forgets them, saved or refused, as it forgets the Overview's, and each tab reads them
+// when next shown, drawing what it had until then. The write reads none of them itself.
+const queueReads = (fake) => ({ guidance: fake.count('guidance'), findings: fake.count('findings'),
+  focus: fake.count('focus'), pooled: fake.count('analyze', (c) => c.args[1]?.pool === true),
+  roster: fake.count('trials', (c) => !detail(c)) });
+for (const refused of [false, true]) {
   for (const [kind, write] of Object.entries(DAY_WRITES)) {
-    let generation = 1;
-    const fake = fakeClient();
-    fake.client.fetchGuidance = (...args) => {
-      fake.calls.push({ name: 'guidance', args });
-      return Promise.resolve({ analysis_generation: `g${generation}`, input_revision: generation,
-        candidates: history().candidates });
-    };
-    const written = (run) => (...args) => { generation = 2; return run(...args); };
-    Object.assign(fake.client, { answerPrompt: written(fake.client.answerPrompt),
-      createCarb: written(fake.client.createCarb), updateCarb: written(fake.client.updateCarb) });
+    test(`after ${kind}${refused ? ', refused,' : ''} the Queue and Changes read again when next shown, each drawn as it was until its read lands (#702)`, async () => {
+      const fake = fakeClient();
+      if (refused) {
+        const no = () => Promise.reject(refusal(409));
+        Object.assign(fake.client, { answerPrompt: no, createCarb: no, updateCarb: no });
+      }
+      const live = createLive({ client: fake.client, glossary: [] });
+      await live.readTab('queue');
+      await live.readTab('changes');
+      const drawn = { queue: live.answers.queue.wearer, changes: live.answers.changes.wearer };
+      const before = queueReads(fake);
+      await write(live).catch(() => undefined);
+      assert.deepEqual(queueReads(fake), before, 'the write reads none of them itself');
+      assert.equal(live.answers.queue.wearer, drawn.queue, 'the Queue draws as it was');
+      assert.equal(live.answers.changes.wearer, drawn.changes, 'Changes draws as it was');
+      // The roster read waits, so Changes is shown with its new read in flight.
+      const roster = fake.client.fetchVerifyTrials;
+      let release;
+      fake.client.fetchVerifyTrials = (opts) => (opts?.selected ? roster(opts)
+        : new Promise((resolve) => { release = () => resolve(roster(opts)); }));
+      const showing = live.readTab('changes');
+      await landed();
+      assert.equal(typeof release, 'function', 'the roster is being read again');
+      assert.equal(live.answers.changes.wearer, drawn.changes, 'Changes keeps drawing it until its read lands');
+      release();
+      await showing;
+      fake.client.fetchVerifyTrials = roster;
+      assert.notEqual(live.answers.changes.wearer, drawn.changes, 'then draws its new answer');
+      await live.readTab('queue');
+      assert.notEqual(live.answers.queue.wearer, drawn.queue, 'the Queue is composed again');
+      const again = { guidance: 1, findings: 1, focus: 1, pooled: 1, roster: 1 };
+      const counted = (now) => Object.fromEntries(Object.entries(now).map(([name, n]) => [name, n - before[name]]));
+      assert.deepEqual(counted(queueReads(fake)), again, 'each read once more, the roster shared by both tabs');
+      await live.readTab('queue');
+      await live.readTab('changes');
+      assert.deepEqual(counted(queueReads(fake)), again, 'and not again');
+    });
+  }
+}
+
+// The Queue a Day write moved the engine under (#702, ADR 702). A Done pressed before the Queue reads again names
+// the card it was pressed on by its state token, beside a fresh read's generation, so the engine refuses it when
+// the write moved that card's suggestion, and never records one other than the one drawn. Shown again, the Queue
+// reads afresh and draws its card and analysis from one revision, the earlier one until the whole read lands.
+test('a Done after a Day write names the drawn card\'s token, and the Queue reads again when next shown (#692, #702)', async () => {
+  for (const [kind, write] of Object.entries(DAY_WRITES)) {
+    const engine = movingEngine();
+    const moved = (run) => (...args) => { engine.move(); return run(...args); };
+    Object.assign(engine.client, { answerPrompt: moved(engine.client.answerPrompt),
+      createCarb: moved(engine.client.createCarb), updateCarb: moved(engine.client.updateCarb) });
     const sent = [];
-    fake.client.recordDone = (body) => { sent.push(body); return Promise.resolve({}); };
-    const live = createLive({ client: fake.client, glossary: [] });
+    const plans = [];
+    engine.client.recordDone = (body) => {
+      sent.push(body);
+      if (body.state_token !== engine.token()) return Promise.reject(refusal(412));
+      plans.push(body);
+      return Promise.resolve({});
+    };
+    const live = createLive({ client: engine.client, glossary: [] });
     await live.readTab('queue');
     await write(live);
-    await live.queueWrites.done('pattern:p0', 't').catch(() => undefined);
-    assert.equal(sent[0].analysis_generation, 'g1', `${kind}: the drawn card's guidance`);
+    assert.deepEqual(drawnFrom(live), { card: 'tA', analysis: 'tA', nights: 9 }, `${kind}: drawn as it was`);
+    await assert.rejects(live.queueWrites.done('setting:basal_rate', 'tA'), (error) => error.status === 412);
+    assert.equal(sent[0].state_token, 'tA', `${kind}: the drawn card's token, verbatim`);
+    assert.equal(sent[0].analysis_generation, 'gB', `${kind}: beside a fresh read's generation`);
+    assert.deepEqual(plans, [], `${kind}: refused, so nothing is recorded`);
+    assert.deepEqual(drawnFrom(live), { card: 'tB', analysis: 'tB', nights: 10 }, `${kind}: the current card`);
+
+    const shown = movingEngine();
+    Object.assign(shown.client, { answerPrompt: (...args) => { shown.move(); return Promise.resolve({ carb_entry_id: null }); },
+      createCarb: () => { shown.move(); return Promise.resolve({}); },
+      updateCarb: () => { shown.move(); return Promise.resolve({}); } });
+    const findings = shown.client.fetchDiagnoseFindings;
+    let release;
+    const other = createLive({ client: shown.client, glossary: [] });
+    await other.readTab('queue');
+    await write(other);
+    shown.client.fetchDiagnoseFindings = (...args) => new Promise((resolve) => { release = () => resolve(findings(...args)); });
+    const reading = other.readTab('queue');
+    await landed();
+    assert.equal(shown.fake.count('guidance'), 2, `${kind}: shown again, the Queue reads its guidance again`);
+    assert.deepEqual(drawnFrom(other), { card: 'tA', analysis: 'tA', nights: 9 },
+      `${kind}: one revision while its findings read is in flight`);
+    release();
+    await reading;
+    assert.deepEqual(drawnFrom(other), { card: 'tB', analysis: 'tB', nights: 10 }, `${kind}: then the current one`);
   }
 });
+
+// Stale beats falsely current (#652): a read that fails after a Day write keeps the tab's last coherent answer,
+// marked, and its Retry reads it; a refused Queue write held meanwhile keeps its bar.
+for (const [tab, failing] of [['queue', 'fetchDiagnoseFindings'], ['changes', 'fetchVerifyTrials']]) {
+  test(`a ${tab === 'queue' ? 'Queue' : 'Changes'} read that fails after a Day write keeps it drawn as it was, marked, and its Retry reads it (#702)`, async () => {
+    const fake = fakeClient();
+    fake.client.setGuidancePreference = () => Promise.reject(refusal(409));
+    const live = createLive({ client: fake.client, glossary: [] });
+    await live.readTab('queue');
+    await live.queueWrites.snooze('pattern:p0', 't0').catch(() => undefined);
+    await live.readTab('changes');
+    const held = live.queueWrites.held().refused;
+    assert.equal(held.length, 1, 'a refused Snooze is held: "Not saved" with Retry');
+    const drawn = live.answers[tab].wearer;
+    await live.dayWrites.answer(ANSWERED, 'no');
+    const read = fake.client[failing];
+    fake.client[failing] = () => Promise.reject(new Error('offline'));
+    await assert.rejects(live.readTab(tab));
+    assert.equal(live.answers[tab].wearer, drawn, 'the last coherent answer stays drawn');
+    assert.equal(live.stale(tab), true, 'marked stale');
+    assert.deepEqual(live.queueWrites.held().refused, held, 'the held write keeps its bar');
+    fake.client[failing] = read;
+    await live.retryTab(tab);
+    assert.equal(live.stale(tab), false, 'Retry read it');
+    assert.notEqual(live.answers[tab].wearer, drawn);
+    assert.deepEqual(live.queueWrites.held().refused, held, 'and the held write still keeps its bar');
+  });
+}
 
 // The Day tab's navigator and the months it stepped to count Lows without the false lows the Prompt answers
 // mark (#697), so a Prompt answer reads them again with the Prompts, Day being on screen; the navigator reads
@@ -2110,4 +2210,454 @@ test('a Prompt answer reads the navigator and every month read again, and a carb
     assert.equal(reads(undefined), own + again, `${kind}: read once, not again when next shown`);
     if (!again) assert.equal(live.answers.day.months['2025-12'], held, `${kind}: the month as it was`);
   }
+});
+
+// Only the newest read of an answer draws what it serves (#677, #702). A read begun before a Day write, or before
+// a Retry, can land after the read made since; it lands behind it and changes nothing, so the screen never draws
+// the earlier answer as current.
+/** `fetch`'s first call is answered as it is made, and held until the returned `release()`; every later call
+ *  answers at once. */
+function slowFirst(client, fetch) {
+  const read = client[fetch];
+  let release;
+  let first = true;
+  client[fetch] = (...args) => {
+    if (!first) return read(...args);
+    first = false;
+    const answer = read(...args);
+    return new Promise((resolve) => { release = () => resolve(answer); });
+  };
+  return () => release();
+}
+
+test('a Queue read begun before a Day write that lands after the Queue read again changes nothing (#702)', async () => {
+  const engine = movingEngine();
+  engine.client.answerPrompt = () => { engine.move(); return Promise.resolve({ carb_entry_id: null }); };
+  const release = slowFirst(engine.client, 'fetchDiagnoseFindings');
+  const live = createLive({ client: engine.client, glossary: [] });
+  const old = live.readTab('queue').catch(() => undefined);
+  await landed();
+  await live.dayWrites.answer(ANSWERED, 'false-low');
+  await live.readTab('queue');
+  assert.deepEqual(drawnFrom(live), { card: 'tB', analysis: 'tB', nights: 10 }, 'shown again: the current card');
+  release();
+  await old;
+  await landed();
+  assert.deepEqual(drawnFrom(live), { card: 'tB', analysis: 'tB', nights: 10 }, 'the earlier read lands behind it');
+  assert.equal(live.stale('queue'), false);
+});
+
+test('a Queue Retry read that lands after a Queue write\'s own read changes nothing (#702)', async () => {
+  const engine = movingEngine();
+  engine.client.recordDone = () => { engine.move(); return Promise.resolve({}); };
+  const live = createLive({ client: engine.client, glossary: [] });
+  await live.readTab('queue');
+  const release = slowFirst(engine.client, 'fetchDiagnoseFindings');
+  const old = live.retryTab('queue').catch(() => undefined);
+  await landed();
+  await live.queueWrites.done('setting:basal_rate', 'tA');
+  assert.deepEqual(drawnFrom(live), { card: 'tB', analysis: 'tB', nights: 10 }, 'the Done reads the Queue again');
+  release();
+  await old;
+  await landed();
+  assert.deepEqual(drawnFrom(live), { card: 'tB', analysis: 'tB', nights: 10 }, 'the Retry read lands behind it');
+});
+
+test('a Changes read begun before a Day write that lands after Changes is read again changes nothing (#702)', async () => {
+  const fake = fakeClient();
+  let revision = 7;
+  const roster = fake.client.fetchVerifyTrials;
+  fake.client.fetchVerifyTrials = async (opts) => {
+    const at = revision;
+    const served = await roster(opts);
+    return opts?.selected ? served : { ...served, input_revision: at };
+  };
+  fake.client.answerPrompt = () => { revision = 8; return Promise.resolve({ carb_entry_id: null }); };
+  const release = slowFirst(fake.client, 'fetchVerifyTrials');
+  const live = createLive({ client: fake.client, glossary: [] });
+  const old = live.readTab('changes').catch(() => undefined);
+  await landed();
+  await live.dayWrites.answer(ANSWERED, 'no');
+  await live.readTab('changes');
+  assert.equal(live.answers.changes.wearer.input_revision, 8, 'shown again: the current roster');
+  release();
+  await old;
+  await landed();
+  assert.equal(live.answers.changes.wearer.input_revision, 8, 'the earlier read lands behind it');
+});
+
+// The Overview's and Day's reads a Day write re-begins (#692, #697): each, read before the write and landing after
+// the read made since, lands behind it. `rev` is the revision the fake answers at, and `drawn` what the screen holds.
+const RACES = {
+  'low events': { fetch: 'fetchLowEvents', tab: 'overview', answer: (rev) => ({ window: null, lows: rev }),
+    drawn: (live) => live.answers.overview.wearer.low_events['14'].lows },
+  'glucose profile': { fetch: 'fetchExploreTimeOfDay', tab: 'overview', answer: (rev) => ({ rev }),
+    drawn: (live) => live.answers.overview.wearer.time_of_day['14'].rev },
+  'Meal size': { fetch: 'fetchMealSize', tab: 'overview', answer: (rev) => ({ window: null, sizes: rev }),
+    drawn: (live) => live.answers.overview.wearer.meal_size['14'].sizes },
+  insulin: { fetch: 'fetchInsulin', tab: 'overview', write: 'Log carbs',
+    answer: (rev) => ({ window: null, delivery_days: rev }),
+    drawn: (live) => live.answers.overview.wearer.insulin['14'].delivery_days },
+  outcomes: { fetch: 'fetchOutcomes', tab: 'overview', answer: (rev) => ({ rev }),
+    drawn: (live) => live.answers.outcomes['14'].rev },
+  'basal estimate': { fetch: 'fetchAnalysis', tab: 'overview',
+    answer: (rev) => ({ basal: [{ slot: rev, current: 1, asserts_move: false, direction: null, estimate: null }], ic_blocks: [] }),
+    drawn: (live) => live.answers.overview.wearer.analyze['14'].basal[0].slot },
+  navigator: { fetch: 'fetchDayNavigator', tab: 'day', answer: (rev, month) => ({ month: month ?? '2026-01', days: [], rev }),
+    drawn: (live) => live.answers.overview.wearer.day_navigator.rev },
+};
+for (const [name, race] of Object.entries(RACES)) {
+  test(`a read of the ${name} begun before a Day write that lands after the read made since changes nothing (#702)`, async () => {
+    const fake = fakeClient();
+    let rev = 1;
+    const answered = (run) => (...args) => { rev = 2; return run(...args); };
+    fake.client[race.fetch] = (...args) => Promise.resolve(race.answer(rev, ...args));
+    Object.assign(fake.client, { answerPrompt: answered(fake.client.answerPrompt),
+      createCarb: answered(fake.client.createCarb) });
+    const release = slowFirst(fake.client, race.fetch);
+    const live = createLive({ client: fake.client, glossary: [] });
+    const old = live.readTab(race.tab).catch(() => undefined);
+    await landed();
+    await DAY_WRITES[race.write ?? 'false-low'](live);
+    await live.readTab(race.tab);
+    await landed();
+    assert.equal(race.drawn(live), 2, 'read since: the current answer');
+    release();
+    await old;
+    await landed();
+    assert.equal(race.drawn(live), 2, 'the earlier read lands behind it');
+  });
+}
+
+test('a month read begun before a Prompt answer that lands after the read made since changes nothing (#702)', async () => {
+  const fake = fakeClient();
+  let rev = 1;
+  fake.client.fetchDayNavigator = (month) => Promise.resolve({ month: month ?? '2026-01', days: [], rev });
+  fake.client.answerPrompt = () => { rev = 2; return Promise.resolve({ carb_entry_id: null }); };
+  const live = createLive({ client: fake.client, glossary: [] });
+  await live.readTab('day');
+  const release = slowFirst(fake.client, 'fetchDayNavigator');
+  const old = live.readMonth('2025-12').catch(() => undefined);
+  await landed();
+  await live.dayWrites.answer(ANSWERED, 'false-low');
+  assert.equal(live.answers.day.months['2025-12'].rev, 2, 'the answer reads the month again');
+  release();
+  await old;
+  await landed();
+  assert.equal(live.answers.day.months['2025-12'].rev, 2, 'the earlier read lands behind it');
+});
+
+// A Carb log entry near a pending Prompt covers it, and the engine stops asking it (#128), so a Carb log write reads
+// the Prompts again as it resolves, as a Prompt answer does: the badge and Day's lists move then (#702 review).
+for (const kind of ['Log carbs', 'a grams edit']) {
+  test(`${kind} reads the Prompts again, saved or refused (#702)`, async () => {
+    for (const refused of [false, true]) {
+      const fake = fakeClient();
+      if (refused) {
+        Object.assign(fake.client, { createCarb: () => Promise.reject(refusal(409)),
+          updateCarb: () => Promise.reject(refusal(409)) });
+      }
+      const live = createLive({ client: fake.client, glossary: [] });
+      await live.readTab('day');
+      const before = fake.count('prompts');
+      await DAY_WRITES[kind](live).catch(() => undefined);
+      assert.equal(fake.count('prompts'), before + 1, `${refused ? 'refused' : 'saved'}: read once as the write resolves`);
+      await live.readTab('day');
+      assert.equal(fake.count('prompts'), before + 1, 'and not again when shown');
+    }
+  });
+}
+
+// A superseded read is no answer (#702 review 2): it hands its callers the newest read of its key, so a tab whose
+// first read was superseded resolves only once the read made since has drawn, never with nothing drawn, and only
+// the newest read's answer is remembered. An older read's failure after a newer success leaves the tab current.
+/** Each call of `fetch` is answered as it is made and held until its own release, `releases[i]()`, or its own
+ *  failure, `fails[i]()`. */
+function holdEach(client, fetch) {
+  const read = client[fetch];
+  const releases = [];
+  const fails = [];
+  client[fetch] = (...args) => {
+    const answer = read(...args);
+    return new Promise((resolve, reject) => {
+      releases.push(() => resolve(answer));
+      fails.push(() => reject(new Error('offline')));
+    });
+  };
+  return { releases, fails };
+}
+/** A memory that keeps every save, as the app saves it. */
+function savesMemory() {
+  const saves = [];
+  return { saves, memory: { load: () => null, save: (state) => saves.push(JSON.parse(JSON.stringify(state))) } };
+}
+
+test('a first Queue read a Day write superseded resolves only once the Queue read since has drawn, and is never remembered (#702)', async () => {
+  const fake = fakeClient();
+  const held = holdEach(fake.client, 'fetchDiagnoseFindings');
+  const { saves, memory } = savesMemory();
+  const live = createLive({ client: fake.client, glossary: [], memory });
+  let settled = false;
+  const first = live.readTab('queue').then(() => { settled = true; });
+  await landed();
+  await DAY_WRITES['false-low'](live);
+  const second = live.readTab('queue');
+  await landed();
+  held.releases[0]();
+  await landed();
+  assert.equal(settled, false, 'the superseded read does not resolve the tab');
+  assert.equal(live.answers.queue.wearer.guidance.candidates.length, 0, 'and draws nothing');
+  held.releases[1]();
+  await Promise.all([first, second]);
+  assert.equal(live.answers.queue.wearer.guidance.candidates.length, 20, 'it resolves once the read since has drawn');
+  assert.equal(live.stale('queue'), false);
+  assert.ok(saves.filter((s) => s.tabs.includes('queue')).every((s) => s.answers.queue.wearer.guidance.candidates.length === 20),
+    'no save holds the Queue as landed without its answer');
+});
+
+test('a first Overview read a Day write superseded resolves only once the read since has drawn (#702)', async () => {
+  const fake = fakeClient();
+  const read = fake.client.fetchLowEvents;
+  let rev = 1;
+  fake.client.fetchLowEvents = (...args) => read(...args).then((answer) => ({ ...answer, lows: rev }));
+  fake.client.answerPrompt = () => { rev = 2; return Promise.resolve({ carb_entry_id: null }); };
+  const held = holdEach(fake.client, 'fetchLowEvents');
+  const live = createLive({ client: fake.client, glossary: [] });
+  let settled = false;
+  const first = live.readTab('overview').then(() => { settled = true; });
+  await landed();
+  await DAY_WRITES['false-low'](live);
+  const second = live.readTab('overview');
+  await landed();
+  held.releases[0]();
+  await landed();
+  assert.equal(settled, false, 'the superseded read does not resolve the Overview');
+  assert.equal(live.answers.overview.wearer.low_events['14'], undefined, 'and draws nothing');
+  held.releases.slice(1).forEach((release) => release());
+  await Promise.all([first, second]);
+  assert.equal(live.answers.overview.wearer.low_events['14'].lows, 2, 'it resolves once the read since has drawn');
+  assert.equal(live.stale('overview'), false);
+});
+
+test('a month read a Prompt answer superseded resolves only once the month read since has drawn (#702)', async () => {
+  const fake = fakeClient();
+  let rev = 1;
+  fake.client.fetchDayNavigator = (month) => Promise.resolve({ month: month ?? '2026-01', days: [], rev });
+  fake.client.answerPrompt = () => { rev = 2; return Promise.resolve({ carb_entry_id: null }); };
+  const live = createLive({ client: fake.client, glossary: [] });
+  await live.readTab('day');
+  const held = holdEach(fake.client, 'fetchDayNavigator');
+  let settled = false;
+  const first = live.readMonth('2025-12').then(() => { settled = true; });
+  await landed();
+  const answering = live.dayWrites.answer(ANSWERED, 'false-low');
+  await landed();
+  held.releases[0]();
+  await landed();
+  assert.equal(settled, false, 'the superseded month read does not resolve');
+  assert.equal(live.answers.day.months['2025-12'], undefined, 'and draws nothing');
+  // The month read since reads its navigator first, then its month.
+  for (let i = 0; i < 3; i += 1) {
+    held.releases.slice(1).forEach((release) => release());
+    await landed();
+  }
+  await Promise.all([first, answering]);
+  assert.equal(live.answers.day.months['2025-12'].rev, 2, 'it resolves once the month read since has drawn');
+});
+
+test('an older Overview read that fails after the read since has drawn leaves the Overview current (#702)', async () => {
+  const fake = fakeClient();
+  const held = holdEach(fake.client, 'fetchLowEvents');
+  const live = createLive({ client: fake.client, glossary: [] });
+  const first = live.readTab('overview');
+  await landed();
+  await DAY_WRITES['false-low'](live);
+  const second = live.readTab('overview');
+  await landed();
+  held.releases.slice(1).forEach((release) => release());
+  await second;
+  assert.equal(live.stale('overview'), false, 'the read since drew');
+  held.fails[0]();
+  await first;
+  await landed();
+  assert.equal(live.stale('overview'), false, 'the older read\'s failure is no failure of the Overview');
+  assert.ok(live.answers.overview.wearer.low_events['14']);
+});
+
+// The behind mark is the newest read's (#566, #702): a newer read served the labelled predecessor marks its tab, and
+// an older read landing after it with a current answer leaves the mark.
+test('an older current Low events read landing after a newer labelled one leaves the Overview stale (#702)', async () => {
+  const fake = fakeClient();
+  let rev = 1;
+  fake.client.fetchLowEvents = () => Promise.resolve(rev === 1 ? { window: null, lows: 1 }
+    : { window: null, lows: 2, input_data_age: BEFORE_SYNC });
+  fake.client.answerPrompt = () => { rev = 2; return Promise.resolve({ carb_entry_id: null }); };
+  const release = slowFirst(fake.client, 'fetchLowEvents');
+  const live = createLive({ client: fake.client, glossary: [] });
+  const old = live.readTab('overview').catch(() => undefined);
+  await landed();
+  await DAY_WRITES['false-low'](live);
+  await live.readTab('overview');
+  await landed();
+  assert.equal(live.stale('overview'), true, 'the newest read is behind');
+  release();
+  await old;
+  await landed();
+  assert.equal(live.answers.overview.wearer.low_events['14'].lows, 2);
+  assert.equal(live.stale('overview'), true, 'still marked behind');
+});
+
+test('an older current guidance read landing after a newer labelled one leaves the Queue stale (#702)', async () => {
+  const engine = movingEngine();
+  const guidance = engine.client.fetchGuidance;
+  engine.client.fetchGuidance = (...args) => guidance(...args).then((answer) => (answer.analysis_generation === 'gB'
+    ? { ...answer, input_data_age: BEFORE_SYNC } : answer));
+  engine.client.answerPrompt = () => { engine.move(); return Promise.resolve({ carb_entry_id: null }); };
+  const release = slowFirst(engine.client, 'fetchGuidance');
+  const live = createLive({ client: engine.client, glossary: [] });
+  const old = live.readTab('queue').catch(() => undefined);
+  await landed();
+  await live.dayWrites.answer(ANSWERED, 'false-low');
+  await live.readTab('queue');
+  await landed();
+  assert.equal(live.stale('queue'), true, 'the newest read is behind');
+  release();
+  await old;
+  await landed();
+  assert.equal(live.stale('queue'), true, 'still marked behind');
+  assert.equal(drawnFrom(live).card, 'tB');
+});
+
+test('a Queue whose last ranked Pattern is snoozed is no longer marked by an earlier case file (#702)', async () => {
+  const fake = fakeClient();
+  const candidates = history().candidates.map((c, i) => ({ ...c, preference: { set_aside: i !== 0 } }));
+  fake.client.fetchGuidance = () => Promise.resolve({ analysis_generation: 'g1', candidates });
+  const caseFile = fake.client.fetchDiagnoseFindingCase;
+  fake.client.fetchDiagnoseFindingCase = (...args) => caseFile(...args)
+    .then((answer) => ({ ...answer, input_data_age: BEFORE_SYNC }));
+  fake.client.setGuidancePreference = () => { candidates[0].preference = { set_aside: true }; return Promise.resolve({}); };
+  const live = createLive({ client: fake.client, glossary: [], pause: () => new Promise(() => {}) });
+  await live.readTab('queue');
+  assert.equal(live.stale('queue'), true, 'its one ranked Pattern\'s case file is an earlier answer');
+  await live.queueWrites.snooze('pattern:p0', 't');
+  assert.equal(live.stale('queue'), false, 'with no case file read, nothing marks it');
+});
+
+test('a Restore\'s case file landing after the Queue read since leaves that read\'s case file (#702)', async () => {
+  const fake = fakeClient();
+  const candidates = history().candidates;
+  fake.client.fetchGuidance = () => Promise.resolve({ analysis_generation: 'g1', candidates });
+  // Each case file is marked by the order it was read in.
+  let read = 0;
+  const caseFile = fake.client.fetchDiagnoseFindingCase;
+  fake.client.fetchDiagnoseFindingCase = (...args) => {
+    read += 1;
+    const n = read;
+    return caseFile(...args).then((answer) => ({ ...answer, traces: { ...answer.traces, window_min: [n, 240] } }));
+  };
+  fake.client.restoreGuidancePreference = () => { candidates[5].preference = { set_aside: false }; return Promise.resolve({}); };
+  const live = createLive({ client: fake.client, glossary: [] });
+  await live.readTab('queue');
+  const held = holdEach(fake.client, 'fetchDiagnoseFindingCase');
+  const restores = read + 1;
+  const restoring = live.queueWrites.restore('pattern:p5');
+  for (let i = 0; i < 5; i += 1) {
+    await landed();
+    held.releases.slice(1).forEach((release) => release());
+  }
+  await restoring;
+  const since = live.answers.queue.wearer.cases.p5.traces.window_min;
+  assert.notEqual(since[0], restores, 'the Queue read since the Restore holds its own case file');
+  held.releases[0]();
+  await landed();
+  await landed();
+  assert.deepEqual(live.answers.queue.wearer.cases.p5.traces.window_min, since, 'the earlier case file is dropped');
+});
+
+test('a Queue read in flight when Changes reads the roster again draws the roster read since (#702)', async () => {
+  const fake = fakeClient();
+  let revision = 7;
+  const roster = fake.client.fetchVerifyTrials;
+  fake.client.fetchVerifyTrials = async (opts) => {
+    const at = revision;
+    const served = await roster(opts);
+    return opts?.selected ? served : { ...served, input_revision: at };
+  };
+  const release = slowFirst(fake.client, 'fetchVerifyTrials');
+  const live = createLive({ client: fake.client, glossary: [] });
+  const reading = live.readTab('queue');
+  await landed();
+  revision = 8;
+  await live.retryTab('changes');
+  release();
+  await reading;
+  assert.equal(live.answers.queue.wearer.trials.input_revision, 8, 'the newest roster');
+  assert.equal(live.answers.changes.wearer.input_revision, 8);
+});
+
+test('a status read a Retry superseded changes nothing when it lands (#702)', async () => {
+  const fake = fakeClient();
+  let signedIn = true;
+  fake.client.fetchStatus = () => Promise.resolve({ ...NO_STATUS_SERVED, signed_in: signedIn });
+  const release = slowFirst(fake.client, 'fetchStatus');
+  const live = createLive({ client: fake.client, glossary: [] });
+  const first = live.readTab('queue');
+  await landed();
+  signedIn = false;
+  await live.retryTab('queue');
+  assert.equal(live.answers.status.ok.signed_in, false, 'the Retry\'s status');
+  release();
+  await first;
+  await landed();
+  assert.equal(live.answers.status.ok.signed_in, false, 'the earlier status lands behind it');
+});
+const NO_STATUS_SERVED = { last_attempt_at: null, last_success_at: null, last_error: null };
+
+test('a Queue read whose roster landed before Changes read it again draws the roster read since (#702)', async () => {
+  const fake = fakeClient();
+  let revision = 7;
+  const roster = fake.client.fetchVerifyTrials;
+  fake.client.fetchVerifyTrials = async (opts) => {
+    const at = revision;
+    const served = await roster(opts);
+    return opts?.selected ? served : { ...served, input_revision: at };
+  };
+  const held = holdEach(fake.client, 'fetchDiagnoseFindingCasePreparation');
+  const live = createLive({ client: fake.client, glossary: [] });
+  const reading = live.readTab('queue');
+  await landed();
+  assert.equal(held.releases.length, 1, 'the Queue\'s parts landed, its case files are being read');
+  revision = 8;
+  await live.retryTab('changes');
+  for (let i = 0; i < 3; i += 1) {
+    held.releases.forEach((release) => release());
+    await landed();
+  }
+  await reading;
+  assert.equal(live.answers.queue.wearer.trials.input_revision, 8, 'the newest roster');
+});
+
+test('a Changes read whose roster landed before the Queue read it again draws the roster read since (#702)', async () => {
+  const fake = fakeClient();
+  let revision = 7;
+  const roster = fake.client.fetchVerifyTrials;
+  const details = [];
+  fake.client.fetchVerifyTrials = async (opts) => {
+    const at = revision;
+    const served = await roster(opts);
+    if (!opts?.selected) return { ...served, input_revision: at };
+    return new Promise((resolve) => details.push(() => resolve(served)));
+  };
+  const live = createLive({ client: fake.client, glossary: [] });
+  const reading = live.readTab('changes');
+  await landed();
+  assert.equal(details.length, 1, 'Changes\' roster landed, its active change is being read');
+  revision = 8;
+  const retrying = live.retryTab('queue');
+  for (let i = 0; i < 3; i += 1) {
+    details.forEach((release) => release());
+    await landed();
+  }
+  await Promise.all([reading, retrying]);
+  assert.equal(live.answers.changes.wearer.input_revision, 8, 'the newest roster');
 });

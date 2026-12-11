@@ -193,14 +193,23 @@ with Retry.
 
 ### Requirement: Only the newest read of an answer draws it
 
-Only the newest read begun of each answer the app draws SHALL draw what it
+Only the newest read begun of each answer the app reads SHALL draw what it
 serves, or mark its tab as drawn from an earlier answer: the Queue's composed
 read and each read it is composed from, Changes' roster and its active change,
-each Overview card's window and the outcomes, the Day navigator and each month.
-An older read landing after it SHALL change nothing, so a read begun before a
-Day write, a Queue write, a catch-up or a Retry never draws its answer as
-current after the read made since. A Prompt answer SHALL read again every month
-being read as it is made, as well as every month read.
+each Overview card's window and the outcomes, the Day navigator, each month and
+each day, the Prompts, the sync status and the Settings tab's reads. An older
+read landing after it, served or failed, SHALL change nothing: it draws nothing,
+marks nothing, saves nothing, and the tab it was read for SHALL be drawn, saved
+or failed only by the read made since, so a read begun before a Day write, a
+Queue write, a catch-up or a Retry never draws its answer as current after the
+read made since, and never settles its tab with nothing drawn. A composed read
+SHALL draw the newest read of each answer it is composed from. Once no Prompt
+answer is in flight, the app SHALL read again every month it holds and every
+month still being read.
+
+A restored Pattern's case file, read beside its Restore, SHALL be drawn into
+the Queue only while no Queue read has begun since it began; otherwise it SHALL
+be dropped, and the Queue draws the case file its own read served.
 
 #### Scenario: A Queue read begun before a Prompt answer lands last
 
@@ -209,6 +218,36 @@ being read as it is made, as well as every month read.
   new read lands, and then the earlier read lands
 - **THEN** the Queue still draws the cards the new read served, not marked
   stale
+
+#### Scenario: The Queue's first read is superseded
+
+- **GIVEN** the Queue is being read for the first time, its findings slow to
+  answer
+- **WHEN** the person answers a Prompt on the Day tab and opens the Queue again
+  before the first read lands, and then the first read lands
+- **THEN** the Queue keeps its skeleton until the read made since lands, and
+  then draws that read's cards, current
+
+#### Scenario: A newer read is the earlier answer
+
+- **GIVEN** a read made after a Day write is served the engine's earlier answer,
+  so its tab is marked stale
+- **WHEN** a read begun before the write lands after it with a current answer
+- **THEN** the tab stays marked stale
+
+#### Scenario: An older read fails after a newer one landed
+
+- **GIVEN** a read made after a Day write has landed and drawn its tab current
+- **WHEN** a read begun before the write fails
+- **THEN** the tab stays drawn current, with no Retry
+
+#### Scenario: The only ranked Pattern is snoozed
+
+- **GIVEN** the Queue is marked stale because a Pattern's case file was the
+  engine's earlier answer
+- **WHEN** the person snoozes that Pattern, the only one the Queue ranks, and
+  the Queue is read again with no case file to read
+- **THEN** the Queue is no longer marked stale
 
 ### Requirement: A Carb log write reads the Prompts again
 

@@ -89,6 +89,13 @@
   - a Prompt answer also reads again a month still being read;
   - a Carb log write reads the Prompts again, saved or refused;
   - the showcase's browser smoke and contract test run one after the other, the smoke first, as two `node --test` runs (`ci.yml`, AGENTS.md): the contract test's Day write would otherwise recompute under the smoke
+- [x] 3.7 Review round 2, red first in `live.test.js`, one mechanism in `once` rather than a gate in each read:
+  - each read is a `run`, which reads, and a `land`, which draws and marks; only the newest read of a key lands. A superseded read, served or failed, lands nothing and hands its callers the newest read of its key, beginning one if none has been since, so a tab whose first read was superseded settles only with the read made since (the Queue, the Overview, a month), and nothing is saved from it;
+  - only the newest read's failure forgets its answer: an older read failing after a newer one landed leaves the tab current;
+  - the behind mark is the newest read's: an older current read landing after a newer labelled one leaves the Overview and the Queue stale;
+  - a Queue read with no case file to read clears the Queue's behind mark;
+  - a Restore's case file is merged only while no Queue read has begun since it began;
+  - a composed read draws the newest read of each part: the Queue composes again when Changes reads the roster again during its read, and Changes reads again when the Queue's Retry reads the roster again during its read; the sync status a Retry read since stands
 
 ## 4. Close
 

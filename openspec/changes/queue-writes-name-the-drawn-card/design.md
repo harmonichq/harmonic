@@ -288,3 +288,15 @@ As built (piece 3):
   Yes, No or Not sure answer made today is observed once the next sync lands
   a later reading. Until then the Queue reads again and draws the same
   suggestion; a False low moves it at once.
+- A Day write forgets answers that may still be in flight, so a read begun
+  before it can land after the read made since. One rule in `once` covers
+  every read (review rounds 1 and 2): each read is a `run`, which reads, and a
+  `land`, which draws it and marks it behind. Only the newest read of a key
+  lands. A superseded read, served or failed, lands nothing and hands its
+  callers the newest read of its key, beginning one if that has been forgotten
+  too, so a tab settles, is saved or fails only with the read made since. Only
+  the newest read's failure forgets its key. A composed read, the Queue's or
+  Changes', reads each part through its own key, so it lands with the newest
+  read of each; a part read again after it landed, while the composed read is
+  still reading, has it composed again. A restored Pattern's case file is read outside `once`, so it
+  is merged only while no Queue read has begun since it began.

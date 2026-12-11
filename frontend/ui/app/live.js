@@ -202,20 +202,32 @@ export function createLive({ client, glossary, memory = null,
     memory?.save({ tabs: [...landed], answers });
   };
 
-  // One promise per answer: in flight or landed, shared by every reader. A
-  // failed read is forgotten, so the next asks again. Each answer's read is kept
-  // beside it, so an answer that landed behind the engine can be read again.
-  // A read is handed whether it is still the newest of its key: one forgotten and
-  // begun again while it was in flight lands behind the one after it (#677).
+  // One promise per answer: in flight or landed, shared by every reader. Each answer is a `run`, which reads it,
+  // and a `land`, which draws it and notes whether it is behind. Each is kept beside the answer, so one that
+  // landed behind the engine can be read again.
+  // ONLY THE NEWEST READ OF AN ANSWER LANDS (#677, #702). An answer forgotten while its read is in flight, by a
+  // write, a catch-up or a Retry, is read again; the earlier read is superseded. Whenever it settles, success or
+  // failure, it draws nothing, notes nothing, and hands its callers the newest read of its key instead, beginning
+  // one if none has been since: a tab whose read was superseded resolves, or fails, only with the read made since,
+  // and is remembered only with what that read drew. Only the newest read's failure forgets the answer, so the
+  // next read asks again.
   const reads = new Map();
   const runs = new Map();
   const begun = new Map();
-  const once = (key, run) => {
-    runs.set(key, run);
+  const once = (key, run, land = (answer) => answer) => {
+    runs.set(key, [run, land]);
     if (!reads.has(key)) {
       const n = (begun.get(key) ?? 0) + 1;
       begun.set(key, n);
-      reads.set(key, run(() => begun.get(key) === n).catch((error) => { forget(key); throw error; }));
+      const newest = () => begun.get(key) === n;
+      const newer = () => once(key, ...runs.get(key));
+      reads.set(key, run().then(
+        (answer) => (newest() ? land(answer) : newer()),
+        (error) => (newest() ? Promise.reject(error) : newer()),
+      ).catch((error) => {
+        if (newest()) forget(key);
+        throw error;
+      }));
     }
     return reads.get(key);
   };
@@ -228,113 +240,99 @@ export function createLive({ client, glossary, memory = null,
 
   // The reads whose answer the engine served from before its last sync (#566).
   const behindReads = new Set();
-  /** Note whether `answer`, read under `key`, is the engine's previous answer; return it. A read that is no
-   *  longer the `newest` of its key notes nothing: it lands behind the read begun after it (#702). */
-  const served = (key, answer, newest = () => true) => {
-    if (!newest()) return answer;
+  /** Note whether `answer`, read under `key`, is the engine's previous answer; return it. Only a read's `land`
+   *  notes, so only the newest read of a key marks it. */
+  const served = (key, answer) => {
     if (answer?.input_data_age) behindReads.add(key);
     else behindReads.delete(key);
     return answer;
   };
+  /** A read that draws nothing itself: its answer, noted under its own key. */
+  const plain = (key, fetch) => once(key, fetch, (answer) => served(key, answer));
 
   // --- The answers, each read once ------------------------------------------
 
-  // Only the newest read of an answer draws it, or marks it behind: a read begun before a write, a catch-up or a
-  // Retry that forgot it can land after the read begun since, and would draw the earlier answer as current
-  // (#677, #702).
-  const guidance = () => once('guidance', async (newest) => served('guidance', await client.fetchGuidance(), newest));
-  const findings = () => once('findings', async (newest) => served('findings',
-    await client.fetchDiagnoseFindings(), newest));
+  const guidance = () => plain('guidance', () => client.fetchGuidance());
+  const findings = () => plain('findings', () => client.fetchDiagnoseFindings());
   /** The analysis at the engine's default window, 30 days: the Overview's 30 d basal estimate. */
-  const analyze = () => once('analyze', async (newest) => served('analyze', await client.fetchAnalysis(), newest));
+  const analyze = () => plain('analyze', () => client.fetchAnalysis());
   /** The pooled 30 d analysis the guidance is built from: the Queue's, so a Setting card prints the analysis its
    *  suggestion comes from (ADR 702 rule 5). */
-  const pooled = () => once('analyze-pooled', async (newest) => served('analyze-pooled',
-    await client.fetchAnalysis(Number(DEFAULT_ANALYSIS), { pool: true }), newest));
-  const trials = () => once('trials', async (newest) => served('trials', await client.fetchVerifyTrials(), newest));
-  const focus = () => once('focus', async (newest) => served('focus', await client.fetchFocuses(), newest));
-  const status = () => once('status', async () => {
-    try {
-      answers.status.ok = await client.fetchStatus();
-    } catch (error) {
-      // A refusal is the engine's answer (ADR 534): the held status says not signed in from then on, and is
-      // remembered so. Any other failure leaves what is held.
-      if (error?.status === 401) {
+  const pooled = () => plain('analyze-pooled', () => client.fetchAnalysis(Number(DEFAULT_ANALYSIS), { pool: true }));
+  const trials = () => plain('trials', () => client.fetchVerifyTrials());
+  const focus = () => plain('focus', () => client.fetchFocuses());
+  const status = () => once('status',
+    // A refusal is the engine's answer (ADR 534), which the newest read lands: the held status says not signed
+    // in from then on, and is remembered so. Any other failure leaves what is held.
+    () => client.fetchStatus().then((ok) => ({ ok }),
+      (error) => { if (error?.status === 401) return { refused: error }; throw error; }),
+    ({ ok, refused }) => {
+      if (refused) {
         answers.status.ok = { ...answers.status.ok, signed_in: false };
         remember();
+        throw refused;
       }
-      throw error;
-    }
-  });
+      answers.status.ok = ok;
+    });
   /** The Prompts the Day screen draws: its Lows and its Rises (#529), each trimmed to its card. */
-  const prompts = () => once('prompts', async (newest) => {
-    const asked = answerWrites;
-    const list = (await client.fetchPrompts()).map(promptMarks);
-    // A read begun before a later one lands behind it: it would serve an answer saved since as unanswered.
-    if (!newest()) return;
-    answers.prompts = list;
-    // A saved answer this read began after is now served answered, so it is held no longer (#677).
-    answering.forEach((held, id) => { if (held.saved !== null && held.saved <= asked) answering.delete(id); });
-  });
-  const navigator = () => once('navigator', async (newest) => {
-    const weeks = await client.fetchDayNavigator();
-    if (newest()) answers.overview.wearer.day_navigator = weeks;
+  const prompts = () => once('prompts',
+    async () => ({ asked: answerWrites, list: (await client.fetchPrompts()).map(promptMarks) }),
+    ({ asked, list }) => {
+      answers.prompts = list;
+      // A saved answer this read began after is now served answered, so it is held no longer (#677).
+      answering.forEach((held, id) => { if (held.saved !== null && held.saved <= asked) answering.delete(id); });
+    });
+  const navigator = () => once('navigator', () => client.fetchDayNavigator(), (weeks) => {
+    answers.overview.wearer.day_navigator = weeks;
   });
   /** Another month's weeks, read once when the Day screen steps to it. The month the
    *  navigator already holds is not read again. */
-  const month = (iso) => once(`month ${iso}`, async (newest) => {
-    await navigator();
-    if (answers.overview.wearer.day_navigator.month === iso) return;
-    const weeks = await client.fetchDayNavigator(iso);
-    if (newest()) answers.day.months[iso] = weeks;
-  });
+  const month = (iso) => once(`month ${iso}`,
+    async () => {
+      await navigator();
+      return answers.overview.wearer.day_navigator.month === iso ? null : client.fetchDayNavigator(iso);
+    },
+    (weeks) => { if (weeks) answers.day.months[iso] = weeks; });
   /** The glucose profile over one window, read when the Overview first shows it. */
-  const timeOfDay = (window) => once(`time-of-day ${window}`, async (newest) => {
-    const answer = served(`time-of-day ${window}`, await client.fetchExploreTimeOfDay(Number(window)), newest);
-    if (newest()) answers.overview.wearer.time_of_day[window] = answer;
-  });
+  const timeOfDay = (window) => once(`time-of-day ${window}`, () => client.fetchExploreTimeOfDay(Number(window)),
+    (answer) => { answers.overview.wearer.time_of_day[window] = served(`time-of-day ${window}`, answer); });
   /** gen_ui_fixtures._windows: one window's 48 basal slots, for the Overview's basal estimate. The 30 d
    *  analysis is the default one, unpooled. */
-  const basal = (window) => once(`basal ${window}`, async (newest) => {
-    const answer = served(`basal ${window}`,
-      window === DEFAULT_ANALYSIS ? await analyze() : await client.fetchAnalysis(Number(window)), newest);
-    if (newest()) answers.overview.wearer.analyze[window] = { basal: basalSlots(answer.basal) };
-  });
+  const basal = (window) => once(`basal ${window}`,
+    () => (window === DEFAULT_ANALYSIS ? analyze() : client.fetchAnalysis(Number(window))),
+    (answer) => {
+      answers.overview.wearer.analyze[window] = { basal: basalSlots(served(`basal ${window}`, answer).basal) };
+    });
   /** The Meal size card over one window, read when the Overview first shows it (#501, #565). */
-  const mealSize = (window) => once(`meal-size ${window}`, async (newest) => {
-    const answer = served(`meal-size ${window}`, await client.fetchMealSize(Number(window)), newest);
-    if (newest()) answers.overview.wearer.meal_size[window] = mealSizes(answer);
-  });
+  const mealSize = (window) => once(`meal-size ${window}`, () => client.fetchMealSize(Number(window)),
+    (answer) => { answers.overview.wearer.meal_size[window] = mealSizes(served(`meal-size ${window}`, answer)); });
   /** The Insulin summary and the Bolus review over one window, read when the Overview first shows it (#634). */
-  const insulin = (window) => once(`insulin ${window}`, async (newest) => {
-    const answer = served(`insulin ${window}`, await client.fetchInsulin(Number(window)), newest);
-    if (newest()) answers.overview.wearer.insulin[window] = insulinFigures(answer);
-  });
+  const insulin = (window) => once(`insulin ${window}`, () => client.fetchInsulin(Number(window)),
+    (answer) => { answers.overview.wearer.insulin[window] = insulinFigures(served(`insulin ${window}`, answer)); });
   /** The Low events card over one window, read when the Overview first shows it (#692). */
-  const lowEvents = (window) => once(`low-events ${window}`, async (newest) => {
-    const answer = served(`low-events ${window}`, await client.fetchLowEvents(Number(window)), newest);
-    if (newest()) answers.overview.wearer.low_events[window] = lowEventFigures(answer);
-  });
+  const lowEvents = (window) => once(`low-events ${window}`, () => client.fetchLowEvents(Number(window)),
+    (answer) => {
+      answers.overview.wearer.low_events[window] = lowEventFigures(served(`low-events ${window}`, answer));
+    });
   /** What the Overview reads for a window it shows: its profile, its basal estimate, its Meal size, its Low
    *  events card and its insulin cards. */
   const overviewWindow = (window) => Promise.all([timeOfDay(window), basal(window), mealSize(window),
     lowEvents(window), insulin(window)]);
-  const outcomes = () => once('outcomes', async (newest) => {
-    const windows = await Promise.all(WINDOWS.map((w) => client.fetchOutcomes(Number(w))));
-    if (!newest()) return;
-    served('outcomes', windows.find((answer) => answer?.input_data_age));
-    answers.outcomes = Object.fromEntries(WINDOWS.map((w, i) => [w, windows[i]]));
-  });
+  const outcomes = () => once('outcomes', () => Promise.all(WINDOWS.map((w) => client.fetchOutcomes(Number(w)))),
+    (windows) => {
+      served('outcomes', windows.find((answer) => answer?.input_data_age));
+      answers.outcomes = Object.fromEntries(WINDOWS.map((w, i) => [w, windows[i]]));
+    });
 
   /** gen_ui_fixtures._cases: each subject's case file, by its key (a Pattern's, or a habit's lever): a
-   *  Pattern's is its own subject, a habit's its finding (ADR 528). `note` hears the earlier answer among them,
-   *  if any. */
-  async function cases(subjects, note = (earlier) => served('queue', earlier)) {
-    if (subjects.length === 0) return {};
+   *  Pattern's is its own subject, a habit's its finding (ADR 528). `earlier` is the earlier answer among them,
+   *  if any: with no subject, none. */
+  async function cases(subjects) {
+    if (subjects.length === 0) return { files: {}, earlier: undefined };
     const preparation = await client.fetchDiagnoseFindingCasePreparation();
     // The case files, like the Queue's other reads, can be an earlier answer (#581).
     const earlier = [preparation];
-    const out = {};
+    const files = {};
     await Promise.all(subjects.map(async (subject) => {
       const [kind, key] = subject.split(':');
       let answer;
@@ -346,32 +344,40 @@ export function createLive({ client, glossary, memory = null,
         throw error;
       }
       earlier.push(answer);
-      out[key] = caseFile(subject, answer);
+      files[key] = caseFile(subject, answer);
     }));
-    note(earlier.find((answer) => answer?.input_data_age));
-    return out;
+    return { files, earlier: earlier.find((answer) => answer?.input_data_age) };
   }
 
   /** The Queue, composed with `held`, the roster it already holds, after a Queue write (ADR 610), or with the
-   *  roster read now. */
-  const queue = (held) => once('queue', async (newest) => {
-    const [found, guided, analysis, roster, focused] = await Promise.all([
-      findings(), guidance(), pooled(), held ?? trials(), focus()]);
+   *  roster read now. Each of its reads is the newest of its own key, so a sub-read forgotten and read again
+   *  while the Queue's read is in flight hands it the read made since; one read again after it landed, while
+   *  the case files are read, has the Queue composed again (#702). */
+  const queue = (held) => once('queue', async () => {
+    const parts = ['findings', 'guidance', 'analyze-pooled', ...(held ? [] : ['trials']), 'focus'];
+    const partsBegun = () => parts.map((key) => begun.get(key)).join();
+    for (;;) {
+      const [found, guided, analysis, roster, focused] = await Promise.all([
+        findings(), guidance(), pooled(), held ?? trials(), focus()]);
+      const since = partsBegun();
+      // Only the Patterns the Queue ranks open into a card; a snoozed one is a row. A habit's row, snoozed
+      // or not, prints the count its case file serves.
+      const habits = guided.candidates.filter((c) => c.kind === 'habit' && c.admitted).map((c) => c.subject);
+      const ranked = guided.candidates
+        .filter((c) => c.kind === 'pattern' && c.admitted && !c.preference.set_aside).map((c) => c.subject);
+      const files = await cases([...ranked, ...habits]);
+      if (partsBegun() === since) return { found, guided, analysis, roster, focused, habits, ...files };
+    }
+  }, ({ found, guided, analysis, roster, focused, habits, files, earlier }) => {
+    // With no case file read, nothing earlier marks the Queue (#581).
+    served('queue', earlier);
     // gen_ui_fixtures._queue_store: the rows a Queue component reads, among them every admitted setting block
     // and each admitted standalone habit's own row, which its card's tone is read from (ADR 528).
-    const habits = guided.candidates.filter((c) => c.kind === 'habit' && c.admitted).map((c) => c.subject);
     const habitRows = new Set([...found.outcome_patterns
       .filter((p) => p.collapse === 'collapse_to_member' && p.action)
       .map((p) => `finding:${p.action.split(':')[1]}`), ...habits.map((s) => `finding:${s.split(':')[1]}`)]);
     const rows = found.rows.filter((r) => r.kind === 'pattern' || r.claimed_by || habitRows.has(r.id)
       || (r.kind === 'setting' && r.members?.length));
-    // Only the Patterns the Queue ranks open into a card; a snoozed one is a row. A habit's row, snoozed
-    // or not, prints the count its case file serves.
-    const ranked = guided.candidates
-      .filter((c) => c.kind === 'pattern' && c.admitted && !c.preference.set_aside).map((c) => c.subject);
-    const files = await cases([...ranked, ...habits], (earlier) => served('queue', earlier, newest));
-    // A read begun before one made since, after a Day write, a catch-up or a Retry, lands behind it (#702).
-    if (!newest()) return;
     // A Pattern a held Restore draws back keeps the case file the Queue holds for it (ADR 629).
     const kept = answers.queue.wearer.cases ?? {};
     const restored = [...inFlight]
@@ -435,22 +441,24 @@ export function createLive({ client, glossary, memory = null,
    *  change prints only what the roster serves.
    *  A read a Queue write crosses, one started while a write was unanswered or during which a write was
    *  made, is discarded and made again behind the Queue's writes, so Changes lands only an answer read
-   *  after the last of them (#610). */
-  const changes = () => once('changes', async (newest) => {
+   *  after the last of them (#610). A roster read again while its active change is read, by the Queue's
+   *  Retry or catch-up, has Changes read again too (#702). */
+  const changes = () => once('changes', async () => {
     for (;;) {
       const made = queueWritesMade;
       const clear = queueWritesAnswered === made;
-      const read = await changesRead(newest);
-      if (clear && made === queueWritesMade) {
-        // A read begun before one made since, after a Day write or a Retry, lands behind it (#702).
-        if (newest()) answers.changes.wearer = read;
-        return;
-      }
+      const { rosterRead, ...read } = await changesRead();
+      if (clear && made === queueWritesMade && begun.get('trials') === rosterRead) return read;
       await queueTail;
     }
+  }, ({ earlier, ...read }) => {
+    // The active change's detail, read with the roster, can be an earlier answer too (#579).
+    served('changes', earlier);
+    answers.changes.wearer = read;
   });
-  async function changesRead(newest) {
+  async function changesRead() {
     const answer = await trials();
+    const rosterRead = begun.get('trials');
     const { admission } = answer;
     const active = admission.active_kind === 'trial'
       ? answer.trials.find((t) => t.id === admission.active_id) : null;
@@ -461,9 +469,9 @@ export function createLive({ client, glossary, memory = null,
     const tracked = pinned && await client.fetchVerifyTrials({
       kind: 'focus', selected: String(pinned.id), assessment: 'retained' });
     const detail = tracked && tracked.selected;
-    // The active change's detail, read with the roster, can be an earlier answer too (#579).
-    served('changes', [reassessed, tracked].find((read) => read?.input_data_age), newest);
     return {
+      rosterRead,
+      earlier: [reassessed, tracked].find((read) => read?.input_data_age),
       admission,
       input_revision: answer.input_revision,
       trials: answer.trials.map((t) => (t === active ? { ...t, reassessment: comparison } : t)),
@@ -477,13 +485,12 @@ export function createLive({ client, glossary, memory = null,
     };
   }
 
-  const credentials = () => once('credentials', async () => {
-    const served = await client.fetchCredentials();
-    const account = { configured: served.configured, region: served.region, email: served.email ? MASK : null };
+  const credentials = () => once('credentials', () => client.fetchCredentials(), (stored) => {
+    const account = { configured: stored.configured, region: stored.region, email: stored.email ? MASK : null };
     answers.settings.credentials = { set: account, unset: account };
   });
-  const pump = () => once('pump', async () => {
-    answers.settings.pump_settings.wearer = await client.fetchPumpSettings();
+  const pump = () => once('pump', () => client.fetchPumpSettings(), (profile) => {
+    answers.settings.pump_settings.wearer = profile;
   });
 
   const shift = (iso, days) => {
@@ -494,13 +501,12 @@ export function createLive({ client, glossary, memory = null,
   /** One day's timeline, the carbs logged by hand on it, and what the engine
    *  counted on it, read when the day is picked. The carb log's clock is not
    *  kept with the day: Log carbs reads it fresh (`readClock`). */
-  const day = (iso) => once(`day ${iso}`, async (newest) => {
+  const day = (iso) => once(`day ${iso}`, async () => {
     const range = { start: `${iso}T00:00:00`, end: `${shift(iso, 1)}T00:00:00` };
     const [timeline, { now: _clock, ...carbs }, modelView] = await Promise.all([
       client.fetchTimeline(range), client.fetchCarbs(range), client.fetchModelView(iso)]);
-    if (!newest()) return;
-    answers.day.days[iso] = { timeline, carbs, model_view: modelViewMarks(modelView) };
-  });
+    return { timeline, carbs, model_view: modelViewMarks(modelView) };
+  }, (drawn) => { answers.day.days[iso] = drawn; });
 
   /** The Overview's selected window: the one `readWindow` last read. */
   let shownWindow = FIRST_WINDOW;
@@ -584,7 +590,7 @@ export function createLive({ client, glossary, memory = null,
           const keys = drawnKeys(tab).filter((key) => behindReads.has(key));
           // A tab's own composed read (the Queue's, Changes') is composed again from them.
           forget(...keys, tab);
-          await Promise.all([TABS[tab].read(), ...keys.map((key) => once(key, runs.get(key)))])
+          await Promise.all([TABS[tab].read(), ...keys.map((key) => once(key, ...runs.get(key)))])
             .then(() => { if (drawable(tab)) remember(tab); }, () => undefined);
         }
       })().finally(() => catchingUp.delete(tab)));
@@ -729,12 +735,17 @@ export function createLive({ client, glossary, memory = null,
   }
   // The case file of each Pattern a Restore puts back in the Queue, while it is read (ADR 629).
   const reading = new Map();
-  /** Read a restored Pattern's case file beside its write, unless the Queue already holds it. */
+  /** Read a restored Pattern's case file beside its write, unless the Queue already holds it. It is merged into
+   *  the Queue only while no Queue read has begun since it did: a read begun since holds its own case files, of
+   *  its own preparation, and this one is dropped (#702). */
   function readCaseFile(subject) {
     const key = subject.replace(/^pattern:/, '');
     if (reading.has(subject) || answers.queue.wearer.cases?.[key]) return;
-    reading.set(subject, cases([subject], (earlier) => { if (earlier) behindReads.add('queue'); })
-      .then((files) => {
+    const since = begun.get('queue');
+    reading.set(subject, cases([subject])
+      .then(({ files, earlier }) => {
+        if (begun.get('queue') !== since) return;
+        if (earlier) behindReads.add('queue');
         answers.queue.wearer.cases = { ...answers.queue.wearer.cases, ...files };
         remember();
       }, () => undefined)

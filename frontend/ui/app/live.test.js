@@ -2367,3 +2367,297 @@ for (const kind of ['Log carbs', 'a grams edit']) {
     }
   });
 }
+
+// A superseded read is no answer (#702 review 2): it hands its callers the newest read of its key, so a tab whose
+// first read was superseded resolves only once the read made since has drawn, never with nothing drawn, and only
+// the newest read's answer is remembered. An older read's failure after a newer success leaves the tab current.
+/** Each call of `fetch` is answered as it is made and held until its own release, `releases[i]()`, or its own
+ *  failure, `fails[i]()`. */
+function holdEach(client, fetch) {
+  const read = client[fetch];
+  const releases = [];
+  const fails = [];
+  client[fetch] = (...args) => {
+    const answer = read(...args);
+    return new Promise((resolve, reject) => {
+      releases.push(() => resolve(answer));
+      fails.push(() => reject(new Error('offline')));
+    });
+  };
+  return { releases, fails };
+}
+/** A memory that keeps every save, as the app saves it. */
+function savesMemory() {
+  const saves = [];
+  return { saves, memory: { load: () => null, save: (state) => saves.push(JSON.parse(JSON.stringify(state))) } };
+}
+
+test('a first Queue read a Day write superseded resolves only once the Queue read since has drawn, and is never remembered (#702)', async () => {
+  const fake = fakeClient();
+  const held = holdEach(fake.client, 'fetchDiagnoseFindings');
+  const { saves, memory } = savesMemory();
+  const live = createLive({ client: fake.client, glossary: [], memory });
+  let settled = false;
+  const first = live.readTab('queue').then(() => { settled = true; });
+  await landed();
+  await DAY_WRITES['false-low'](live);
+  const second = live.readTab('queue');
+  await landed();
+  held.releases[0]();
+  await landed();
+  assert.equal(settled, false, 'the superseded read does not resolve the tab');
+  assert.equal(live.answers.queue.wearer.guidance.candidates.length, 0, 'and draws nothing');
+  held.releases[1]();
+  await Promise.all([first, second]);
+  assert.equal(live.answers.queue.wearer.guidance.candidates.length, 20, 'it resolves once the read since has drawn');
+  assert.equal(live.stale('queue'), false);
+  assert.ok(saves.filter((s) => s.tabs.includes('queue')).every((s) => s.answers.queue.wearer.guidance.candidates.length === 20),
+    'no save holds the Queue as landed without its answer');
+});
+
+test('a first Overview read a Day write superseded resolves only once the read since has drawn (#702)', async () => {
+  const fake = fakeClient();
+  const read = fake.client.fetchLowEvents;
+  let rev = 1;
+  fake.client.fetchLowEvents = (...args) => read(...args).then((answer) => ({ ...answer, lows: rev }));
+  fake.client.answerPrompt = () => { rev = 2; return Promise.resolve({ carb_entry_id: null }); };
+  const held = holdEach(fake.client, 'fetchLowEvents');
+  const live = createLive({ client: fake.client, glossary: [] });
+  let settled = false;
+  const first = live.readTab('overview').then(() => { settled = true; });
+  await landed();
+  await DAY_WRITES['false-low'](live);
+  const second = live.readTab('overview');
+  await landed();
+  held.releases[0]();
+  await landed();
+  assert.equal(settled, false, 'the superseded read does not resolve the Overview');
+  assert.equal(live.answers.overview.wearer.low_events['14'], undefined, 'and draws nothing');
+  held.releases.slice(1).forEach((release) => release());
+  await Promise.all([first, second]);
+  assert.equal(live.answers.overview.wearer.low_events['14'].lows, 2, 'it resolves once the read since has drawn');
+  assert.equal(live.stale('overview'), false);
+});
+
+test('a month read a Prompt answer superseded resolves only once the month read since has drawn (#702)', async () => {
+  const fake = fakeClient();
+  let rev = 1;
+  fake.client.fetchDayNavigator = (month) => Promise.resolve({ month: month ?? '2026-01', days: [], rev });
+  fake.client.answerPrompt = () => { rev = 2; return Promise.resolve({ carb_entry_id: null }); };
+  const live = createLive({ client: fake.client, glossary: [] });
+  await live.readTab('day');
+  const held = holdEach(fake.client, 'fetchDayNavigator');
+  let settled = false;
+  const first = live.readMonth('2025-12').then(() => { settled = true; });
+  await landed();
+  const answering = live.dayWrites.answer(ANSWERED, 'false-low');
+  await landed();
+  held.releases[0]();
+  await landed();
+  assert.equal(settled, false, 'the superseded month read does not resolve');
+  assert.equal(live.answers.day.months['2025-12'], undefined, 'and draws nothing');
+  // The month read since reads its navigator first, then its month.
+  for (let i = 0; i < 3; i += 1) {
+    held.releases.slice(1).forEach((release) => release());
+    await landed();
+  }
+  await Promise.all([first, answering]);
+  assert.equal(live.answers.day.months['2025-12'].rev, 2, 'it resolves once the month read since has drawn');
+});
+
+test('an older Overview read that fails after the read since has drawn leaves the Overview current (#702)', async () => {
+  const fake = fakeClient();
+  const held = holdEach(fake.client, 'fetchLowEvents');
+  const live = createLive({ client: fake.client, glossary: [] });
+  const first = live.readTab('overview');
+  await landed();
+  await DAY_WRITES['false-low'](live);
+  const second = live.readTab('overview');
+  await landed();
+  held.releases.slice(1).forEach((release) => release());
+  await second;
+  assert.equal(live.stale('overview'), false, 'the read since drew');
+  held.fails[0]();
+  await first;
+  await landed();
+  assert.equal(live.stale('overview'), false, 'the older read\'s failure is no failure of the Overview');
+  assert.ok(live.answers.overview.wearer.low_events['14']);
+});
+
+// The behind mark is the newest read's (#566, #702): a newer read served the labelled predecessor marks its tab, and
+// an older read landing after it with a current answer leaves the mark.
+test('an older current Low events read landing after a newer labelled one leaves the Overview stale (#702)', async () => {
+  const fake = fakeClient();
+  let rev = 1;
+  fake.client.fetchLowEvents = () => Promise.resolve(rev === 1 ? { window: null, lows: 1 }
+    : { window: null, lows: 2, input_data_age: BEFORE_SYNC });
+  fake.client.answerPrompt = () => { rev = 2; return Promise.resolve({ carb_entry_id: null }); };
+  const release = slowFirst(fake.client, 'fetchLowEvents');
+  const live = createLive({ client: fake.client, glossary: [] });
+  const old = live.readTab('overview').catch(() => undefined);
+  await landed();
+  await DAY_WRITES['false-low'](live);
+  await live.readTab('overview');
+  await landed();
+  assert.equal(live.stale('overview'), true, 'the newest read is behind');
+  release();
+  await old;
+  await landed();
+  assert.equal(live.answers.overview.wearer.low_events['14'].lows, 2);
+  assert.equal(live.stale('overview'), true, 'still marked behind');
+});
+
+test('an older current guidance read landing after a newer labelled one leaves the Queue stale (#702)', async () => {
+  const engine = movingEngine();
+  const guidance = engine.client.fetchGuidance;
+  engine.client.fetchGuidance = (...args) => guidance(...args).then((answer) => (answer.analysis_generation === 'gB'
+    ? { ...answer, input_data_age: BEFORE_SYNC } : answer));
+  engine.client.answerPrompt = () => { engine.move(); return Promise.resolve({ carb_entry_id: null }); };
+  const release = slowFirst(engine.client, 'fetchGuidance');
+  const live = createLive({ client: engine.client, glossary: [] });
+  const old = live.readTab('queue').catch(() => undefined);
+  await landed();
+  await live.dayWrites.answer(ANSWERED, 'false-low');
+  await live.readTab('queue');
+  await landed();
+  assert.equal(live.stale('queue'), true, 'the newest read is behind');
+  release();
+  await old;
+  await landed();
+  assert.equal(live.stale('queue'), true, 'still marked behind');
+  assert.equal(drawnFrom(live).card, 'tB');
+});
+
+test('a Queue whose last ranked Pattern is snoozed is no longer marked by an earlier case file (#702)', async () => {
+  const fake = fakeClient();
+  const candidates = history().candidates.map((c, i) => ({ ...c, preference: { set_aside: i !== 0 } }));
+  fake.client.fetchGuidance = () => Promise.resolve({ analysis_generation: 'g1', candidates });
+  const caseFile = fake.client.fetchDiagnoseFindingCase;
+  fake.client.fetchDiagnoseFindingCase = (...args) => caseFile(...args)
+    .then((answer) => ({ ...answer, input_data_age: BEFORE_SYNC }));
+  fake.client.setGuidancePreference = () => { candidates[0].preference = { set_aside: true }; return Promise.resolve({}); };
+  const live = createLive({ client: fake.client, glossary: [], pause: () => new Promise(() => {}) });
+  await live.readTab('queue');
+  assert.equal(live.stale('queue'), true, 'its one ranked Pattern\'s case file is an earlier answer');
+  await live.queueWrites.snooze('pattern:p0', 't');
+  assert.equal(live.stale('queue'), false, 'with no case file read, nothing marks it');
+});
+
+test('a Restore\'s case file landing after the Queue read since leaves that read\'s case file (#702)', async () => {
+  const fake = fakeClient();
+  const candidates = history().candidates;
+  fake.client.fetchGuidance = () => Promise.resolve({ analysis_generation: 'g1', candidates });
+  // Each case file is marked by the order it was read in.
+  let read = 0;
+  const caseFile = fake.client.fetchDiagnoseFindingCase;
+  fake.client.fetchDiagnoseFindingCase = (...args) => {
+    read += 1;
+    const n = read;
+    return caseFile(...args).then((answer) => ({ ...answer, traces: { ...answer.traces, window_min: [n, 240] } }));
+  };
+  fake.client.restoreGuidancePreference = () => { candidates[5].preference = { set_aside: false }; return Promise.resolve({}); };
+  const live = createLive({ client: fake.client, glossary: [] });
+  await live.readTab('queue');
+  const held = holdEach(fake.client, 'fetchDiagnoseFindingCase');
+  const restores = read + 1;
+  const restoring = live.queueWrites.restore('pattern:p5');
+  for (let i = 0; i < 5; i += 1) {
+    await landed();
+    held.releases.slice(1).forEach((release) => release());
+  }
+  await restoring;
+  const since = live.answers.queue.wearer.cases.p5.traces.window_min;
+  assert.notEqual(since[0], restores, 'the Queue read since the Restore holds its own case file');
+  held.releases[0]();
+  await landed();
+  await landed();
+  assert.deepEqual(live.answers.queue.wearer.cases.p5.traces.window_min, since, 'the earlier case file is dropped');
+});
+
+test('a Queue read in flight when Changes reads the roster again draws the roster read since (#702)', async () => {
+  const fake = fakeClient();
+  let revision = 7;
+  const roster = fake.client.fetchVerifyTrials;
+  fake.client.fetchVerifyTrials = async (opts) => {
+    const at = revision;
+    const served = await roster(opts);
+    return opts?.selected ? served : { ...served, input_revision: at };
+  };
+  const release = slowFirst(fake.client, 'fetchVerifyTrials');
+  const live = createLive({ client: fake.client, glossary: [] });
+  const reading = live.readTab('queue');
+  await landed();
+  revision = 8;
+  await live.retryTab('changes');
+  release();
+  await reading;
+  assert.equal(live.answers.queue.wearer.trials.input_revision, 8, 'the newest roster');
+  assert.equal(live.answers.changes.wearer.input_revision, 8);
+});
+
+test('a status read a Retry superseded changes nothing when it lands (#702)', async () => {
+  const fake = fakeClient();
+  let signedIn = true;
+  fake.client.fetchStatus = () => Promise.resolve({ ...NO_STATUS_SERVED, signed_in: signedIn });
+  const release = slowFirst(fake.client, 'fetchStatus');
+  const live = createLive({ client: fake.client, glossary: [] });
+  const first = live.readTab('queue');
+  await landed();
+  signedIn = false;
+  await live.retryTab('queue');
+  assert.equal(live.answers.status.ok.signed_in, false, 'the Retry\'s status');
+  release();
+  await first;
+  await landed();
+  assert.equal(live.answers.status.ok.signed_in, false, 'the earlier status lands behind it');
+});
+const NO_STATUS_SERVED = { last_attempt_at: null, last_success_at: null, last_error: null };
+
+test('a Queue read whose roster landed before Changes read it again draws the roster read since (#702)', async () => {
+  const fake = fakeClient();
+  let revision = 7;
+  const roster = fake.client.fetchVerifyTrials;
+  fake.client.fetchVerifyTrials = async (opts) => {
+    const at = revision;
+    const served = await roster(opts);
+    return opts?.selected ? served : { ...served, input_revision: at };
+  };
+  const held = holdEach(fake.client, 'fetchDiagnoseFindingCasePreparation');
+  const live = createLive({ client: fake.client, glossary: [] });
+  const reading = live.readTab('queue');
+  await landed();
+  assert.equal(held.releases.length, 1, 'the Queue\'s parts landed, its case files are being read');
+  revision = 8;
+  await live.retryTab('changes');
+  for (let i = 0; i < 3; i += 1) {
+    held.releases.forEach((release) => release());
+    await landed();
+  }
+  await reading;
+  assert.equal(live.answers.queue.wearer.trials.input_revision, 8, 'the newest roster');
+});
+
+test('a Changes read whose roster landed before the Queue read it again draws the roster read since (#702)', async () => {
+  const fake = fakeClient();
+  let revision = 7;
+  const roster = fake.client.fetchVerifyTrials;
+  const details = [];
+  fake.client.fetchVerifyTrials = async (opts) => {
+    const at = revision;
+    const served = await roster(opts);
+    if (!opts?.selected) return { ...served, input_revision: at };
+    return new Promise((resolve) => details.push(() => resolve(served)));
+  };
+  const live = createLive({ client: fake.client, glossary: [] });
+  const reading = live.readTab('changes');
+  await landed();
+  assert.equal(details.length, 1, 'Changes\' roster landed, its active change is being read');
+  revision = 8;
+  const retrying = live.retryTab('queue');
+  for (let i = 0; i < 3; i += 1) {
+    details.forEach((release) => release());
+    await landed();
+  }
+  await Promise.all([reading, retrying]);
+  assert.equal(live.answers.changes.wearer.input_revision, 8, 'the newest roster');
+});

@@ -944,6 +944,24 @@ for (const [path, before] of [
   });
 }
 
+for (const [failing, name] of [['guidance', 'fetchGuidance'], ['analysis', 'fetchAnalysis']]) {
+  test(`a failed read of the Queue's ${failing} forgets its pair, so the next read draws one revision (#702)`, async () => {
+    const engine = movingEngine();
+    const read = engine.client[name];
+    let failed = false;
+    engine.client[name] = (...args) => {
+      if (failed) return read(...args);
+      failed = true;
+      return Promise.reject(new Error('offline'));
+    };
+    const live = createLive({ client: engine.client, glossary: [], pause: () => Promise.resolve() });
+    await live.readTab('queue').catch(() => undefined);
+    engine.move();
+    await live.readTab('queue');
+    assert.deepEqual(drawnFrom(live), { card: 'tB', analysis: 'tB', nights: 10 });
+  });
+}
+
 test('a catch-up that reads the Queue\'s guidance again reads its analysis with it (#702)', async () => {
   const engine = movingEngine({ behind: true });
   const live = createLive({ client: engine.client, glossary: [], pause: () => Promise.resolve() });

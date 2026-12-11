@@ -208,13 +208,13 @@ export function createLive({ client, glossary, memory = null,
     if (!reads.has(key)) {
       const n = (begun.get(key) ?? 0) + 1;
       begun.set(key, n);
-      reads.set(key, run(() => begun.get(key) === n).catch((error) => { reads.delete(key); throw error; }));
+      reads.set(key, run(() => begun.get(key) === n).catch((error) => { forget(key); throw error; }));
     }
     return reads.get(key);
   };
   /** The Queue's analysis is the one its guidance is built from, so whatever forgets either forgets both: a
-   *  Queue write, a catch-up and a Retry read them again together, and a Setting card never prints one
-   *  revision's suggestion beside another's number, nights and dots (ADR 702 rule 5). */
+   *  Queue write, a catch-up, a Retry and a failed read read them again together, and a Setting card never
+   *  prints one revision's suggestion beside another's number, nights and dots (ADR 702 rule 5). */
   const TOGETHER = { guidance: 'analyze-pooled', 'analyze-pooled': 'guidance' };
   const forget = (...keys) => keys.flatMap((key) => [key, TOGETHER[key] ?? []].flat())
     .forEach((key) => reads.delete(key));

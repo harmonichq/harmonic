@@ -51,18 +51,25 @@ import { queued } from '../queue-order.js';
 /** The account rows never print the address (lock, Settings: "never show a real email"). */
 const MASK = '••••••••';
 const WINDOWS = ['14', '30', '90'];
+/** The Queue's and Changes' reads a Day write changes, which it forgets so each tab reads them again when next
+ *  shown, drawing what it had until then (#702). The findings, the guidance with its pooled analysis (ADR 702
+ *  rule 5) and the Focus list's pinnable Patterns read the analysis; the Trial roster's comparisons read the
+ *  meals and the Carb log; `queue` and `changes` are the two tabs' composed reads. Changes' answer is forgotten,
+ *  not dropped as after a Queue write (ADR 610). A Queue write names the card it was pressed on by the state
+ *  token the screen drew it with, so a Done on a card drawn before the Day write is refused if that write moved
+ *  its suggestion, and never records another (ADR 702). */
+const DAY_FOLLOW_UP = ['queue', 'findings', 'guidance', 'analyze-pooled', 'focus', 'changes', 'trials'];
 /** The Overview's reads a Day write changes, which it forgets so the Overview reads them again when next shown
  *  (#692). Both kinds change the analysis, which drops false lows by the Prompt answers and reads the Carb log,
  *  the 30 d basal estimate among it, and the basal estimates. A Prompt answer also changes the reads that drop
  *  false lows or count the answers: the low events, the profiles, Meal size and the outcomes. A carb write
- *  changes those that count the Carb log: the low events and the insulin (its Average daily carbs).
- *  The Queue's reads rest on the analysis too, its own pooled one (ADR 702 rule 5), but are not forgotten here:
- *  its Setting writes send the guidance they read, so one read afresh while the Queue still draws its earlier
- *  card would record a suggestion other than the one drawn; kept, the engine refuses such a write as stale
- *  (design.md, #692). Its pooled analysis is kept with that guidance, so the card prints one revision. */
+ *  changes those that count the Carb log: the low events and the insulin (its Average daily carbs). Each
+ *  also changes the Queue's and Changes' (DAY_FOLLOW_UP). */
 const ANSWER_CHANGES = ['analyze', 'outcomes',
-  ...WINDOWS.flatMap((w) => [`low-events ${w}`, `time-of-day ${w}`, `meal-size ${w}`, `basal ${w}`])];
-const CARB_CHANGES = ['analyze', ...WINDOWS.flatMap((w) => [`low-events ${w}`, `insulin ${w}`, `basal ${w}`])];
+  ...WINDOWS.flatMap((w) => [`low-events ${w}`, `time-of-day ${w}`, `meal-size ${w}`, `basal ${w}`]),
+  ...DAY_FOLLOW_UP];
+const CARB_CHANGES = ['analyze', ...WINDOWS.flatMap((w) => [`low-events ${w}`, `insulin ${w}`, `basal ${w}`]),
+  ...DAY_FOLLOW_UP];
 /** The pauses before each read again of an answer the engine served from before its last sync (#566); after
  *  the last, each pause doubles, up to the ceiling, which repeats until it is current (#651, ADR 653). */
 const CATCH_UP_MS = [1000, 2000, 4000, 8000, 15000, 30000];

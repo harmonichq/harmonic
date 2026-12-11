@@ -264,3 +264,27 @@ read lands, unlike after a Queue write (ADR 610). The comment at
 `live.js:54-61`, and the sentence in
 `openspec/changes/overview-low-events-card/specs/surfaces/spec.md` that a Day
 write does not refresh the Queue, are superseded.
+
+As built (piece 3):
+
+- The seven keys are one list, `DAY_FOLLOW_UP`, that both `ANSWER_CHANGES`
+  and `CARB_CHANGES` end with. The pooled-analysis key is `analyze-pooled`,
+  which `TOGETHER` already forgets with `guidance`. A refused Day write
+  forgets them too, as it forgets the Overview's.
+- The low events change was archived before this piece, so the superseded
+  sentence lives in `openspec/specs/surfaces/spec.md`, in "The Overview shows
+  the low events card for its window". This change's surfaces delta MODIFIES
+  that requirement (task 3.4).
+- On a committed store, a Carb log write and a Prompt answer other than False
+  low move nothing the Queue serves. The analysis observes an entry or an
+  answer only once recorded by its last reading (#467,
+  `eligible_carb_entries`), and every committed store's readings end before
+  the day the write is made. False low is the retroactive exception: it
+  removes the excursion's readings on every read. So the contract test's real
+  proof is a False low on the showcase's over-treated low, which takes away
+  the one rebound Highs after treating lows counts, and the engine stops
+  admitting it. A live install is no different: the analysis's endpoint is
+  its last reading (`analyze` is passed no `now`), so a Carb log entry or a
+  Yes, No or Not sure answer made today is observed once the next sync lands
+  a later reading. Until then the Queue reads again and draws the same
+  suggestion; a False low moves it at once.

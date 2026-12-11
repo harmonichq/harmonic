@@ -918,7 +918,7 @@ function movingEngine({ behind = false } = {}) {
     const value = rev === 'A' ? 1.1 : 1.2;
     return Promise.resolve({ basal: settingSlots(value).map((s) => ({ ...s, days: rev === 'A' ? 9 : 10 })), ic_blocks: [] });
   };
-  return { client: fake.client, move: () => { rev = 'B'; } };
+  return { client: fake.client, fake, move: () => { rev = 'B'; }, token: () => `t${rev}` };
 }
 /** The revision of the card the Queue draws, and of the analysis it prints its number from. */
 const drawnFrom = (live) => {
@@ -2063,31 +2063,122 @@ test('a refused Day write forgets the same Overview reads as a saved one (#692)'
   }
 });
 
-// A Queue Setting write sends the guidance it reads, and the engine records its own current suggestion for the
-// subject. So a Day write leaves the Queue's guidance as read: a Done pressed while the Queue draws its card
-// from before the write names that card's guidance, which the engine refuses as stale, never recording a
-// suggestion other than the one drawn (#692, review A1).
-test('a Done after a Day write is sent on the guidance the drawn card came from (#692)', async () => {
+// A Day write changes what the Queue and Changes read (#702, piece 3): the findings, the guidance and its pooled
+// analysis, and the Focus list's pinnable Patterns read the analysis, and the Trial roster's comparisons the meals
+// and the Carb log. So it forgets them, saved or refused, as it forgets the Overview's, and each tab reads them
+// when next shown, drawing what it had until then. The write reads none of them itself.
+const queueReads = (fake) => ({ guidance: fake.count('guidance'), findings: fake.count('findings'),
+  focus: fake.count('focus'), pooled: fake.count('analyze', (c) => c.args[1]?.pool === true),
+  roster: fake.count('trials', (c) => !detail(c)) });
+for (const refused of [false, true]) {
   for (const [kind, write] of Object.entries(DAY_WRITES)) {
-    let generation = 1;
-    const fake = fakeClient();
-    fake.client.fetchGuidance = (...args) => {
-      fake.calls.push({ name: 'guidance', args });
-      return Promise.resolve({ analysis_generation: `g${generation}`, input_revision: generation,
-        candidates: history().candidates });
-    };
-    const written = (run) => (...args) => { generation = 2; return run(...args); };
-    Object.assign(fake.client, { answerPrompt: written(fake.client.answerPrompt),
-      createCarb: written(fake.client.createCarb), updateCarb: written(fake.client.updateCarb) });
+    test(`after ${refused ? 'a refused ' : ''}${kind} the Queue and Changes read again when next shown, each drawn as it was until its read lands (#702)`, async () => {
+      const fake = fakeClient();
+      if (refused) {
+        const no = () => Promise.reject(refusal(409));
+        Object.assign(fake.client, { answerPrompt: no, createCarb: no, updateCarb: no });
+      }
+      const live = createLive({ client: fake.client, glossary: [] });
+      await live.readTab('queue');
+      await live.readTab('changes');
+      const drawn = { queue: live.answers.queue.wearer, changes: live.answers.changes.wearer };
+      const before = queueReads(fake);
+      await write(live).catch(() => undefined);
+      assert.deepEqual(queueReads(fake), before, 'the write reads none of them itself');
+      assert.equal(live.answers.queue.wearer, drawn.queue, 'the Queue draws as it was');
+      assert.equal(live.answers.changes.wearer, drawn.changes, 'Changes draws as it was');
+      const showing = live.readTab('changes');
+      assert.equal(live.answers.changes.wearer, drawn.changes, 'Changes keeps drawing it until its read lands');
+      await showing;
+      assert.notEqual(live.answers.changes.wearer, drawn.changes, 'then draws its new answer');
+      await live.readTab('queue');
+      assert.notEqual(live.answers.queue.wearer, drawn.queue, 'the Queue is composed again');
+      const again = { guidance: 1, findings: 1, focus: 1, pooled: 1, roster: 1 };
+      const counted = (now) => Object.fromEntries(Object.entries(now).map(([name, n]) => [name, n - before[name]]));
+      assert.deepEqual(counted(queueReads(fake)), again, 'each read once more, the roster shared by both tabs');
+      await live.readTab('queue');
+      await live.readTab('changes');
+      assert.deepEqual(counted(queueReads(fake)), again, 'and not again');
+    });
+  }
+}
+
+// The Queue a Day write moved the engine under (#702, ADR 702). A Done pressed before the Queue reads again names
+// the card it was pressed on by its state token, beside a fresh read's generation, so the engine refuses it when
+// the write moved that card's suggestion, and never records one other than the one drawn. Shown again, the Queue
+// reads afresh and draws its card and analysis from one revision, the earlier one until the whole read lands.
+test('a Done after a Day write names the drawn card\'s token, and the Queue reads again when next shown (#692, #702)', async () => {
+  for (const [kind, write] of Object.entries(DAY_WRITES)) {
+    const engine = movingEngine();
+    const moved = (run) => (...args) => { engine.move(); return run(...args); };
+    Object.assign(engine.client, { answerPrompt: moved(engine.client.answerPrompt),
+      createCarb: moved(engine.client.createCarb), updateCarb: moved(engine.client.updateCarb) });
     const sent = [];
-    fake.client.recordDone = (body) => { sent.push(body); return Promise.resolve({}); };
-    const live = createLive({ client: fake.client, glossary: [] });
+    const plans = [];
+    engine.client.recordDone = (body) => {
+      sent.push(body);
+      if (body.state_token !== engine.token()) return Promise.reject(refusal(412));
+      plans.push(body);
+      return Promise.resolve({});
+    };
+    const live = createLive({ client: engine.client, glossary: [] });
     await live.readTab('queue');
     await write(live);
-    await live.queueWrites.done('pattern:p0', 't').catch(() => undefined);
-    assert.equal(sent[0].analysis_generation, 'g1', `${kind}: the drawn card's guidance`);
+    assert.deepEqual(drawnFrom(live), { card: 'tA', analysis: 'tA', nights: 9 }, `${kind}: drawn as it was`);
+    await assert.rejects(live.queueWrites.done('setting:basal_rate', 'tA'), (error) => error.status === 412);
+    assert.equal(sent[0].state_token, 'tA', `${kind}: the drawn card's token, verbatim`);
+    assert.equal(sent[0].analysis_generation, 'gB', `${kind}: beside a fresh read's generation`);
+    assert.deepEqual(plans, [], `${kind}: refused, so nothing is recorded`);
+    assert.deepEqual(drawnFrom(live), { card: 'tB', analysis: 'tB', nights: 10 }, `${kind}: the current card`);
+
+    const shown = movingEngine();
+    Object.assign(shown.client, { answerPrompt: (...args) => { shown.move(); return Promise.resolve({ carb_entry_id: null }); },
+      createCarb: () => { shown.move(); return Promise.resolve({}); },
+      updateCarb: () => { shown.move(); return Promise.resolve({}); } });
+    const findings = shown.client.fetchDiagnoseFindings;
+    let release;
+    const other = createLive({ client: shown.client, glossary: [] });
+    await other.readTab('queue');
+    await write(other);
+    shown.client.fetchDiagnoseFindings = (...args) => new Promise((resolve) => { release = () => resolve(findings(...args)); });
+    const reading = other.readTab('queue');
+    await landed();
+    assert.equal(shown.fake.count('guidance'), 2, `${kind}: shown again, the Queue reads its guidance again`);
+    assert.deepEqual(drawnFrom(other), { card: 'tA', analysis: 'tA', nights: 9 },
+      `${kind}: one revision while its findings read is in flight`);
+    release();
+    await reading;
+    assert.deepEqual(drawnFrom(other), { card: 'tB', analysis: 'tB', nights: 10 }, `${kind}: then the current one`);
   }
 });
+
+// Stale beats falsely current (#652): a read that fails after a Day write keeps the tab's last coherent answer,
+// marked, and its Retry reads it; a refused Queue write held meanwhile keeps its bar.
+for (const [tab, failing] of [['queue', 'fetchDiagnoseFindings'], ['changes', 'fetchVerifyTrials']]) {
+  test(`a ${tab === 'queue' ? 'Queue' : 'Changes'} read that fails after a Day write keeps it drawn as it was, marked, and its Retry reads it (#702)`, async () => {
+    const fake = fakeClient();
+    fake.client.setGuidancePreference = () => Promise.reject(refusal(409));
+    const live = createLive({ client: fake.client, glossary: [] });
+    await live.readTab('queue');
+    await live.queueWrites.snooze('pattern:p0', 't0').catch(() => undefined);
+    await live.readTab('changes');
+    const held = live.queueWrites.held().refused;
+    assert.equal(held.length, 1, 'a refused Snooze is held: "Not saved" with Retry');
+    const drawn = live.answers[tab].wearer;
+    await live.dayWrites.answer(ANSWERED, 'no');
+    const read = fake.client[failing];
+    fake.client[failing] = () => Promise.reject(new Error('offline'));
+    await assert.rejects(live.readTab(tab));
+    assert.equal(live.answers[tab].wearer, drawn, 'the last coherent answer stays drawn');
+    assert.equal(live.stale(tab), true, 'marked stale');
+    assert.deepEqual(live.queueWrites.held().refused, held, 'the held write keeps its bar');
+    fake.client[failing] = read;
+    await live.retryTab(tab);
+    assert.equal(live.stale(tab), false, 'Retry read it');
+    assert.notEqual(live.answers[tab].wearer, drawn);
+    assert.deepEqual(live.queueWrites.held().refused, held, 'and the held write still keeps its bar');
+  });
+}
 
 // The Day tab's navigator and the months it stepped to count Lows without the false lows the Prompt answers
 // mark (#697), so a Prompt answer reads them again with the Prompts, Day being on screen; the navigator reads

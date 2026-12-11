@@ -1,6 +1,6 @@
 ## 0. Before
 
-- [ ] 0.1 Wait for #701 to merge. Branch each piece off a freshly fetched `origin/main` that holds it (the test "a Done after a Day write is sent on the guidance the drawn card came from", and `ANSWER_CHANGES` / `CARB_CHANGES` in `frontend/ui/app/live.js`), bring this plan's commit across from `702-plan`, and record the base SHA. Pieces ship in the order 1, 2, 3. Piece 2 needs piece 1's token on the candidate it prints from, and piece 3 needs piece 1's refusal
+- [x] 0.1 Wait for #701 to merge. Branch each piece off a freshly fetched `origin/main` that holds it (the test "a Done after a Day write is sent on the guidance the drawn card came from", and `ANSWER_CHANGES` / `CARB_CHANGES` in `frontend/ui/app/live.js`), bring this plan's commit across from `702-plan`, and record the base SHA. Pieces ship in the order 1, 2, 3. Piece 2 needs piece 1's token on the candidate it prints from, and piece 3 needs piece 1's refusal. As built: #701 merged as dd2c0dfc, piece 1 as 1be823ab (#704); piece 3 is built on piece 2's branch at 0ca3c2df (#705), ahead of its squash merge
 
 ## 1. Piece 1: the engine compares the drawn suggestion (ADR 702 rules 1-4, 6)
 
@@ -49,13 +49,13 @@
 - [x] 1.16 `QueueScreen.stories.tsx`: the `LiveQueue` fakes accept the token. One play: a Done refused 412 holds "Not saved" with Retry, the card is back in the Queue, and a Retry clears the bar with nothing saved. `npm run build-storybook`, then `UI_STORY=screens-queue node scripts/ui-stories.mjs check` and `UI_STORY=app-reads` green
 - [x] 1.17 `frontend/ui/app/live.contract.test.mjs`, against the real engine. The Queue model exposes each item's token, and the test passes it on Done (the showcase and `c3-ic-trial`) and on a Focus (`pattern-meal-two-causes`'s cause, `behavioral-missed-meal`'s habit), and asserts the engine records each. Also one Done with another card's token, asserting 412 and no Plan
 - [x] 1.18 Regenerate `frontend/ui/__fixtures__/ui-fixtures.json` if it keeps whole candidates, then `uv run python scripts/gen_ui_fixtures.py --check`, `uv run python scripts/gen_qa_e2e_db.py --check`, and the focused QA tests for any serialized candidate literal
-- [ ] 1.19 Narrowed verify:
+- [x] 1.19 Narrowed verify:
   - `node --test frontend/ui/app/live.test.js frontend/data.test.js`;
   - `uv run python -m pytest tests/test_setting_done.py tests/test_guidance_api.py tests/test_durable_follow_up.py tests/test_read_beside_a_sync.py tests/test_api.py -q`;
   - `uv run python scripts/smoke_app.py --then node --test frontend/ui/app/live.contract.test.mjs`, then the same with `--case c3-ic-trial`, `--case pattern-meal-two-causes` and `--case behavioral-missed-meal`;
   - `npx --yes @fission-ai/openspec@1.14.0 validate --all --strict` and `python3 scripts/check_adr_numbers.py`.
 
-  Then the full pull-request gate once, on the pushed commit. Pull-request body in the app's terms, review depth Full
+  Then the full pull-request gate once, on the pushed commit. Pull-request body in the app's terms, review depth Full. Piece 1 merged as #704 with the full gate passed on its pushed commit (24 of 24, issue #702)
 
 ## 2. Piece 2: one card, one analysis (ADR 702 rule 5)
 
@@ -79,11 +79,11 @@
 
 ## 3. Piece 3: Day writes refresh the Queue and Changes
 
-- [ ] 3.1 Red first, `live.test.js`: after each of `DAY_WRITES` (`live.test.js:1729`), showing the Queue again reads `guidance`, `findings`, `focus` and the Queue's pooled analysis once more and recomposes the Queue; showing Changes again reads the roster once more. Neither is read by the write itself, and Changes keeps drawing its answer until its read lands
-- [ ] 3.2 Invert #701's "a Done after a Day write is sent on the guidance the drawn card came from". It becomes "a Done after a Day write names the drawn card's token, and the Queue reads again when next shown", asserting `state_token: 't1'` on the Done and the new read on show. `overviewReadsAfter`'s counts are unchanged
-- [ ] 3.3 `live.js`: `ANSWER_CHANGES` and `CARB_CHANGES` gain `queue`, `findings`, `guidance`, `focus`, the Queue's pooled-analysis key, `changes` and `trials`. The comment at `live.js:54-61` says why it is now safe (ADR 702). 3.1 and 3.2 green
-- [ ] 3.4 This change's surfaces delta supersedes `openspec/changes/overview-low-events-card/specs/surfaces/spec.md`'s sentence "A Day write SHALL NOT make the Queue send a Setting write on guidance other than the one its drawn card came from". If that change is archived first, this delta MODIFIES the archived requirement instead
-- [ ] 3.5 Narrowed verify: `node --test frontend/ui/app/live.test.js`, then the full gate once, on the pushed commit
+- [x] 3.1 Red first, `live.test.js`: after each of `DAY_WRITES` (`live.test.js:1729`), showing the Queue again reads `guidance`, `findings`, `focus` and the Queue's pooled analysis once more and recomposes the Queue; showing Changes again reads the roster once more. Neither is read by the write itself, and Changes keeps drawing its answer until its read lands. Saved and refused, the seven keys each read once more on show (`live.test.js`, "after … the Queue and Changes read again when next shown"); a failed read keeps the tab drawn, marked, with Retry, and a held refusal's bar
+- [x] 3.2 Invert #701's "a Done after a Day write is sent on the guidance the drawn card came from". It becomes "a Done after a Day write names the drawn card's token, and the Queue reads again when next shown", asserting `state_token: 't1'` on the Done and the new read on show. `overviewReadsAfter`'s counts are unchanged. As built on `movingEngine`, whose drawn token is `tA`: the Done sends `tA` beside the fresh read's `gB`, is refused, and records nothing
+- [x] 3.3 `live.js`: `ANSWER_CHANGES` and `CARB_CHANGES` gain `queue`, `findings`, `guidance`, `focus`, the Queue's pooled-analysis key, `changes` and `trials`. The comment at `live.js:54-61` says why it is now safe (ADR 702). 3.1 and 3.2 green. As one list, `DAY_FOLLOW_UP`, ending both
+- [x] 3.4 This change's surfaces delta supersedes `openspec/changes/overview-low-events-card/specs/surfaces/spec.md`'s sentence "A Day write SHALL NOT make the Queue send a Setting write on guidance other than the one its drawn card came from". If that change is archived first, this delta MODIFIES the archived requirement instead. Archived first: the delta MODIFIES "The Overview shows the low events card for its window"
+- [x] 3.5 Narrowed verify: `node --test frontend/ui/app/live.test.js`, then the full gate once, on the pushed commit
 
 ## 4. Close
 

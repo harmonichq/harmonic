@@ -7021,7 +7021,7 @@ QA_CASES += (
 
 
 # ADR 702 rule 5: a 03:00 basal rate reprogrammed inside the window, 0.60 to
-# 0.56 U/h on the lane's nineteenth night, with pre-edit nights that agree with
+# 0.56 on the lane's nineteenth night, with pre-edit nights that agree with
 # the twelve after it. The pooled analysis the guidance builds from folds the
 # eighteen pre-edit nights back in; the unpooled one counts the twelve after the
 # edit only, so the two serve different estimates and suggestions at 03:00.

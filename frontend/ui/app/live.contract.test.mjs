@@ -207,7 +207,7 @@ const EXPECTED = {
     done: { subject: 'setting:carb_ratio', waiting: { subject: 'setting:carb_ratio', title: 'I:C', block: { start: 0, end: 1440 },
       moves: [{ name: null, slot: null, before: 10, after: 9, units: 'g/U' }] } },
   },
-  // ADR 702 rule 5: a 03:00 basal rate reprogrammed inside the window, 0.60 to 0.56 U/h, its eighteen pre-edit
+  // ADR 702 rule 5: a 03:00 basal rate reprogrammed inside the window, 0.60 to 0.56, its eighteen pre-edit
   // nights agreeing with the twelve after it. The card prints the pooled analysis its suggestion is built from:
   // 30 nights and 0.46, the value its Done records. The unpooled analysis serves 12 nights and 0.47 there.
   'basal-lower-after-edit': {

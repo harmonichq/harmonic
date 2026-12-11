@@ -330,7 +330,7 @@ class IsfDoneTest(DoneCase):
 
 class EditedSlotTest(DoneCase):
     """ADR 702 rule 5: a 03:00 basal rate reprogrammed inside the window, 0.60 to
-    0.56 U/h, with eighteen pre-edit nights that agree with the twelve after it
+    0.56, with eighteen pre-edit nights that agree with the twelve after it
     (the case's recipe). The value is the recipe's, never read off the output."""
     CASE = "basal-lower-after-edit"
 

@@ -1,6 +1,6 @@
 ## 0. Before
 
-- [x] 0.1 Wait for #701 to merge. Branch each piece off a freshly fetched `origin/main` that holds it (the test "a Done after a Day write is sent on the guidance the drawn card came from", and `ANSWER_CHANGES` / `CARB_CHANGES` in `frontend/ui/app/live.js`), bring this plan's commit across from `702-plan`, and record the base SHA. Pieces ship in the order 1, 2, 3. Piece 2 needs piece 1's token on the candidate it prints from, and piece 3 needs piece 1's refusal. As built: #701 merged as dd2c0dfc, piece 1 as 1be823ab (#704); piece 3 is built on piece 2's branch at 0ca3c2df (#705), ahead of its squash merge
+- [x] 0.1 Wait for #701 to merge. Branch each piece off a freshly fetched `origin/main` that holds it (the test "a Done after a Day write is sent on the guidance the drawn card came from", and `ANSWER_CHANGES` / `CARB_CHANGES` in `frontend/ui/app/live.js`), bring this plan's commit across from `702-plan`, and record the base SHA. Pieces ship in the order 1, 2, 3. Piece 2 needs piece 1's token on the candidate it prints from, and piece 3 needs piece 1's refusal. As built: #701 merged as dd2c0dfc, piece 1 as 1be823ab (#704); piece 2 as 0f8a0d6a (#705); piece 3 was built on piece 2's branch at 0ca3c2df and merged with origin/main at 0f8a0d6a, a merge that changed no file
 
 ## 1. Piece 1: the engine compares the drawn suggestion (ADR 702 rules 1-4, 6)
 
@@ -83,7 +83,12 @@
 - [x] 3.2 Invert #701's "a Done after a Day write is sent on the guidance the drawn card came from". It becomes "a Done after a Day write names the drawn card's token, and the Queue reads again when next shown", asserting `state_token: 't1'` on the Done and the new read on show. `overviewReadsAfter`'s counts are unchanged. As built on `movingEngine`, whose drawn token is `tA`: the Done sends `tA` beside the fresh read's `gB`, is refused, and records nothing
 - [x] 3.3 `live.js`: `ANSWER_CHANGES` and `CARB_CHANGES` gain `queue`, `findings`, `guidance`, `focus`, the Queue's pooled-analysis key, `changes` and `trials`. The comment at `live.js:54-61` says why it is now safe (ADR 702). 3.1 and 3.2 green. As one list, `DAY_FOLLOW_UP`, ending both
 - [x] 3.4 This change's surfaces delta supersedes `openspec/changes/overview-low-events-card/specs/surfaces/spec.md`'s sentence "A Day write SHALL NOT make the Queue send a Setting write on guidance other than the one its drawn card came from". If that change is archived first, this delta MODIFIES the archived requirement instead. Archived first: the delta MODIFIES "The Overview shows the low events card for its window"
-- [x] 3.5 Narrowed verify: `node --test frontend/ui/app/live.test.js`, then the full gate once, on the pushed commit
+- [ ] 3.5 Narrowed verify: `node --test frontend/ui/app/live.test.js`, then the full gate once, on the pushed commit
+- [x] 3.6 Review round 1, red first in `live.test.js`:
+  - only the newest read of an answer draws it or marks it behind: the Queue's composed read and its parts, Changes, each Overview card's window and the outcomes, the navigator and each month, so a read begun before a Day write, a Queue write or a Retry lands behind the read made since;
+  - a Prompt answer also reads again a month still being read;
+  - a Carb log write reads the Prompts again, saved or refused;
+  - the showcase's browser smoke and contract test run one after the other, the smoke first, as two `node --test` runs (`ci.yml`, AGENTS.md): the contract test's Day write would otherwise recompute under the smoke
 
 ## 4. Close
 

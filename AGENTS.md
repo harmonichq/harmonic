@@ -51,7 +51,7 @@ node --test 'frontend/**/*.test.js'        # the dependency-free frontend tests
 npm run test:ui                            # the component library's Storybook suite
 uv run python scripts/smoke_app.py         # the server serves the built app and an API answer
 # the app job: the live adapter's contract tests and the one browser smoke test
-uv run python scripts/smoke_app.py --then node --test frontend/ui/app/live.contract.test.mjs frontend/app.browser.test.mjs
+uv run python scripts/smoke_app.py --then sh -c 'node --test frontend/app.browser.test.mjs && node --test frontend/ui/app/live.contract.test.mjs'
 uv run python scripts/smoke_app.py --case c3-trial --then node --test frontend/ui/app/live.contract.test.mjs
 uv run python scripts/smoke_app.py --case c3-ic-trial --then node --test frontend/ui/app/live.contract.test.mjs
 uv run python scripts/smoke_app.py --case pattern-correction-fold --then node --test frontend/ui/app/live.contract.test.mjs
@@ -133,8 +133,10 @@ generator emits instead of the showcase.
   they assert none. The Overview's Low events card is asserted on three: the
   showcase's rise against a previous window of none and its windows that draw
   no change, `c3-trial`'s no Lows, and `pattern-correction-fold`'s rise
-  against a previous count above zero (#692). A new screen-model fact is
-  asserted here.
+  against a previous count above zero (#692). The showcase ends with a Day
+  write: a False low through the adapter, after which a Snooze on the card
+  drawn before it is refused and the Queue draws the engine's new answer
+  (#702). A new screen-model fact is asserted here.
 - `frontend/app.browser.test.mjs` is the one browser smoke test: the built app
   opens each of its five tabs once at 1440×900, and each draws its primary
   content with no skeleton and no Unavailable. Its context sends
@@ -144,7 +146,11 @@ generator emits instead of the showcase.
   rail's last item and a pane's end can still be brought on screen (ADR 682). It is not where behaviour is tested; the
   Storybook suite and the contract tests are.
 
-Both run in CI's `app` job, hand-listed. They fail closed without a serve, and
+Both run in CI's `app` job, hand-listed. On the showcase they run one after
+the other, the browser smoke first, as two `node --test` runs: the contract
+test's Day write starts a recompute that would draw a tab stale under the
+smoke, and one `node --test` runs its files side by side, in its own order.
+They fail closed without a serve, and
 the browser smoke fails closed without a driver. Their files are deliberately
 outside the fast gate's `*.test.js` glob, because they need a server.
 

@@ -190,3 +190,35 @@ with Retry.
 - **WHEN** the person opens the Queue and its read fails
 - **THEN** the Queue draws its cards as they were, marked stale with Retry
 - **AND** a refused Queue write held before keeps "Not saved" with Retry
+
+### Requirement: Only the newest read of an answer draws it
+
+Only the newest read begun of each answer the app draws SHALL draw what it
+serves, or mark its tab as drawn from an earlier answer: the Queue's composed
+read and each read it is composed from, Changes' roster and its active change,
+each Overview card's window and the outcomes, the Day navigator and each month.
+An older read landing after it SHALL change nothing, so a read begun before a
+Day write, a Queue write, a catch-up or a Retry never draws its answer as
+current after the read made since. A Prompt answer SHALL read again every month
+being read as it is made, as well as every month read.
+
+#### Scenario: A Queue read begun before a Prompt answer lands last
+
+- **GIVEN** the Queue is being read, its findings slow to answer
+- **WHEN** the person answers a Prompt on the Day tab, opens the Queue and its
+  new read lands, and then the earlier read lands
+- **THEN** the Queue still draws the cards the new read served, not marked
+  stale
+
+### Requirement: A Carb log write reads the Prompts again
+
+A Carb log write on the Day tab, saved or refused, SHALL read the Prompts again
+as it resolves, because a Carb log entry near a pending Prompt covers it and
+the engine stops asking it, so the Day badge and Day's lists move then.
+
+#### Scenario: Logging carbs near a pending Prompt
+
+- **GIVEN** a pending Prompt on the Day tab
+- **WHEN** the person logs carbs near it
+- **THEN** the app reads the Prompts again as the write resolves, and the Day
+  badge and the Prompt's count are the served ones

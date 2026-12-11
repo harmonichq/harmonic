@@ -253,8 +253,10 @@ def analyze(
     # recorded when this read closed, so it must not retroactively change basal clean
     # minutes or I:C meal exclusion. Filter the whole current
     # carb stream at `now` ONCE and feed that single eligible stream to both, so no
-    # analyzer reads an entry the endpoint could not have seen. (With a live `now` this is
-    # a no-op — every recorded row is already eligible — it only bites a past-dated replay.)
+    # analyzer reads an entry the endpoint could not have seen. With no `now` passed, the
+    # endpoint is the last reading, so an entry recorded after it is not seen until a later
+    # reading lands: on a live store, until the next sync; on a store whose readings ended
+    # earlier, not at all.
     current_carbs = eligible_carb_entries(carb_entries, now)
     basal_rows = analyze_basal(
         _between(basal, b_start, now),

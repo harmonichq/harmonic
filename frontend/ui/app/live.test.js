@@ -2072,7 +2072,7 @@ const queueReads = (fake) => ({ guidance: fake.count('guidance'), findings: fake
   roster: fake.count('trials', (c) => !detail(c)) });
 for (const refused of [false, true]) {
   for (const [kind, write] of Object.entries(DAY_WRITES)) {
-    test(`after ${refused ? 'a refused ' : ''}${kind} the Queue and Changes read again when next shown, each drawn as it was until its read lands (#702)`, async () => {
+    test(`after ${kind}${refused ? ', refused,' : ''} the Queue and Changes read again when next shown, each drawn as it was until its read lands (#702)`, async () => {
       const fake = fakeClient();
       if (refused) {
         const no = () => Promise.reject(refusal(409));
@@ -2087,9 +2087,18 @@ for (const refused of [false, true]) {
       assert.deepEqual(queueReads(fake), before, 'the write reads none of them itself');
       assert.equal(live.answers.queue.wearer, drawn.queue, 'the Queue draws as it was');
       assert.equal(live.answers.changes.wearer, drawn.changes, 'Changes draws as it was');
+      // The roster read waits, so Changes is shown with its new read in flight.
+      const roster = fake.client.fetchVerifyTrials;
+      let release;
+      fake.client.fetchVerifyTrials = (opts) => (opts?.selected ? roster(opts)
+        : new Promise((resolve) => { release = () => resolve(roster(opts)); }));
       const showing = live.readTab('changes');
+      await landed();
+      assert.equal(typeof release, 'function', 'the roster is being read again');
       assert.equal(live.answers.changes.wearer, drawn.changes, 'Changes keeps drawing it until its read lands');
+      release();
       await showing;
+      fake.client.fetchVerifyTrials = roster;
       assert.notEqual(live.answers.changes.wearer, drawn.changes, 'then draws its new answer');
       await live.readTab('queue');
       assert.notEqual(live.answers.queue.wearer, drawn.queue, 'the Queue is composed again');
@@ -2202,3 +2211,159 @@ test('a Prompt answer reads the navigator and every month read again, and a carb
     if (!again) assert.equal(live.answers.day.months['2025-12'], held, `${kind}: the month as it was`);
   }
 });
+
+// Only the newest read of an answer draws what it serves (#677, #702). A read begun before a Day write, or before
+// a Retry, can land after the read made since; it lands behind it and changes nothing, so the screen never draws
+// the earlier answer as current.
+/** `fetch`'s first call is answered as it is made, and held until the returned `release()`; every later call
+ *  answers at once. */
+function slowFirst(client, fetch) {
+  const read = client[fetch];
+  let release;
+  let first = true;
+  client[fetch] = (...args) => {
+    if (!first) return read(...args);
+    first = false;
+    const answer = read(...args);
+    return new Promise((resolve) => { release = () => resolve(answer); });
+  };
+  return () => release();
+}
+
+test('a Queue read begun before a Day write that lands after the Queue read again changes nothing (#702)', async () => {
+  const engine = movingEngine();
+  engine.client.answerPrompt = () => { engine.move(); return Promise.resolve({ carb_entry_id: null }); };
+  const release = slowFirst(engine.client, 'fetchDiagnoseFindings');
+  const live = createLive({ client: engine.client, glossary: [] });
+  const old = live.readTab('queue').catch(() => undefined);
+  await landed();
+  await live.dayWrites.answer(ANSWERED, 'false-low');
+  await live.readTab('queue');
+  assert.deepEqual(drawnFrom(live), { card: 'tB', analysis: 'tB', nights: 10 }, 'shown again: the current card');
+  release();
+  await old;
+  await landed();
+  assert.deepEqual(drawnFrom(live), { card: 'tB', analysis: 'tB', nights: 10 }, 'the earlier read lands behind it');
+  assert.equal(live.stale('queue'), false);
+});
+
+test('a Queue Retry read that lands after a Queue write\'s own read changes nothing (#702)', async () => {
+  const engine = movingEngine();
+  engine.client.recordDone = () => { engine.move(); return Promise.resolve({}); };
+  const live = createLive({ client: engine.client, glossary: [] });
+  await live.readTab('queue');
+  const release = slowFirst(engine.client, 'fetchDiagnoseFindings');
+  const old = live.retryTab('queue').catch(() => undefined);
+  await landed();
+  await live.queueWrites.done('setting:basal_rate', 'tA');
+  assert.deepEqual(drawnFrom(live), { card: 'tB', analysis: 'tB', nights: 10 }, 'the Done reads the Queue again');
+  release();
+  await old;
+  await landed();
+  assert.deepEqual(drawnFrom(live), { card: 'tB', analysis: 'tB', nights: 10 }, 'the Retry read lands behind it');
+});
+
+test('a Changes read begun before a Day write that lands after Changes is read again changes nothing (#702)', async () => {
+  const fake = fakeClient();
+  let revision = 7;
+  const roster = fake.client.fetchVerifyTrials;
+  fake.client.fetchVerifyTrials = async (opts) => {
+    const at = revision;
+    const served = await roster(opts);
+    return opts?.selected ? served : { ...served, input_revision: at };
+  };
+  fake.client.answerPrompt = () => { revision = 8; return Promise.resolve({ carb_entry_id: null }); };
+  const release = slowFirst(fake.client, 'fetchVerifyTrials');
+  const live = createLive({ client: fake.client, glossary: [] });
+  const old = live.readTab('changes').catch(() => undefined);
+  await landed();
+  await live.dayWrites.answer(ANSWERED, 'no');
+  await live.readTab('changes');
+  assert.equal(live.answers.changes.wearer.input_revision, 8, 'shown again: the current roster');
+  release();
+  await old;
+  await landed();
+  assert.equal(live.answers.changes.wearer.input_revision, 8, 'the earlier read lands behind it');
+});
+
+// The Overview's and Day's reads a Day write re-begins (#692, #697): each, read before the write and landing after
+// the read made since, lands behind it. `rev` is the revision the fake answers at, and `drawn` what the screen holds.
+const RACES = {
+  'low events': { fetch: 'fetchLowEvents', tab: 'overview', answer: (rev) => ({ window: null, lows: rev }),
+    drawn: (live) => live.answers.overview.wearer.low_events['14'].lows },
+  'glucose profile': { fetch: 'fetchExploreTimeOfDay', tab: 'overview', answer: (rev) => ({ rev }),
+    drawn: (live) => live.answers.overview.wearer.time_of_day['14'].rev },
+  'Meal size': { fetch: 'fetchMealSize', tab: 'overview', answer: (rev) => ({ window: null, sizes: rev }),
+    drawn: (live) => live.answers.overview.wearer.meal_size['14'].sizes },
+  insulin: { fetch: 'fetchInsulin', tab: 'overview', write: 'Log carbs',
+    answer: (rev) => ({ window: null, delivery_days: rev }),
+    drawn: (live) => live.answers.overview.wearer.insulin['14'].delivery_days },
+  outcomes: { fetch: 'fetchOutcomes', tab: 'overview', answer: (rev) => ({ rev }),
+    drawn: (live) => live.answers.outcomes['14'].rev },
+  'basal estimate': { fetch: 'fetchAnalysis', tab: 'overview',
+    answer: (rev) => ({ basal: [{ slot: rev, current: 1, asserts_move: false, direction: null, estimate: null }], ic_blocks: [] }),
+    drawn: (live) => live.answers.overview.wearer.analyze['14'].basal[0].slot },
+  navigator: { fetch: 'fetchDayNavigator', tab: 'day', answer: (rev, month) => ({ month: month ?? '2026-01', days: [], rev }),
+    drawn: (live) => live.answers.overview.wearer.day_navigator.rev },
+};
+for (const [name, race] of Object.entries(RACES)) {
+  test(`a read of the ${name} begun before a Day write that lands after the read made since changes nothing (#702)`, async () => {
+    const fake = fakeClient();
+    let rev = 1;
+    const answered = (run) => (...args) => { rev = 2; return run(...args); };
+    fake.client[race.fetch] = (...args) => Promise.resolve(race.answer(rev, ...args));
+    Object.assign(fake.client, { answerPrompt: answered(fake.client.answerPrompt),
+      createCarb: answered(fake.client.createCarb) });
+    const release = slowFirst(fake.client, race.fetch);
+    const live = createLive({ client: fake.client, glossary: [] });
+    const old = live.readTab(race.tab).catch(() => undefined);
+    await landed();
+    await DAY_WRITES[race.write ?? 'false-low'](live);
+    await live.readTab(race.tab);
+    await landed();
+    assert.equal(race.drawn(live), 2, 'read since: the current answer');
+    release();
+    await old;
+    await landed();
+    assert.equal(race.drawn(live), 2, 'the earlier read lands behind it');
+  });
+}
+
+test('a month read begun before a Prompt answer that lands after the read made since changes nothing (#702)', async () => {
+  const fake = fakeClient();
+  let rev = 1;
+  fake.client.fetchDayNavigator = (month) => Promise.resolve({ month: month ?? '2026-01', days: [], rev });
+  fake.client.answerPrompt = () => { rev = 2; return Promise.resolve({ carb_entry_id: null }); };
+  const live = createLive({ client: fake.client, glossary: [] });
+  await live.readTab('day');
+  const release = slowFirst(fake.client, 'fetchDayNavigator');
+  const old = live.readMonth('2025-12').catch(() => undefined);
+  await landed();
+  await live.dayWrites.answer(ANSWERED, 'false-low');
+  assert.equal(live.answers.day.months['2025-12'].rev, 2, 'the answer reads the month again');
+  release();
+  await old;
+  await landed();
+  assert.equal(live.answers.day.months['2025-12'].rev, 2, 'the earlier read lands behind it');
+});
+
+// A Carb log entry near a pending Prompt covers it, and the engine stops asking it (#128), so a Carb log write reads
+// the Prompts again as it resolves, as a Prompt answer does: the badge and Day's lists move then (#702 review).
+for (const kind of ['Log carbs', 'a grams edit']) {
+  test(`${kind} reads the Prompts again, saved or refused (#702)`, async () => {
+    for (const refused of [false, true]) {
+      const fake = fakeClient();
+      if (refused) {
+        Object.assign(fake.client, { createCarb: () => Promise.reject(refusal(409)),
+          updateCarb: () => Promise.reject(refusal(409)) });
+      }
+      const live = createLive({ client: fake.client, glossary: [] });
+      await live.readTab('day');
+      const before = fake.count('prompts');
+      await DAY_WRITES[kind](live).catch(() => undefined);
+      assert.equal(fake.count('prompts'), before + 1, `${refused ? 'refused' : 'saved'}: read once as the write resolves`);
+      await live.readTab('day');
+      assert.equal(fake.count('prompts'), before + 1, 'and not again when shown');
+    }
+  });
+}

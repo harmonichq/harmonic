@@ -48,11 +48,30 @@ test('each read asks for its endpoint', async () => {
   assert.ok(calls.every((c) => !c.opts.method));
 });
 
+// The build targets browsers older than URLSearchParams' `size` (Safari 16.4, Chrome 111), where it reads
+// undefined: the query must not hang on it.
+test('the analysis keeps its query where URLSearchParams has no size', async () => {
+  const size = Object.getOwnPropertyDescriptor(URLSearchParams.prototype, 'size');
+  Object.defineProperty(URLSearchParams.prototype, 'size', { get: () => undefined, configurable: true });
+  try {
+    const { fetch, calls } = fakeFetch();
+    const api = makeDeps({ fetch });
+    await api.fetchAnalysis(14);
+    await api.fetchAnalysis(30, { pool: true });
+    await api.fetchAnalysis();
+    assert.deepEqual(calls.map((c) => c.url), ['/api/analyze?window=14', '/api/analyze?window=30&pool=true', '/api/analyze']);
+  } finally {
+    Object.defineProperty(URLSearchParams.prototype, 'size', size);
+  }
+});
+
 test('parameterised reads encode their query', async () => {
   const { fetch, calls } = fakeFetch();
   const api = makeDeps({ fetch });
   await api.fetchOutcomes(30);
   await api.fetchAnalysis(14);
+  await api.fetchAnalysis(30, { pool: true });
+  await api.fetchAnalysis(undefined, { pool: true });
   await api.fetchExploreTimeOfDay(90);
   await api.fetchVerifyTrials();
   await api.fetchVerifyTrials({ selected: 'trial:1', kind: 'focus', assessment: 'retained' });
@@ -63,6 +82,8 @@ test('parameterised reads encode their query', async () => {
   assert.deepEqual(calls.map((c) => c.url), [
     '/api/outcomes?window=30',
     '/api/analyze?window=14',
+    '/api/analyze?window=30&pool=true',
+    '/api/analyze?pool=true',
     '/api/explore/time-of-day?days=90',
     '/api/verify/trials',
     '/api/verify/trials?selected=trial%3A1&kind=focus&assessment=retained',

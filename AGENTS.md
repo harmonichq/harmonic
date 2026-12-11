@@ -60,6 +60,7 @@ uv run python scripts/smoke_app.py --case pattern-correction-collapse --then nod
 uv run python scripts/smoke_app.py --case behavioral-missed-meal --then node --test frontend/ui/app/live.contract.test.mjs
 uv run python scripts/smoke_app.py --case pattern-meal-two-causes --then node --test frontend/ui/app/live.contract.test.mjs
 uv run python scripts/smoke_app.py --case prompt-last-day --then node --test frontend/ui/app/live.contract.test.mjs
+uv run python scripts/smoke_app.py --case basal-lower-after-edit --then node --test frontend/ui/app/live.contract.test.mjs
 npx --yes @fission-ai/openspec@1.14.0 validate --all --strict # OpenSpec requirements and changes
 python3 scripts/check_adr_numbers.py       # decision-record naming guard
 python3 scripts/check_owned_identifiers.py # product-name guard
@@ -123,7 +124,11 @@ generator emits instead of the showcase.
   the drill-down, and a Focus on its Late bolus cause watches that cause until
   it is ended (ADR 594), and `prompt-last-day` Day's Prompts' one-day reach: a
   low and a rise inside its last day are asked about, and a rise whose onset
-  is just over the day, and a low before it, are not (ADR 693). The showcase
+  is just over the day, and a low before it, are not (ADR 693), and
+  `basal-lower-after-edit` a basal slot reprogrammed inside the window, where
+  the pooled and unpooled analyses differ: its Setting card prints the pooled
+  analysis, and the suggestion it prints is the value its Done records
+  (ADR 702 rule 5). The showcase
   and `pattern-correction-fold` hold their Prompts more than a day back, so
   they assert none. The Overview's Low events card is asserted on three: the
   showcase's rise against a previous window of none and its windows that draw

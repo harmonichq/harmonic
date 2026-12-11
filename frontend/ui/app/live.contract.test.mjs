@@ -13,6 +13,7 @@
 //   uv run python scripts/smoke_app.py --case pattern-correction-collapse --then node --test frontend/ui/app/live.contract.test.mjs
 //   uv run python scripts/smoke_app.py --case behavioral-missed-meal --then node --test frontend/ui/app/live.contract.test.mjs
 //   uv run python scripts/smoke_app.py --case pattern-meal-two-causes --then node --test frontend/ui/app/live.contract.test.mjs
+//   uv run python scripts/smoke_app.py --case basal-lower-after-edit --then node --test frontend/ui/app/live.contract.test.mjs
 //
 // The Overview's Low events card is asserted, in its own subtest, on the showcase,
 // c3-trial and pattern-correction-fold, the stores whose card states differ.
@@ -206,6 +207,20 @@ const EXPECTED = {
     done: { subject: 'setting:carb_ratio', waiting: { subject: 'setting:carb_ratio', title: 'I:C', block: { start: 0, end: 1440 },
       moves: [{ name: null, slot: null, before: 10, after: 9, units: 'g/U' }] } },
   },
+  // ADR 702 rule 5: a 03:00 basal rate reprogrammed inside the window, 0.60 to 0.56, its eighteen pre-edit
+  // nights agreeing with the twelve after it. The card prints the pooled analysis its suggestion is built from:
+  // 30 nights and 0.46, the value its Done records. The unpooled analysis serves 12 nights and 0.47 there.
+  'basal-lower-after-edit': {
+    queue: ['setting:basal_rate'],
+    basal: { start: 180, end: 210, current: 0.56, suggested: 0.46, estimate: 0.46, lo: 0.46, hi: 0.47,
+      count: { label: 'Nights', value: 30 }, dots: 30, trial: false },
+    // A sync reads the edit as the pump change's Trial.
+    change: { kind: 'trial', title: 'Basal', maturing: true, result: null, canEnd: false },
+    done: { subject: 'setting:basal_rate', waiting: { subject: 'setting:basal_rate', title: 'Basal',
+      block: { start: 180, end: 210 }, moves: [{ name: null, slot: null, before: 0.56, after: 0.46, units: 'U/h' }] } },
+    // The Overview's 30 d basal estimate keeps the unpooled analysis: the twelve nights since the edit.
+    overviewBasal30: { slot: 6, estimate: 0.47, nights: 12 },
+  },
   // Lows after correcting highs, served as its one admitted habit, counts the low
   // a stacked pair of corrections reached as well as that habit's own two.
   'pattern-correction-collapse': {
@@ -360,7 +375,9 @@ test(`the live adapter serves each tab's model from the ${CASE} store`, async (t
     }
     if (expected.basal) {
       const basal = ranking.find((item) => item.subject === 'setting:basal_rate').data;
-      for (const [key, value] of Object.entries(expected.basal)) assert.equal(basal[key], value, `basal ${key}`);
+      const { dots, ...fields } = expected.basal;
+      for (const [key, value] of Object.entries(fields)) assert.deepEqual(basal[key], value, `basal ${key}`);
+      if (dots !== undefined) assert.equal(basal.dots.length, dots, 'one dot per night');
     }
     if (expected.ic) {
       const ic = ranking.find((item) => item.subject === 'setting:carb_ratio').data;
@@ -495,8 +512,18 @@ test(`the live adapter serves each tab's model from the ${CASE} store`, async (t
       await live.readTab('changes');
       assert.deepEqual(values(changes.waiting('wearer')), [], 'a refused Done records no Plan');
     }
+    // The card as drawn: the suggestion it prints is the value its Done records at its block start (ADR 702 rule 5).
+    const card = queue.ranking('wearer').find((item) => item.subject === subject).data;
     await live.queueWrites.done(subject, drawn(subject));
     assert.ok(!queued().includes(subject), 'Done takes the card out of the Queue');
+    const { history } = await (await fetch('/api/plan/history')).json();
+    const recorded = history.find((row) => row.verdict?.state === 'waiting').items
+      .find((item) => item.start_min === card.start.value);
+    assert.equal(recorded.value, card.suggested.value, 'the Plan records the value the card printed');
+    // As text: the recorded value at the precision the card prints its kind at, fixed here, not read from the card.
+    const decimals = { 'setting:basal_rate': 2, 'setting:carb_ratio': 1 }[subject];
+    assert.equal(formatValue(card.suggested.value, card.suggested.format), recorded.value.toFixed(decimals),
+      'the card prints the recorded value');
     // A Queue write leaves Changes to read its own answer (ADR 610).
     await live.readTab('changes');
     assert.deepEqual(values(changes.waiting('wearer')), [waiting]);
@@ -598,6 +625,19 @@ test(`the live adapter serves each tab's model from the ${CASE} store`, async (t
           logged: [model.carbs, model.no, model.notSure, model.preempted].map(print),
         }, card, `Low events at ${window} d`);
       }
+    });
+  }
+
+  if (expected.overviewBasal30) {
+    // The Overview's 30 d basal estimate is the unpooled analysis, which the Queue's pooled one leaves alone (ADR 702 rule 5).
+    await t.test('Overview 30 d basal estimate', async () => {
+      await live.readTab('overview');
+      await live.readWindow('30');
+      const { slot } = expected.overviewBasal30;
+      const model = values(overview.basalEstimate('wearer', '30')).slots[slot];
+      // The card prints no nights, so the Overview keeps none: they are read from the analysis it reads.
+      const { basal } = await (await fetch('/api/analyze')).json();
+      assert.deepEqual({ slot, estimate: model.estimate.value, nights: basal[slot].days }, expected.overviewBasal30);
     });
   }
 

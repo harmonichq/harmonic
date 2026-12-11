@@ -37811,7 +37811,6 @@
               ]
             },
             "label": "03:00",
-            "recommended": 0.54,
             "slot": 6
           }
         ],
@@ -37863,7 +37862,6 @@
                 }
               ]
             },
-            "recommended": 9.0,
             "start_min": 0
           }
         ]
@@ -38082,6 +38080,13 @@
         "candidates": [
           {
             "acknowledgment": null,
+            "action": [
+              {
+                "end_min": 210,
+                "recommended": 0.54,
+                "start_min": 180
+              }
+            ],
             "admitted": true,
             "decided_at": null,
             "kind": "setting",
@@ -38095,6 +38100,13 @@
           },
           {
             "acknowledgment": null,
+            "action": [
+              {
+                "end_min": 1440,
+                "recommended": 9.0,
+                "start_min": 0
+              }
+            ],
             "admitted": true,
             "decided_at": null,
             "kind": "setting",
@@ -38108,6 +38120,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -38121,6 +38134,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "pattern",
@@ -38134,6 +38148,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "pattern",
@@ -38147,6 +38162,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "pattern",
@@ -40515,6 +40531,7 @@
         "candidates": [
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "setting",
@@ -40528,6 +40545,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "pattern",
@@ -40541,6 +40559,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "pattern",
@@ -40554,6 +40573,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -40567,6 +40587,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -42948,6 +42969,7 @@
         "candidates": [
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "setting",
@@ -42961,6 +42983,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "pattern",
@@ -42974,6 +42997,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "pattern",
@@ -42987,6 +43011,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -43000,6 +43025,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -47941,6 +47967,7 @@
         "candidates": [
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "setting",
@@ -47954,6 +47981,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -47967,6 +47995,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "pattern",
@@ -47980,6 +48009,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "pattern",
@@ -47993,6 +48023,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "pattern",
@@ -52942,6 +52973,7 @@
         "candidates": [
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "setting",
@@ -52955,6 +52987,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -52968,6 +53001,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "pattern",
@@ -52981,6 +53015,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "pattern",
@@ -52994,6 +53029,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "pattern",
@@ -53784,6 +53820,7 @@
         "candidates": [
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "setting",
@@ -53797,6 +53834,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "habit",
@@ -53810,6 +53848,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "pattern",
@@ -53823,6 +53862,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "pattern",
@@ -53836,6 +53876,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "pattern",
@@ -53849,6 +53890,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "pattern",
@@ -54647,6 +54689,7 @@
         "candidates": [
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "setting",
@@ -54660,6 +54703,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "habit",
@@ -54673,6 +54717,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "pattern",
@@ -54686,6 +54731,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "pattern",
@@ -54699,6 +54745,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "pattern",
@@ -54712,6 +54759,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "pattern",
@@ -65729,6 +65777,7 @@
         "candidates": [
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "setting",
@@ -65742,6 +65791,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "setting",
@@ -65755,6 +65805,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -65768,6 +65819,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -65781,6 +65833,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -65794,6 +65847,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -65975,7 +66029,6 @@
               ]
             },
             "label": "04:00",
-            "recommended": 1.44,
             "slot": 8
           },
           {
@@ -66115,7 +66168,6 @@
               ]
             },
             "label": "04:30",
-            "recommended": 1.44,
             "slot": 9
           },
           {
@@ -66255,7 +66307,6 @@
               ]
             },
             "label": "05:00",
-            "recommended": 1.12,
             "slot": 10
           },
           {
@@ -66400,7 +66451,6 @@
               ]
             },
             "label": "05:30",
-            "recommended": 1.12,
             "slot": 11
           },
           {
@@ -66540,7 +66590,6 @@
               ]
             },
             "label": "06:00",
-            "recommended": 1.12,
             "slot": 12
           },
           {
@@ -66685,7 +66734,6 @@
               ]
             },
             "label": "06:30",
-            "recommended": 1.12,
             "slot": 13
           },
           {
@@ -66825,7 +66873,6 @@
               ]
             },
             "label": "07:00",
-            "recommended": 1.346,
             "slot": 14
           }
         ],
@@ -77509,6 +77556,43 @@
         "candidates": [
           {
             "acknowledgment": null,
+            "action": [
+              {
+                "end_min": 270,
+                "recommended": 1.44,
+                "start_min": 240
+              },
+              {
+                "end_min": 300,
+                "recommended": 1.44,
+                "start_min": 270
+              },
+              {
+                "end_min": 330,
+                "recommended": 1.12,
+                "start_min": 300
+              },
+              {
+                "end_min": 360,
+                "recommended": 1.12,
+                "start_min": 330
+              },
+              {
+                "end_min": 390,
+                "recommended": 1.12,
+                "start_min": 360
+              },
+              {
+                "end_min": 420,
+                "recommended": 1.12,
+                "start_min": 390
+              },
+              {
+                "end_min": 450,
+                "recommended": 1.346,
+                "start_min": 420
+              }
+            ],
             "admitted": true,
             "decided_at": null,
             "kind": "setting",
@@ -77522,6 +77606,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "setting",
@@ -77535,6 +77620,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -77548,6 +77634,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -77561,6 +77648,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -77574,6 +77662,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -77736,7 +77825,6 @@
               ]
             },
             "label": "04:00",
-            "recommended": 1.44,
             "slot": 8
           },
           {
@@ -77876,7 +77964,6 @@
               ]
             },
             "label": "04:30",
-            "recommended": 1.44,
             "slot": 9
           },
           {
@@ -78016,7 +78103,6 @@
               ]
             },
             "label": "05:00",
-            "recommended": 1.12,
             "slot": 10
           },
           {
@@ -78161,7 +78247,6 @@
               ]
             },
             "label": "05:30",
-            "recommended": 1.12,
             "slot": 11
           },
           {
@@ -78301,7 +78386,6 @@
               ]
             },
             "label": "06:00",
-            "recommended": 1.12,
             "slot": 12
           },
           {
@@ -78446,7 +78530,6 @@
               ]
             },
             "label": "06:30",
-            "recommended": 1.12,
             "slot": 13
           },
           {
@@ -78586,7 +78669,6 @@
               ]
             },
             "label": "07:00",
-            "recommended": 1.346,
             "slot": 14
           }
         ],
@@ -89297,6 +89379,43 @@
               "read_at": null,
               "state": "waiting"
             },
+            "action": [
+              {
+                "end_min": 270,
+                "recommended": 1.44,
+                "start_min": 240
+              },
+              {
+                "end_min": 300,
+                "recommended": 1.44,
+                "start_min": 270
+              },
+              {
+                "end_min": 330,
+                "recommended": 1.12,
+                "start_min": 300
+              },
+              {
+                "end_min": 360,
+                "recommended": 1.12,
+                "start_min": 330
+              },
+              {
+                "end_min": 390,
+                "recommended": 1.12,
+                "start_min": 360
+              },
+              {
+                "end_min": 420,
+                "recommended": 1.12,
+                "start_min": 390
+              },
+              {
+                "end_min": 450,
+                "recommended": 1.346,
+                "start_min": 420
+              }
+            ],
             "admitted": true,
             "decided_at": null,
             "kind": "setting",
@@ -89310,6 +89429,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "setting",
@@ -89323,6 +89443,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -89336,6 +89457,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -89349,6 +89471,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -89362,6 +89485,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -96377,6 +96501,7 @@
         "candidates": [
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "setting",
@@ -96390,6 +96515,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "setting",
@@ -96403,6 +96529,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": "2025-05-26 01:00:00",
             "kind": "pattern",
@@ -96416,6 +96543,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": "2025-05-26 01:00:00",
             "kind": "pattern",
@@ -96429,6 +96557,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": "2025-05-26 01:00:00",
             "kind": "pattern",
@@ -96442,6 +96571,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "pattern",
@@ -96455,6 +96585,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": "2025-05-26 01:00:00",
             "kind": null,
@@ -96607,7 +96738,6 @@
               ]
             },
             "label": "04:00",
-            "recommended": 1.44,
             "slot": 8
           },
           {
@@ -96747,7 +96877,6 @@
               ]
             },
             "label": "04:30",
-            "recommended": 1.44,
             "slot": 9
           },
           {
@@ -96887,7 +97016,6 @@
               ]
             },
             "label": "05:00",
-            "recommended": 1.12,
             "slot": 10
           },
           {
@@ -97037,7 +97165,6 @@
               ]
             },
             "label": "05:30",
-            "recommended": 1.12,
             "slot": 11
           },
           {
@@ -97182,7 +97309,6 @@
               ]
             },
             "label": "06:00",
-            "recommended": 1.12,
             "slot": 12
           },
           {
@@ -97337,7 +97463,6 @@
               ]
             },
             "label": "06:30",
-            "recommended": 1.12,
             "slot": 13
           },
           {
@@ -97482,7 +97607,6 @@
               ]
             },
             "label": "07:00",
-            "recommended": 1.327,
             "slot": 14
           }
         ],
@@ -105387,6 +105511,43 @@
         "candidates": [
           {
             "acknowledgment": null,
+            "action": [
+              {
+                "end_min": 270,
+                "recommended": 1.44,
+                "start_min": 240
+              },
+              {
+                "end_min": 300,
+                "recommended": 1.44,
+                "start_min": 270
+              },
+              {
+                "end_min": 330,
+                "recommended": 1.12,
+                "start_min": 300
+              },
+              {
+                "end_min": 360,
+                "recommended": 1.12,
+                "start_min": 330
+              },
+              {
+                "end_min": 390,
+                "recommended": 1.12,
+                "start_min": 360
+              },
+              {
+                "end_min": 420,
+                "recommended": 1.12,
+                "start_min": 390
+              },
+              {
+                "end_min": 450,
+                "recommended": 1.327,
+                "start_min": 420
+              }
+            ],
             "admitted": true,
             "decided_at": null,
             "kind": "setting",
@@ -105400,6 +105561,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "setting",
@@ -105413,6 +105575,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "habit",
@@ -105426,6 +105589,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -105439,6 +105603,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -105452,6 +105617,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -105465,6 +105631,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -105627,7 +105794,6 @@
               ]
             },
             "label": "04:00",
-            "recommended": 1.44,
             "slot": 8
           },
           {
@@ -105762,7 +105928,6 @@
               ]
             },
             "label": "04:30",
-            "recommended": 1.44,
             "slot": 9
           },
           {
@@ -105897,7 +106062,6 @@
               ]
             },
             "label": "05:00",
-            "recommended": 1.12,
             "slot": 10
           },
           {
@@ -106027,7 +106191,6 @@
               ]
             },
             "label": "05:30",
-            "recommended": 1.12,
             "slot": 11
           },
           {
@@ -106162,7 +106325,6 @@
               ]
             },
             "label": "06:00",
-            "recommended": 1.12,
             "slot": 12
           },
           {
@@ -106302,7 +106464,6 @@
               ]
             },
             "label": "06:30",
-            "recommended": 1.12,
             "slot": 13
           },
           {
@@ -106442,7 +106603,6 @@
               ]
             },
             "label": "07:00",
-            "recommended": 1.346,
             "slot": 14
           }
         ],
@@ -117153,6 +117313,43 @@
               "read_at": "2025-05-26 01:30:00",
               "state": "not_on_pump"
             },
+            "action": [
+              {
+                "end_min": 270,
+                "recommended": 1.44,
+                "start_min": 240
+              },
+              {
+                "end_min": 300,
+                "recommended": 1.44,
+                "start_min": 270
+              },
+              {
+                "end_min": 330,
+                "recommended": 1.12,
+                "start_min": 300
+              },
+              {
+                "end_min": 360,
+                "recommended": 1.12,
+                "start_min": 330
+              },
+              {
+                "end_min": 390,
+                "recommended": 1.12,
+                "start_min": 360
+              },
+              {
+                "end_min": 420,
+                "recommended": 1.12,
+                "start_min": 390
+              },
+              {
+                "end_min": 450,
+                "recommended": 1.346,
+                "start_min": 420
+              }
+            ],
             "admitted": true,
             "decided_at": null,
             "kind": "setting",
@@ -117166,6 +117363,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "setting",
@@ -117179,6 +117377,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -117192,6 +117391,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -117205,6 +117405,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -117218,6 +117419,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -117380,7 +117582,6 @@
               ]
             },
             "label": "04:00",
-            "recommended": 1.44,
             "slot": 8
           },
           {
@@ -117520,7 +117721,6 @@
               ]
             },
             "label": "04:30",
-            "recommended": 1.44,
             "slot": 9
           },
           {
@@ -117660,7 +117860,6 @@
               ]
             },
             "label": "05:00",
-            "recommended": 1.12,
             "slot": 10
           },
           {
@@ -117805,7 +118004,6 @@
               ]
             },
             "label": "05:30",
-            "recommended": 1.12,
             "slot": 11
           },
           {
@@ -117945,7 +118143,6 @@
               ]
             },
             "label": "06:00",
-            "recommended": 1.12,
             "slot": 12
           },
           {
@@ -118090,7 +118287,6 @@
               ]
             },
             "label": "06:30",
-            "recommended": 1.12,
             "slot": 13
           },
           {
@@ -118230,7 +118426,6 @@
               ]
             },
             "label": "07:00",
-            "recommended": 1.346,
             "slot": 14
           }
         ],
@@ -128922,6 +129117,43 @@
         "candidates": [
           {
             "acknowledgment": null,
+            "action": [
+              {
+                "end_min": 270,
+                "recommended": 1.44,
+                "start_min": 240
+              },
+              {
+                "end_min": 300,
+                "recommended": 1.44,
+                "start_min": 270
+              },
+              {
+                "end_min": 330,
+                "recommended": 1.12,
+                "start_min": 300
+              },
+              {
+                "end_min": 360,
+                "recommended": 1.12,
+                "start_min": 330
+              },
+              {
+                "end_min": 390,
+                "recommended": 1.12,
+                "start_min": 360
+              },
+              {
+                "end_min": 420,
+                "recommended": 1.12,
+                "start_min": 390
+              },
+              {
+                "end_min": 450,
+                "recommended": 1.346,
+                "start_min": 420
+              }
+            ],
             "admitted": true,
             "decided_at": null,
             "kind": "setting",
@@ -128935,6 +129167,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "setting",
@@ -128948,6 +129181,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -128961,6 +129195,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -128974,6 +129209,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -128987,6 +129223,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -129149,7 +129386,6 @@
               ]
             },
             "label": "04:00",
-            "recommended": 1.44,
             "slot": 8
           },
           {
@@ -129289,7 +129525,6 @@
               ]
             },
             "label": "04:30",
-            "recommended": 1.44,
             "slot": 9
           },
           {
@@ -129429,7 +129664,6 @@
               ]
             },
             "label": "05:00",
-            "recommended": 1.12,
             "slot": 10
           },
           {
@@ -129574,7 +129808,6 @@
               ]
             },
             "label": "05:30",
-            "recommended": 1.12,
             "slot": 11
           },
           {
@@ -129714,7 +129947,6 @@
               ]
             },
             "label": "06:00",
-            "recommended": 1.12,
             "slot": 12
           },
           {
@@ -129859,7 +130091,6 @@
               ]
             },
             "label": "06:30",
-            "recommended": 1.12,
             "slot": 13
           },
           {
@@ -129999,7 +130230,6 @@
               ]
             },
             "label": "07:00",
-            "recommended": 1.346,
             "slot": 14
           }
         ],
@@ -140691,6 +140921,43 @@
         "candidates": [
           {
             "acknowledgment": null,
+            "action": [
+              {
+                "end_min": 270,
+                "recommended": 1.44,
+                "start_min": 240
+              },
+              {
+                "end_min": 300,
+                "recommended": 1.44,
+                "start_min": 270
+              },
+              {
+                "end_min": 330,
+                "recommended": 1.12,
+                "start_min": 300
+              },
+              {
+                "end_min": 360,
+                "recommended": 1.12,
+                "start_min": 330
+              },
+              {
+                "end_min": 390,
+                "recommended": 1.12,
+                "start_min": 360
+              },
+              {
+                "end_min": 420,
+                "recommended": 1.12,
+                "start_min": 390
+              },
+              {
+                "end_min": 450,
+                "recommended": 1.346,
+                "start_min": 420
+              }
+            ],
             "admitted": true,
             "decided_at": null,
             "kind": "setting",
@@ -140704,6 +140971,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "setting",
@@ -140717,6 +140985,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -140730,6 +140999,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": "2025-05-26 01:00:00",
             "kind": "pattern",
@@ -140743,6 +141013,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -140756,6 +141027,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -140898,23 +141170,32 @@
               ]
             },
             "label": "03:30",
-            "recommended": 1.92,
             "slot": 7
           },
           {
             "current": 2.4,
-            "days": 17,
+            "days": 19,
             "estimate": {
               "confidence": 0.8,
-              "hi": 1.422,
+              "hi": 1.158,
               "lo": 0.588,
               "method": "bootstrap-median",
-              "n": 17,
-              "value": 0.996,
+              "n": 19,
+              "value": 0.874,
               "wide": true
             },
             "evidence": {
               "night_roster": [
+                {
+                  "date": "2025-04-26",
+                  "delivered_rate": 0.874,
+                  "programmed_rate": 0.85
+                },
+                {
+                  "date": "2025-04-27",
+                  "delivered_rate": 0.355,
+                  "programmed_rate": 0.85
+                },
                 {
                   "date": "2025-04-28",
                   "delivered_rate": 1.422,
@@ -141003,23 +141284,32 @@
               ]
             },
             "label": "04:00",
-            "recommended": 1.92,
             "slot": 8
           },
           {
             "current": 2.4,
-            "days": 18,
+            "days": 20,
             "estimate": {
               "confidence": 0.8,
-              "hi": 1.176,
-              "lo": 0.708,
+              "hi": 1.092,
+              "lo": 0.678,
               "method": "bootstrap-median",
-              "n": 18,
-              "value": 1.002,
+              "n": 20,
+              "value": 0.9263,
               "wide": false
             },
             "evidence": {
               "night_roster": [
+                {
+                  "date": "2025-04-26",
+                  "delivered_rate": 0.9225000000000001,
+                  "programmed_rate": 0.85
+                },
+                {
+                  "date": "2025-04-27",
+                  "delivered_rate": 0.10650000000000001,
+                  "programmed_rate": 0.85
+                },
                 {
                   "date": "2025-04-28",
                   "delivered_rate": 1.266,
@@ -141113,7 +141403,6 @@
               ]
             },
             "label": "04:30",
-            "recommended": 1.92,
             "slot": 9
           },
           {
@@ -141203,7 +141492,6 @@
               ]
             },
             "label": "05:00",
-            "recommended": 1.12,
             "slot": 10
           },
           {
@@ -141318,7 +141606,6 @@
               ]
             },
             "label": "05:30",
-            "recommended": 1.12,
             "slot": 11
           }
         ],
@@ -150261,6 +150548,33 @@
         "candidates": [
           {
             "acknowledgment": null,
+            "action": [
+              {
+                "end_min": 240,
+                "recommended": 1.92,
+                "start_min": 210
+              },
+              {
+                "end_min": 270,
+                "recommended": 1.92,
+                "start_min": 240
+              },
+              {
+                "end_min": 300,
+                "recommended": 1.92,
+                "start_min": 270
+              },
+              {
+                "end_min": 330,
+                "recommended": 1.12,
+                "start_min": 300
+              },
+              {
+                "end_min": 360,
+                "recommended": 1.12,
+                "start_min": 330
+              }
+            ],
             "admitted": true,
             "decided_at": null,
             "kind": "setting",
@@ -150274,6 +150588,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "setting",
@@ -150287,6 +150602,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -150300,6 +150616,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -150313,6 +150630,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": true,
             "decided_at": null,
             "kind": "pattern",
@@ -150326,6 +150644,7 @@
           },
           {
             "acknowledgment": null,
+            "action": null,
             "admitted": false,
             "decided_at": null,
             "kind": "pattern",

@@ -1988,6 +1988,33 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
       Snooze, and the Snoozed list's Restore (`Screens/Queue`);
     - a correction-factor Trial on Changes, with its before → after and its
       result pill (`Screens/Changes`).
+- **2026-12-10 — a Setting card prints what its Done records (#702, ADR 702
+  rule 5).** A correctness fix, not a design change. The SettingCard printed
+  its suggestion from the unpooled 30 d analysis, while a Done records the
+  guidance candidate's action, built from the pooled one; for a basal slot
+  reprogrammed inside the window the two differ, so the card could print one
+  value and the Plan record another. The card now reads one analysis, the
+  pooled one, and prints as its suggestion the action's value at its block
+  start, the value a Done records there. Its layout, states and words are
+  unchanged; the Overview's 30 d basal estimate keeps its unpooled read
+  (ADR 702, `openspec/changes/queue-writes-name-the-drawn-card/design.md`).
+  §4.2 entries 10 and 11 read as built. Their Fields sentences were, before
+  this entry: SettingCard, "`analyze.basal[slot].current, recommended,
+  estimate.value, estimate.lo, hi, days,
+  evidence.night_roster[].delivered_rate`; `analyze.ic_blocks[].current_values,
+  recommended, estimate.value, lo, hi, evidence.counted_runs[].true_ic` and
+  its length (ADR 523)."; EvidenceChart,
+  "`analyze.basal[slot].evidence.night_roster`;
+  `analyze.ic_blocks[].evidence.counted_runs[].true_ic`.". A basal card still
+  draws its earliest staged block's first half-hour only, while its Done
+  records every staged half-hour of every block (ADR 518, unchanged; an open
+  question to the operator, #702).
+  - **Must survive** (each shown in a story's play or the live contract
+    test): the card's suggestion traced to the candidate's action at its
+    block start, and its every other number to the pooled analysis
+    (`SettingCard` Default, Carb Ratio); the printed suggestion equal to the
+    value the Done's Plan records at the card's block start, on a store where
+    the two analyses differ (the live contract test, `basal-lower-after-edit`).
 
 ### 2.6 Deferred (not cut)
 Not built in the current screens. The engine still serves what each needs, and
@@ -2215,10 +2242,14 @@ unless noted. Loading is a skeleton of the component's own shape.
       the phone the card swipes to Snooze as a row does, sized for the card,
       and its chevron closes it to its row (§2.5, 2026-10-23).
     - Fields: `guidance.candidates[].acknowledgment.state` (`not_on_pump`).
-    - Fields: `analyze.basal[slot].current, recommended, estimate.value,
+    - Fields: the suggestion is `guidance.candidates[].action[].recommended`
+      of the action at the card's block start, the value a Done records
+      there; every other number is the pooled 30 d analysis's, the one that
+      suggestion is built from: `analyze.basal[slot].current, estimate.value,
       estimate.lo, hi, days, evidence.night_roster[].delivered_rate`;
-      `analyze.ic_blocks[].current_values, recommended, estimate.value, lo, hi,
-      evidence.counted_runs[].true_ic` and its length (ADR 523).
+      `analyze.ic_blocks[].current_values, estimate.value, lo, hi,
+      evidence.counted_runs[].true_ic` and its length (ADR 523; §2.5,
+      2026-12-10 #702).
     - Desktop: fills the detail pane up to 720 px.
 11. **EvidenceChart**: a setting's evidence, one row of dots against current
     and the estimate in its range: a basal night's delivered rate or an I:C
@@ -2231,8 +2262,10 @@ unless noted. Loading is a skeleton of the component's own shape.
     - The axis covers the marks, padded; it goes below 0 only when the range
       does. Every tick keeps its mark, but a tick label that would touch its
       neighbour is left out; the last, which carries the unit, always shows.
-    - Fields: `analyze.basal[slot].evidence.night_roster`;
-      `analyze.ic_blocks[].evidence.counted_runs[].true_ic`.
+    - Fields: the pooled 30 d analysis's
+      `analyze.basal[slot].evidence.night_roster`;
+      `analyze.ic_blocks[].evidence.counted_runs[].true_ic` (§2.5, 2026-12-10
+      #702).
     - Desktop: wider, same marks.
 
 **Overview**

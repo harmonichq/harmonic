@@ -2052,11 +2052,12 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
             ("low-events", lambda: explore_low_events_endpoint(days=TIME_OF_DAY_DEFAULT_DAYS)),
             *((f"outcomes-{days}", lambda days=days: outcomes_endpoint(window=days))
               for days in TIME_OF_DAY_DAYS),
-            # The snapshot's first input, warmed as its own shape.
+            # The snapshot's first input, warmed as its own shape, and the Queue's analysis
+            # (ADR 702 rule 5).
             ("analyze-pooled", lambda: analyze_endpoint(window=30, ignore_changes=False, pool=True)),
             ("findings-history", lambda: findings_snapshot(
                 findings_projection_module.DIAGNOSE_SOURCE_WINDOW_DAYS)),
-            # The Queue's analysis, and the Overview's at 30 days.
+            # The Overview's analysis at 30 days.
             ("analyze", lambda: analyze_endpoint(window=30, ignore_changes=False, pool=False)),
             ("finding-case-file", lambda: case_files()),
             ("verify-trials", lambda: verify_trials_endpoint()),

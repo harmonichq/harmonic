@@ -298,17 +298,19 @@ export function basalSetting(name: QueueStore, startMin: number): SettingData {
   const slotPath = `queue.${name}.analyze.basal[slot=${slot}].0`;
   const roster = s.analyze.basal.find((b) => b.slot === slot)!.evidence.night_roster;
   const candidate = s.guidance.candidates.find((c) => c.subject === 'setting:basal_rate')!;
+  const actionPath = `queue.${name}.guidance.candidates[subject=setting:basal_rate].0.action[start_min=${startMin}].0`;
   const span = row.span!;
   return {
     title: candidate.title,
     units: candidate.units!,
     start: sourced(`${rowPath}.span.start_min`, 'clock'),
     end: sourced(`${rowPath}.span.end_min`, 'clock'),
-    // §4.2: every number but the time block is the analyze slot's, the same
-    // slot whose nights the chart plots, so the count and the dots agree. The
-    // engine serves no pump increment, so every U/h value prints at 2 decimals.
+    // §4.2 (2026-12-10, ADR 702 rule 5): the suggestion is the candidate's action at the block start, the value a
+    // Done records there; every other number is the analyze slot's, the pooled analysis that action is built
+    // from, the same slot whose nights the chart plots, so the count and the dots agree. The engine serves no
+    // pump increment, so every U/h value prints at 2 decimals.
     current: sourced(`${slotPath}.current`, 'fixed2'),
-    suggested: sourced(`${slotPath}.recommended`, 'fixed2'),
+    suggested: sourced(`${actionPath}.recommended`, 'fixed2'),
     estimate: sourced(`${slotPath}.estimate.value`, 'fixed2'),
     lo: sourced(`${slotPath}.estimate.lo`, 'fixed2'),
     hi: sourced(`${slotPath}.estimate.hi`, 'fixed2'),
@@ -349,17 +351,19 @@ type IcBlock = { block_id: number; start_min: number; evidence: { counted_runs: 
 
 /** The I:C Setting: the carb-ratio block the engine stages a move for (the
  *  earliest, when it stages several), its programmed ratio, the
- *  recommendation, the estimate in its range, each printed as the pump
+ *  suggestion a Done records at its start (ADR 702 rule 5), the estimate in its range, each printed as the pump
  *  profile prints the setting, and the meal runs that estimate counts — the
  *  chart's dots and the Meal runs count are that one served list (ADR 523).
- *  Null when the analysis serves no such block or the guidance no unit. */
+ *  Null when the analysis serves no such block, or the guidance no unit or no action at its start. */
 export function carbRatioSetting(name: QueueStore): SettingData | null {
   const s = store(name);
   const blocks = ((s.analyze as { ic_blocks?: IcBlock[] }).ic_blocks ?? []);
   const block = [...blocks].sort((a, b) => a.start_min - b.start_min)[0];
   const candidate = s.guidance.candidates.find((c) => c.subject === 'setting:carb_ratio');
   if (!block || !candidate?.units) return null;
+  if (!candidate.action?.some((a) => a.start_min === block.start_min)) return null;
   const path = `queue.${name}.analyze.ic_blocks[block_id=${block.block_id}].0`;
+  const actionPath = `queue.${name}.guidance.candidates[subject=setting:carb_ratio].0.action[start_min=${block.start_min}].0`;
   const format = PARAMETER_FORMATS.carb_ratio;
   return {
     title: PARAMETER_NAMES.carb_ratio,
@@ -367,7 +371,7 @@ export function carbRatioSetting(name: QueueStore): SettingData | null {
     start: sourced(`${path}.start_min`, 'clock'),
     end: sourced(`${path}.end_min`, 'clock'),
     current: sourced(`${path}.current_values.0`, format),
-    suggested: sourced(`${path}.recommended`, format),
+    suggested: sourced(`${actionPath}.recommended`, format),
     estimate: sourced(`${path}.estimate.value`, format),
     lo: sourced(`${path}.estimate.lo`, format),
     hi: sourced(`${path}.estimate.hi`, format),
@@ -421,7 +425,7 @@ export type QueueItem =
 /** A candidate as its Queue component draws it, or null for one no Queue
  *  component draws (a kind the app does not know, or a correction factor,
  *  which Harmonic no longer advises: §2.5, 2026-10-20), or one whose served
- *  findings or analysis lack what its component reads. The candidates are served data: one
+ *  findings, analysis or action rows lack what its component reads. The candidates are served data: one
  *  the Queue cannot draw is left out, never fatal to the screen. */
 function item(name: QueueStore, candidate: Candidate): QueueItem | null {
   const s = store(name);
@@ -441,7 +445,7 @@ function item(name: QueueStore, candidate: Candidate): QueueItem | null {
       && r.members?.length).map((r) => r.span!.start_min);
     if (starts.length === 0) return null;
     const start = Math.min(...starts);
-    return s.analyze.basal.some((b) => b.slot === start / 30)
+    return s.analyze.basal.some((b) => b.slot === start / 30) && candidate.action?.some((a) => a.start_min === start)
       ? { ...drawnAs, kind: 'setting', data: basalSetting(name, start) } : null;
   }
   if (candidate.subject === 'setting:carb_ratio') {

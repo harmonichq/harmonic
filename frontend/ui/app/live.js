@@ -56,9 +56,10 @@ const WINDOWS = ['14', '30', '90'];
  *  the 30 d basal estimate among it, and the basal estimates. A Prompt answer also changes the reads that drop
  *  false lows or count the answers: the low events, the profiles, Meal size and the outcomes. A carb write
  *  changes those that count the Carb log: the low events and the insulin (its Average daily carbs).
- *  The Queue's reads rest on the analysis too, but are not forgotten here: its Setting writes send the guidance
- *  they read, so one read afresh while the Queue still draws its earlier card would record a suggestion other
- *  than the one drawn; kept, the engine refuses such a write as stale (design.md, #692). */
+ *  The Queue's reads rest on the analysis too, its own pooled one (ADR 702 rule 5), but are not forgotten here:
+ *  its Setting writes send the guidance they read, so one read afresh while the Queue still draws its earlier
+ *  card would record a suggestion other than the one drawn; kept, the engine refuses such a write as stale
+ *  (design.md, #692). Its pooled analysis is kept with that guidance, so the card prints one revision. */
 const ANSWER_CHANGES = ['analyze', 'outcomes',
   ...WINDOWS.flatMap((w) => [`low-events ${w}`, `time-of-day ${w}`, `meal-size ${w}`, `basal ${w}`])];
 const CARB_CHANGES = ['analyze', ...WINDOWS.flatMap((w) => [`low-events ${w}`, `insulin ${w}`, `basal ${w}`])];
@@ -94,16 +95,17 @@ const caseFile = (subject, { summary, traces }) => (subject.startsWith('habit:')
   : { traces: { ...traceChart(traces),
     causes: traces.causes.map(({ subject: cause, pattern }) => ({ subject: cause, pattern: cohort(pattern) })) } });
 
-/** gen_ui_fixtures._ic_blocks: the carb-ratio blocks the engine stages a move for, with the runs they count. */
+/** gen_ui_fixtures._ic_blocks: the carb-ratio blocks the engine stages a move for, with the runs they count. Their
+ *  suggestion is the guidance candidate's action, which a Done records (ADR 702 rule 5). */
 const icBlocks = (blocks) => blocks.filter((b) => b.asserts_move).map((b) => ({
   block_id: b.block_id, start_min: b.start_min, end_min: b.end_min, current_values: b.current_values,
-  recommended: b.recommended, estimate: { value: b.estimate.value, lo: b.estimate.lo, hi: b.estimate.hi },
+  estimate: { value: b.estimate.value, lo: b.estimate.lo, hi: b.estimate.hi },
   evidence: { counted_runs: b.evidence.counted_runs },
 }));
 
 /** gen_ui_fixtures._queue_store's basal: the slots the engine stages a move for, with their nights. */
 const stagedSlots = (basal) => basal.filter((b) => b.asserts_move).map((b) => ({
-  slot: b.slot, label: b.label, current: b.current, recommended: b.recommended, estimate: b.estimate, days: b.days,
+  slot: b.slot, label: b.label, current: b.current, estimate: b.estimate, days: b.days,
   evidence: { night_roster: b.evidence.night_roster.map(({ date, delivered_rate, programmed_rate }) =>
     ({ date, delivered_rate, programmed_rate })) },
 }));
@@ -206,11 +208,16 @@ export function createLive({ client, glossary, memory = null,
     if (!reads.has(key)) {
       const n = (begun.get(key) ?? 0) + 1;
       begun.set(key, n);
-      reads.set(key, run(() => begun.get(key) === n).catch((error) => { reads.delete(key); throw error; }));
+      reads.set(key, run(() => begun.get(key) === n).catch((error) => { forget(key); throw error; }));
     }
     return reads.get(key);
   };
-  const forget = (...keys) => keys.forEach((key) => reads.delete(key));
+  /** The Queue's analysis is the one its guidance is built from, so whatever forgets either forgets both: a
+   *  Queue write, a catch-up, a Retry and a failed read read them again together, and a Setting card never
+   *  prints one revision's suggestion beside another's number, nights and dots (ADR 702 rule 5). */
+  const TOGETHER = { guidance: 'analyze-pooled', 'analyze-pooled': 'guidance' };
+  const forget = (...keys) => keys.flatMap((key) => [key, TOGETHER[key] ?? []].flat())
+    .forEach((key) => reads.delete(key));
 
   // The reads whose answer the engine served from before its last sync (#566).
   const behindReads = new Set();
@@ -225,8 +232,12 @@ export function createLive({ client, glossary, memory = null,
 
   const guidance = () => once('guidance', async () => served('guidance', await client.fetchGuidance()));
   const findings = () => once('findings', async () => served('findings', await client.fetchDiagnoseFindings()));
-  /** The analysis at the engine's default window, 30 days: the Queue's, and the Overview's 30 d basal estimate. */
+  /** The analysis at the engine's default window, 30 days: the Overview's 30 d basal estimate. */
   const analyze = () => once('analyze', async () => served('analyze', await client.fetchAnalysis()));
+  /** The pooled 30 d analysis the guidance is built from: the Queue's, so a Setting card prints the analysis its
+   *  suggestion comes from (ADR 702 rule 5). */
+  const pooled = () => once('analyze-pooled', async () => served('analyze-pooled',
+    await client.fetchAnalysis(Number(DEFAULT_ANALYSIS), { pool: true })));
   const trials = () => once('trials', async () => served('trials', await client.fetchVerifyTrials()));
   const focus = () => once('focus', async () => served('focus', await client.fetchFocuses()));
   const status = () => once('status', async () => {
@@ -268,7 +279,7 @@ export function createLive({ client, glossary, memory = null,
       await client.fetchExploreTimeOfDay(Number(window)));
   });
   /** gen_ui_fixtures._windows: one window's 48 basal slots, for the Overview's basal estimate. The 30 d
-   *  analysis is the Queue's own read, shared. */
+   *  analysis is the default one, unpooled. */
   const basal = (window) => once(`basal ${window}`, async () => {
     const answer = served(`basal ${window}`,
       window === DEFAULT_ANALYSIS ? await analyze() : await client.fetchAnalysis(Number(window)));
@@ -329,7 +340,7 @@ export function createLive({ client, glossary, memory = null,
    *  roster read now. */
   const queue = (held) => once('queue', async () => {
     const [served, guided, analysis, roster, focused] = await Promise.all([
-      findings(), guidance(), analyze(), held ?? trials(), focus()]);
+      findings(), guidance(), pooled(), held ?? trials(), focus()]);
     // gen_ui_fixtures._queue_store: the rows a Queue component reads, among them every admitted setting block
     // and each admitted standalone habit's own row, which its card's tone is read from (ADR 528).
     const habits = guided.candidates.filter((c) => c.kind === 'habit' && c.admitted).map((c) => c.subject);
@@ -476,7 +487,7 @@ export function createLive({ client, glossary, memory = null,
   let shownWindow = FIRST_WINDOW;
   /** The answers each tab shows; the NavBar's badges read status and the Prompts on every tab. */
   const TABS = {
-    queue: { read: queue, keys: ['queue', 'findings', 'guidance', 'analyze', 'trials', 'focus'] },
+    queue: { read: queue, keys: ['queue', 'findings', 'guidance', 'analyze-pooled', 'trials', 'focus'] },
     changes: { read: changes, keys: ['changes', 'trials'] },
     // The selected window, then the other two read behind it (#566), so a switch draws at once.
     overview: { read: () => {
@@ -487,7 +498,7 @@ export function createLive({ client, glossary, memory = null,
           .then(() => remember(), () => undefined);
       });
     },
-      // The 30 d basal estimate is the Queue's analysis, so the Overview reads it again with its own.
+      // The 30 d basal estimate is the default analysis, which the Overview alone reads.
       keys: ['outcomes', 'analyze', ...WINDOWS.flatMap((w) => [`time-of-day ${w}`, `basal ${w}`, `meal-size ${w}`,
         `low-events ${w}`, `insulin ${w}`])] },
     // Day reads the engine's one target range, which every window's profile serves; the Overview's first.
@@ -611,7 +622,8 @@ export function createLive({ client, glossary, memory = null,
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   }
 
-  // What a Queue or Changes write changes: the guidance, the change roster, and both screens' answers.
+  // What a Queue or Changes write changes: the guidance (with the Queue's analysis), the change roster, and both
+  // screens' answers.
   const FOLLOW_UP = ['queue', 'changes', 'guidance', 'trials', 'focus', 'findings'];
   const both = () => Promise.all([queue(), changes()]);
   /** The day the Day screen last read, which a Prompt answer leaves for the app to read again (#610). */

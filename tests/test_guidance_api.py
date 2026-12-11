@@ -9,7 +9,7 @@ try:
 except ImportError:  # pragma: no cover
     TestClient = None
 
-from tests.test_api import _seed
+from tests.test_api import _seed, _token
 from ciq_autotune.store import Store
 from scripts.qa_e2e_cases import QA_CASES, materialize_case
 
@@ -43,10 +43,11 @@ class GuidanceApiTest(unittest.TestCase):
         from ciq_autotune.analyzers.scenario import outcome_patterns
         with patch.dict(outcome_patterns._GATES, {"highs_after_meals": 6}):
             _tmp, app, client = self._case_client("behavioral-carb-undercount")
+            token = _token(client.get("/api/guidance").json(), "pattern:highs_after_meals")
             before = app.state.result_cache.version
             response = client.post(
                 "/api/focus", json={"pattern_key": "highs_after_meals",
-                                     "outcome_window": WHOLE_DAY_OUTCOME_WINDOW},
+                                     "outcome_window": WHOLE_DAY_OUTCOME_WINDOW, "state_token": token},
             )
             active = client.get("/api/guidance").json()["active_watch"]
             listed = client.get("/api/focus").json()["focuses"][0]
@@ -94,6 +95,7 @@ class GuidanceApiTest(unittest.TestCase):
             "lever": "missed_meal", "subject": "habit:missed_meal",
             "request_id": "00000000-0000-4000-8000-000000000528",
             "input_revision": roster["input_revision"], "analysis_generation": guidance["analysis_generation"],
+            "state_token": _token(guidance, "habit:missed_meal"),
         })
         self.assertEqual(response.status_code, 200, response.text)
         record = response.json()["record"]
@@ -123,6 +125,7 @@ class GuidanceApiTest(unittest.TestCase):
             "lever": "missed_meal", "subject": "habit:missed_meal",
             "request_id": "00000000-0000-4000-8000-000000000528",
             "input_revision": roster["input_revision"], "analysis_generation": guidance["analysis_generation"],
+            "state_token": _token(guidance, "habit:missed_meal"),
         })
         self.assertEqual(retried.json()["record"]["id"], record["id"])
         resolved = client.post(f"/api/focus/{record['id']}/resolve")
@@ -133,7 +136,8 @@ class GuidanceApiTest(unittest.TestCase):
         """ADR 528: a lever Focus stored with no subject (as every one was before
         habits had a key) is listed under ``habit:<lever>``."""
         tmp, _app, client = self._case_client("behavioral-missed-meal")
-        self.assertEqual(client.post("/api/focus", json={"lever": "missed_meal"}).status_code, 200)
+        token = _token(client.get("/api/guidance").json(), "habit:missed_meal")
+        self.assertEqual(client.post("/api/focus", json={"lever": "missed_meal", "state_token": token}).status_code, 200)
         with Store.open(tmp.name) as store, store.conn:
             store.conn.execute("UPDATE follow_up_records SET record_json = json_remove(record_json, '$.subject') "
                                "WHERE kind = 'focus'")
@@ -155,6 +159,7 @@ class GuidanceApiTest(unittest.TestCase):
             "pattern_key": offered["key"], "subject": offered["subject"], "outcome_window": scope,
             "request_id": "00000000-0000-4000-8000-000000000404",
             "input_revision": roster["input_revision"], "analysis_generation": guidance["analysis_generation"],
+            "state_token": _token(guidance, offered["subject"]),
         })
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["record"]["decision_context"]["outcome_window"], scope)
@@ -170,6 +175,7 @@ class GuidanceApiTest(unittest.TestCase):
             response = client.post("/api/focus", json={
                 "pattern_key": pattern["pattern_key"],
                 "outcome_window": WHOLE_DAY_OUTCOME_WINDOW,
+                "state_token": pattern["state_token"],
             })
             self.assertEqual(response.status_code == 200,
                              pattern["pattern_key"] in listed,
@@ -185,6 +191,7 @@ class GuidanceApiTest(unittest.TestCase):
             listed = {row["key"]: row["levers"] for row in client.get(
                 "/api/focus").json()["pinnable_patterns"]}
             findings = client.get("/api/diagnose/findings").json()
+            guidance = client.get("/api/guidance").json()
             # A Pattern's causes, on its row or on the habit row it is served as.
             counters = {row["served_as"]["subject"] if row.get("served_as") else row["id"]:
                         (row.get("served_as") or row).get("cause_counts") or []
@@ -197,6 +204,7 @@ class GuidanceApiTest(unittest.TestCase):
                     response = client.post("/api/focus", json={
                         "pattern_key": pattern["key"], "lever": lever,
                         "outcome_window": WHOLE_DAY_OUTCOME_WINDOW,
+                        "state_token": _token(guidance, f"pattern:{pattern['key']}"),
                     })
                     tried += 1
                     self.assertEqual(response.status_code == 200,
@@ -235,14 +243,16 @@ class GuidanceApiTest(unittest.TestCase):
         subject = "pattern:highs_after_meals"
         with patch.object(watched_change, "_reviewable_trials", no_history):
             snoozed = client.put(f"/api/guidance/preferences/{subject}",
-                                 json={"generation": guidance["analysis_generation"]})
+                                 json={"generation": guidance["analysis_generation"],
+                                       "state_token": _token(guidance, subject)})
             self.assertEqual(snoozed.status_code, 200, snoozed.text)
             self.assertTrue(current(tmp))
             restored = client.delete(f"/api/guidance/preferences/{subject}")
             self.assertEqual(restored.status_code, 200, restored.text)
             self.assertTrue(current(tmp))
             pinned = client.post("/api/focus", json={
-                "pattern_key": "highs_after_meals", "outcome_window": WHOLE_DAY_OUTCOME_WINDOW})
+                "pattern_key": "highs_after_meals", "outcome_window": WHOLE_DAY_OUTCOME_WINDOW,
+                "state_token": _token(guidance, subject)})
             self.assertEqual(pinned.status_code, 200, pinned.text)
             self.assertTrue(current(tmp))
             ended = client.post(f"/api/focus/{pinned.json()['id']}/resolve")
@@ -352,13 +362,15 @@ class GuidanceApiTest(unittest.TestCase):
         guidance = client.get("/api/guidance").json()
         subject = "setting:basal_rate"
         ok(client.put(f"/api/guidance/preferences/{subject}",
-                      json={"generation": guidance["analysis_generation"]}), tmp, "snooze")
+                      json={"generation": guidance["analysis_generation"],
+                            "state_token": _token(guidance, subject)}), tmp, "snooze")
         ok(client.delete(f"/api/guidance/preferences/{subject}"), tmp, "restore")
         guidance = client.get("/api/guidance").json()
         done = ok(client.post("/api/plan/apply", json={
             "request_id": "00000000-0000-4000-8000-000000000669",
             "input_revision": guidance["input_revision"], "subject": subject,
-            "analysis_generation": guidance["analysis_generation"]}), tmp, "Done")
+            "analysis_generation": guidance["analysis_generation"],
+            "state_token": _token(guidance, subject)}), tmp, "Done")
         ok(client.post("/api/plan/history/withdraw", json={
             "request_id": "00000000-0000-4000-8000-000000000670",
             "input_revision": client.get("/api/focus").json()["input_revision"],
@@ -366,7 +378,8 @@ class GuidanceApiTest(unittest.TestCase):
 
         tmp, client = reconciled("pattern-meal-two-causes")
         pinned = ok(client.post("/api/focus", json={
-            "pattern_key": "highs_after_meals", "outcome_window": WHOLE_DAY_OUTCOME_WINDOW}),
+            "pattern_key": "highs_after_meals", "outcome_window": WHOLE_DAY_OUTCOME_WINDOW,
+            "state_token": _token(client.get("/api/guidance").json(), "pattern:highs_after_meals")}),
             tmp, "Focus")
         ok(client.post(f"/api/focus/{pinned['id']}/resolve"), tmp, "Focus End")
 
@@ -481,7 +494,8 @@ class GuidanceApiTest(unittest.TestCase):
             nonlocal calls
             calls += 1
             roster = real_build(*args, **kwargs)
-            if calls > 1:
+            # Ready for the card's read and the pin's own check; withheld for its write.
+            if calls > 2:
                 row = next(item for item in roster
                            if item["key"] == "highs_after_meals")
                 row["readiness"] = {**row["readiness"], "verdict": "withheld"}
@@ -490,11 +504,12 @@ class GuidanceApiTest(unittest.TestCase):
         with patch.dict(outcome_patterns._GATES, {"highs_after_meals": 6}), \
              patch.object(guidance_module, "build_outcome_patterns", crossing_build):
             tmp, _app, client = self._case_client("behavioral-carb-undercount")
+            token = _token(client.get("/api/guidance").json(), "pattern:highs_after_meals")
             response = client.post(
                 "/api/focus", json={"pattern_key": "highs_after_meals",
-                                     "outcome_window": WHOLE_DAY_OUTCOME_WINDOW},
+                                     "outcome_window": WHOLE_DAY_OUTCOME_WINDOW, "state_token": token},
             )
-        self.assertEqual(response.status_code, 409)
+        self.assertEqual((response.status_code, response.json()["detail"]), (409, "ineligible_source"))
         with Store.open(tmp.name) as store:
             self.assertIsNone(store.active_focus())
 
@@ -505,7 +520,7 @@ class GuidanceApiTest(unittest.TestCase):
         before = app.state.result_cache.version
         saved = client.put(
             f"/api/guidance/preferences/{subject}",
-            json={"generation": current["analysis_generation"]},
+            json={"generation": current["analysis_generation"], "state_token": _token(current, subject)},
         )
         self.assertEqual(saved.status_code, 200, saved.text)
         self.assertEqual(app.state.result_cache.version - before, 1)
@@ -559,7 +574,8 @@ class GuidanceApiTest(unittest.TestCase):
             current = client.get("/api/guidance").json()  # its own pooled analysis
             self.assertEqual(counts["analyze"], 3)
             saved = client.put("/api/guidance/preferences/pattern:highs_after_meals",
-                               json={"generation": current["analysis_generation"]})
+                               json={"generation": current["analysis_generation"],
+                                     "state_token": _token(current, "pattern:highs_after_meals")})
             self.assertEqual(saved.status_code, 200, saved.text)
             # Kept in memory, not merely reloadable from the derived results.
             self.assertTrue(app.state.result_cache.contains(("meal-size",)))
@@ -609,7 +625,8 @@ class GuidanceApiTest(unittest.TestCase):
              patch.object(api_mod, "prepare_findings_projection",
                           counting("findings", api_mod.prepare_findings_projection)):
             saved = client.put(f"/api/guidance/preferences/{subject}",
-                               json={"generation": current["analysis_generation"]})
+                               json={"generation": current["analysis_generation"],
+                                     "state_token": _token(current, subject)})
             self.assertEqual(saved.status_code, 200, saved.text)
             aside = client.get("/api/guidance").json()
             self.assertEqual(client.get("/api/diagnose/findings").status_code, 200)
@@ -691,7 +708,8 @@ class GuidanceApiTest(unittest.TestCase):
         from before the pin that changed it."""
         _tmp, _app, client = self._case_client("behavioral-missed-meal")
         self.assertIsNone(client.get("/api/outcomes/trend").json()["watched_change"])
-        pinned = client.post("/api/focus", json={"lever": "missed_meal"})
+        token = _token(client.get("/api/guidance").json(), "habit:missed_meal")
+        pinned = client.post("/api/focus", json={"lever": "missed_meal", "state_token": token})
         self.assertEqual(pinned.status_code, 200, pinned.text)
         watched = client.get("/api/outcomes/trend").json()["watched_change"]
         self.assertEqual(watched["lever"], "missed_meal")
@@ -705,7 +723,8 @@ class GuidanceApiTest(unittest.TestCase):
         self.assertEqual(current["disposition"], "eligible_action")
         subject = current["selected"]["subject"]
         path = f"/api/guidance/preferences/{subject}"
-        saved = client.put(path, json={"generation": current["analysis_generation"]})
+        token = _token(current, subject)
+        saved = client.put(path, json={"generation": current["analysis_generation"], "state_token": token})
         self.assertEqual(saved.status_code, 200, saved.text)
         aside = client.get("/api/guidance").json()
         self.assertEqual(aside["admission"]["state"], "available")
@@ -713,7 +732,7 @@ class GuidanceApiTest(unittest.TestCase):
         self.assertTrue(next(row for row in aside["candidates"]
                              if row["subject"] == subject)["preference"]["set_aside"])
         self.assertGreater(aside["input_revision"], current["input_revision"])
-        stale = client.put(path, json={"generation": current["analysis_generation"]})
+        stale = client.put(path, json={"generation": current["analysis_generation"], "state_token": token})
         self.assertEqual(stale.status_code, 409)
         restored = client.delete(path)
         self.assertEqual(restored.status_code, 200, restored.text)
@@ -827,11 +846,12 @@ class GuidanceApiTest(unittest.TestCase):
         subject = read["candidates"][0]["subject"]
         path = f"/api/guidance/preferences/{subject}"
         self.assertEqual(client.put(path, json={"generation": read["analysis_generation"]}).status_code, 401)
-        self.assertEqual(client.put(path, headers=headers, json={"generation": "stale"}).status_code, 409)
+        token = _token(read, subject)
+        self.assertEqual(client.put(path, headers=headers, json={"generation": "stale", "state_token": token}).status_code, 409)
         self.assertEqual(client.put("/api/guidance/preferences/unknown", headers=headers,
-                                    json={"generation": read["analysis_generation"]}).status_code, 404)
-        self.assertEqual(client.put(path, headers=headers,
-                                    json={"generation": read["analysis_generation"], "reason": "later"}).status_code, 200)
+                                    json={"generation": read["analysis_generation"], "state_token": token}).status_code, 404)
+        self.assertEqual(client.put(path, headers=headers, json={
+            "generation": read["analysis_generation"], "reason": "later", "state_token": token}).status_code, 200)
         after = client.get("/api/guidance", headers=headers).json()
         row = next(row for row in after["candidates"] if row["subject"] == subject)
         self.assertTrue(row["preference"]["set_aside"])
@@ -862,7 +882,7 @@ class GuidanceApiTest(unittest.TestCase):
         subject = read["candidates"][0]["subject"]
         response = client.put(
             f"/api/guidance/preferences/{subject}", headers=headers,
-            json={"generation": read["analysis_generation"]},
+            json={"generation": read["analysis_generation"], "state_token": _token(read, subject)},
         )
         self.assertEqual(response.status_code, 409)
 
@@ -900,7 +920,8 @@ class GuidanceApiTest(unittest.TestCase):
             "setting:isf", decided_at="2026-01-01 00:00:00", reason=None,
             comparison_version="383:1", state={"kind": "setting"}))
         response = client.put(f"/api/guidance/preferences/{subject}",
-                              json={"generation": current["analysis_generation"]})
+                              json={"generation": current["analysis_generation"],
+                                    "state_token": _token(current, subject)})
         competitor.join()
         self.assertEqual(response.status_code, 409, response.text)
         with Store.open_readonly(tmp.name) as store:
@@ -944,7 +965,7 @@ class GuidanceApiTest(unittest.TestCase):
             self.assertEqual(client.get("/api/guidance", headers=headers).status_code, 503)
             response = client.put(
                 "/api/guidance/preferences/setting:basal_rate", headers=headers,
-                json={"generation": "prior"},
+                json={"generation": "prior", "state_token": "prior"},
             )
         self.assertEqual(response.status_code, 503)
 
@@ -1036,8 +1057,9 @@ class GuidanceApiTest(unittest.TestCase):
             db_path=tmp.name, token="secret", enable_fetch_loop=False,
         ))
         headers = {"Authorization": "Bearer secret"}
+        token = _token(client.get("/api/guidance", headers=headers).json(), "habit:missed_meal")
         self.assertEqual(client.post(
-            "/api/focus", headers=headers, json={"lever": "missed_meal"},
+            "/api/focus", headers=headers, json={"lever": "missed_meal", "state_token": token},
         ).status_code, 200)
         current = client.get("/api/guidance", headers=headers).json()
         self.assertEqual(current["active_watch"]["kind"], "focus")
@@ -1046,7 +1068,7 @@ class GuidanceApiTest(unittest.TestCase):
         self.assertEqual(current["active_watch"]["subject"], "habit:missed_meal")
         response = client.put(
             "/api/guidance/preferences/habit:missed_meal", headers=headers,
-            json={"generation": current["analysis_generation"]},
+            json={"generation": current["analysis_generation"], "state_token": token},
         )
         self.assertEqual(response.status_code, 200)
         after = client.get("/api/guidance", headers=headers).json()
@@ -1087,9 +1109,196 @@ class GuidanceApiTest(unittest.TestCase):
             materialize_case(store, next(case for case in QA_CASES if case.name == "behavioral-missed-meal"))
         client = TestClient(create_app(db_path=tmp.name, token="secret", enable_fetch_loop=False))
         headers = {"Authorization": "Bearer secret"}
-        self.assertEqual(client.get("/api/guidance", headers=headers).status_code, 200)
+        token = _token(client.get("/api/guidance", headers=headers).json(), "habit:missed_meal")
         self.assertEqual(client.post("/api/plan/apply", headers=headers).status_code, 422)
-        first = client.post("/api/focus", headers=headers, json={"lever": "missed_meal"})
+        self.assertEqual(client.post("/api/focus", headers=headers, json={"lever": "missed_meal"}).status_code, 422,
+                         "a Focus names its card (ADR 702)")
+        first = client.post("/api/focus", headers=headers, json={"lever": "missed_meal", "state_token": token})
         self.assertEqual(first.status_code, 200)
-        second = client.post("/api/focus", headers=headers, json={"lever": "missed_meal"})
+        second = client.post("/api/focus", headers=headers, json={"lever": "missed_meal", "state_token": token})
         self.assertEqual(second.status_code, 409)
+
+
+@unittest.skipIf(TestClient is None, "api extra not installed")
+class StateTokenTest(unittest.TestCase):
+    """ADR 702: every served candidate but an absent row carries a state token that
+    changes with anything a write on it records, and with nothing else. Each store is
+    a manufactured lane (scripts/qa_e2e_cases.py) read through the analyzers; the
+    tokens are compared, never recomputed."""
+
+    def _client(self, build):
+        from ciq_autotune.api import create_app
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        path = directory.name + "/synthetic.sqlite"
+        with Store.open(path) as store:
+            build(store)
+        return path, TestClient(create_app(db_path=path, token="", enable_fetch_loop=False))
+
+    def _candidates(self, build):
+        _path, client = self._client(build)
+        return {row["subject"]: row for row in client.get("/api/guidance").json()["candidates"]}
+
+    @staticmethod
+    def _basal(rate):
+        from scripts.qa_e2e_cases import _materialize_basal_coverage
+        return lambda store: _materialize_basal_coverage(store, clean_rate=rate)
+
+    @staticmethod
+    def _carb_ratio(measured, segments=None):
+        """The all-day meal lane at ``measured`` g/U, under a profile of carb-ratio
+        ``segments`` ((start, ratio), ...) when given."""
+        from scripts.qa_e2e_cases import _ic_block_evidence_settings, _materialize_ic_coverage
+
+        def build(store):
+            _materialize_ic_coverage(store, measured_ratio=measured)
+            if segments is not None:
+                store.upsert_settings_snapshot(
+                    datetime(2024, 3, 1).strftime("%Y-%m-%d %H:%M:%S"),
+                    _ic_block_evidence_settings(segments))
+        return build
+
+    def test_the_same_store_serves_the_same_token(self):
+        self.assertEqual(self._candidates(self._basal(0.48))["setting:basal_rate"]["state_token"],
+                         self._candidates(self._basal(0.48))["setting:basal_rate"]["state_token"])
+
+    def test_a_basal_suggestion_moved_moves_its_token(self):
+        low = self._candidates(self._basal(0.48))["setting:basal_rate"]
+        high = self._candidates(self._basal(0.50))["setting:basal_rate"]
+        self.assertEqual([a["recommended"] for a in (*low["action"], *high["action"])], [0.48, 0.5])
+        self.assertNotEqual(low["state_token"], high["state_token"])
+
+    def test_a_carb_ratio_member_start_moved_alone_moves_its_token(self):
+        # One block, one suggestion, one Snooze baseline: only the member starts a
+        # Done records differ (design.md, Fact 4).
+        early = self._candidates(self._carb_ratio(8.0, ((0, 10.0), (360, 10.0))))["setting:carb_ratio"]
+        late = self._candidates(self._carb_ratio(8.0, ((0, 10.0), (480, 10.0))))["setting:carb_ratio"]
+        self.assertEqual([(a["start_min"], a["end_min"], a["recommended"], a["member_start_mins"])
+                          for a in (*early["action"], *late["action"])],
+                         [(0, 1440, 9.0, [0, 360]), (0, 1440, 9.0, [0, 480])])
+        self.assertNotEqual(early["state_token"], late["state_token"])
+
+    def test_a_carb_ratio_block_bound_moved_moves_its_token(self):
+        noon = self._candidates(self._carb_ratio(8.0, ((0, 10.0), (720, 12.0))))["setting:carb_ratio"]
+        one = self._candidates(self._carb_ratio(8.0, ((0, 10.0), (780, 12.0))))["setting:carb_ratio"]
+        self.assertEqual([(a["start_min"], a["end_min"], a["recommended"])
+                          for a in (*noon["action"], *one["action"])], [(0, 720, 9.0), (0, 780, 9.0)])
+        self.assertNotEqual(noon["state_token"], one["state_token"])
+
+    def test_a_patterns_chosen_member_action_moved_moves_its_token(self):
+        lower = self._candidates(self._carb_ratio(8.0))["pattern:highs_after_meals"]
+        raised = self._candidates(self._carb_ratio(12.0))["pattern:highs_after_meals"]
+        self.assertIsNotNone(lower["action"])
+        self.assertIsNone(raised["action"])
+        self.assertNotEqual(lower["state_token"], raised["state_token"])
+
+    def test_a_patterns_setting_moved_moves_its_token(self):
+        # The same member and action chosen, so the same Snooze baseline; only the
+        # carb ratio a Focus on the Pattern records differs.
+        nine = self._candidates(self._carb_ratio(8.0))["pattern:highs_after_meals"]
+        lower = self._candidates(self._carb_ratio(7.5))["pattern:highs_after_meals"]
+        self.assertEqual([a["recommended"] for a in (*nine["action"], *lower["action"])], [9.0, 8.8])
+        self.assertNotEqual(nine["state_token"], lower["state_token"])
+
+    def test_a_write_on_a_pattern_whose_setting_moved_is_refused_and_records_nothing(self):
+        """A settings capture re-records the profile with the morning carb-ratio block
+        split in two at one ratio: the Pattern's card now carries the block's new
+        member starts, which a Focus on it records (its Snooze baseline is unchanged).
+        A Snooze that names the card drawn before the capture is refused and stores
+        nothing; the card drawn again is snoozed. Its Focus is refused by the same
+        check (``drawn_candidate``), but this store's carb ratio Trial occupies the
+        Focus admission, and it is the only QA store whose Pattern is ready on a
+        Setting action beside a pinnable habit."""
+        from datetime import timedelta
+        from scripts.qa_e2e_cases import _IC_BLOCK_EVIDENCE_FIRST, _ic_block_evidence_settings
+        subject = "pattern:lows_after_meals"
+        case = next(case for case in QA_CASES if case.name == "ic-block-evidence")
+        path, client = self._client(lambda store: materialize_case(store, case))
+        card = next(row for row in client.get("/api/guidance").json()["candidates"] if row["subject"] == subject)
+        self.assertEqual((card["readiness"]["verdict"], [a["member_start_mins"] for a in card["action"]]),
+                         ("ready", [[0]]))
+        with Store.open(path) as store:
+            store.upsert_settings_snapshot(
+                datetime.combine(_IC_BLOCK_EVIDENCE_FIRST + timedelta(days=20), datetime.min.time())
+                .strftime("%Y-%m-%d %H:%M:%S"),
+                _ic_block_evidence_settings(((0, 5.0), (360, 5.0), (720, 6.0))))
+        current = client.get("/api/guidance").json()
+        moved = next(row for row in current["candidates"] if row["subject"] == subject)
+        self.assertEqual([a["member_start_mins"] for a in moved["action"]], [[0, 360]])
+        path_ = f"/api/guidance/preferences/{subject}"
+        refused = client.put(path_, json={"generation": current["analysis_generation"],
+                                          "state_token": card["state_token"]})
+        self.assertEqual(refused.status_code, 412, refused.text)
+        self.assertEqual(refused.json()["detail"]["code"], "superseded_suggestion")
+        with Store.open_readonly(path) as store:
+            self.assertEqual(store.guidance_preferences(), [])
+        saved = client.put(path_, json={"generation": current["analysis_generation"],
+                                        "state_token": moved["state_token"]})
+        self.assertEqual(saved.status_code, 200, saved.text)
+
+    def test_every_candidate_but_an_absent_row_carries_a_token(self):
+        from ciq_autotune.guidance import COMPARISON_VERSION
+        path, client = self._client(self._basal(0.48))
+        with Store.open(path) as store:
+            # A correction factor set aside before ADR 564 is served as an absent row.
+            store.save_guidance_preference(
+                "setting:isf", decided_at=datetime(2024, 5, 1).strftime("%Y-%m-%d %H:%M:%S"), reason=None,
+                comparison_version=COMPARISON_VERSION, state={"kind": "setting", "action": [], "seriousness": []})
+        rows = client.get("/api/guidance").json()["candidates"]
+        absent = [row for row in rows if row.get("absent")]
+        self.assertEqual([row["subject"] for row in absent], ["setting:isf"])
+        self.assertNotIn("state_token", absent[0])
+        served = [row for row in rows if not row.get("absent")]
+        self.assertTrue(served)
+        self.assertTrue(all(isinstance(row.get("state_token"), str) and row["state_token"] for row in served))
+
+    def test_a_focus_a_snooze_and_a_restart_change_no_token(self):
+        from ciq_autotune.api import create_app
+        path, client = self._client(
+            lambda store: materialize_case(store, next(c for c in QA_CASES if c.name == "behavioral-missed-meal")))
+
+        def tokens(reader=client):
+            return {row["subject"]: row["state_token"] for row in reader.get("/api/guidance").json()["candidates"]}
+        before = tokens()
+        guidance = client.get("/api/guidance").json()
+        pinned = client.post("/api/focus", json={
+            "lever": "missed_meal", "subject": "habit:missed_meal", "request_id": "token-focus",
+            "input_revision": client.get("/api/focus").json()["input_revision"],
+            "analysis_generation": guidance["analysis_generation"], "state_token": before["habit:missed_meal"]})
+        self.assertEqual(pinned.status_code, 200, pinned.text)
+        self.assertEqual(tokens(), before, "a Focus")
+        guidance = client.get("/api/guidance").json()
+        snoozed = client.put("/api/guidance/preferences/pattern:highs_after_meals", json={
+            "generation": guidance["analysis_generation"], "state_token": before["pattern:highs_after_meals"]})
+        self.assertEqual(snoozed.status_code, 200, snoozed.text)
+        self.assertEqual(tokens(), before, "a Snooze")
+        # A restart answers from the derived-results file.
+        restarted = TestClient(create_app(db_path=path, token="", enable_fetch_loop=False))
+        self.assertEqual(tokens(restarted), before, "a restart")
+
+    def test_a_snooze_on_a_superseded_card_is_refused_and_stores_nothing(self):
+        from scripts.qa_e2e_cases import _materialize_basal_coverage
+        path, client = self._client(self._basal(0.48))
+        drawn = next(row for row in client.get("/api/guidance").json()["candidates"]
+                     if row["subject"] == "setting:basal_rate")
+        # A sync re-reads the lane's deliveries at a higher clean rate: the suggestion moves.
+        with Store.open(path) as store:
+            _materialize_basal_coverage(store, clean_rate=0.50, include_settings=False)
+        guidance = client.get("/api/guidance").json()
+        response = client.put("/api/guidance/preferences/setting:basal_rate", json={
+            "generation": guidance["analysis_generation"], "state_token": drawn["state_token"]})
+        self.assertEqual(response.status_code, 412, response.text)
+        self.assertEqual(response.json()["detail"]["code"], "superseded_suggestion")
+        with Store.open_readonly(path) as store:
+            self.assertEqual(store.guidance_preferences(), [])
+        missing = client.put("/api/guidance/preferences/setting:basal_rate",
+                             json={"generation": guidance["analysis_generation"]})
+        self.assertEqual(missing.status_code, 422, missing.text)
+        current = next(row for row in guidance["candidates"] if row["subject"] == "setting:basal_rate")
+        saved = client.put("/api/guidance/preferences/setting:basal_rate", json={
+            "generation": guidance["analysis_generation"], "state_token": current["state_token"]})
+        self.assertEqual(saved.status_code, 200, saved.text)
+        with Store.open_readonly(path) as store:
+            (preference,) = store.guidance_preferences()
+        self.assertEqual([a["recommended"] for a in preference["state"]["action"]], [0.5],
+                         "the baseline of the suggestion the card drew")

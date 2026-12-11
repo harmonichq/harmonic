@@ -77,7 +77,7 @@ test('each write sends its method and JSON body', async () => {
   const { fetch, calls } = fakeFetch();
   const api = makeDeps({ fetch });
   await api.saveCredentials({ email: 'a@example.invalid', password: 'p', region: 'US' });
-  await api.setGuidancePreference('pattern:highs after meals', { generation: 'g1' });
+  await api.setGuidancePreference('pattern:highs after meals', { generation: 'g1', state_token: 't1' });
   await api.restoreGuidancePreference('pattern:highs after meals');
   await api.pinFocus({ pattern_key: 'k', outcome_window: { start_min: 0, end_min: 1440 } });
   await api.resolveFocus(7);
@@ -96,7 +96,7 @@ test('each write sends its method and JSON body', async () => {
     ['PATCH', '/api/carbs/12'],
     ['POST', '/api/prompts/answer'],
   ]);
-  assert.deepEqual(body(calls[1]), { generation: 'g1', reason: null });
+  assert.deepEqual(body(calls[1]), { generation: 'g1', state_token: 't1', reason: null });
   assert.equal(calls[2].opts.body, undefined);
   // A Prompt answer, and the grams typed after its Yes, outlive the page that sent them (#677); no other write asks to.
   assert.deepEqual(calls.map((c) => c.opts.keepalive ?? false), [false, false, false, false, false, false, false, true, true]);

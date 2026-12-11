@@ -69,11 +69,15 @@ class DoneCase(unittest.TestCase):
     def candidate(self, subject=SUBJECT):
         return next(row for row in self.get("/api/guidance")["candidates"] if row["subject"] == subject)
 
-    def done(self, subject=SUBJECT):
+    def done(self, subject=SUBJECT, token=None):
+        """A Done on ``subject``'s card, on a fresh read, naming the card's served
+        token (ADR 702), or ``token``."""
         guidance = self.get("/api/guidance")
+        if token is None:
+            token = next(row for row in guidance["candidates"] if row["subject"] == subject)["state_token"]
         return self.client.post("/api/plan/apply", headers=self.headers, json={
             "request_id": f"done-{time.time_ns()}", "input_revision": guidance["input_revision"],
-            "subject": subject, "analysis_generation": guidance["analysis_generation"]})
+            "subject": subject, "analysis_generation": guidance["analysis_generation"], "state_token": token})
 
     def undo(self, record):
         revision = self.get("/api/plan/history")["input_revision"]
@@ -182,9 +186,10 @@ class DoneTest(DoneCase):
         self.write_read(applied + timedelta(minutes=30), self.source)
         self.sync()
         self.now = applied + timedelta(hours=1)
-        generation = self.get("/api/guidance")["analysis_generation"]
+        guidance = self.get("/api/guidance")
         response = self.client.put(f"/api/guidance/preferences/{SUBJECT}", headers=self.headers,
-                                   json={"generation": generation, "reason": None})
+                                   json={"generation": guidance["analysis_generation"], "reason": None,
+                                         "state_token": self.candidate()["state_token"]})
         self.assertEqual(response.status_code, 200, response.text)
         self.assertIsNone(self.candidate()["acknowledgment"])
 
@@ -220,6 +225,52 @@ class DoneTest(DoneCase):
         self.assertEqual(self.candidate()["acknowledgment"]["state"], "waiting")
 
 
+class DrawnCardTest(DoneCase):
+    """ADR 702: a Done records the suggestion of the card it was pressed on, or nothing."""
+
+    def move_the_suggestion(self):
+        """A sync re-reads the case's 03:00 deliveries at 0.70 U/h: a recorded-data
+        write that moves the basal suggestion from 0.66 to 0.70."""
+        from scripts.qa_e2e_cases import _materialize_basal_coverage
+        with Store.open(self.path) as store:
+            _materialize_basal_coverage(store, clean_rate=0.70, include_settings=False)
+
+    def test_a_done_with_the_current_token_records_that_candidates_items(self):
+        drawn = self.candidate()
+        response = self.done(token=drawn["state_token"])
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["record"]["items"],
+                         [{"type": "basal", "start_min": 180, "value": 0.66}])
+
+    def test_a_done_on_a_superseded_suggestion_is_refused_and_records_nothing(self):
+        drawn = self.candidate()
+        self.assertEqual([a["recommended"] for a in drawn["action"]], [0.66], "premise: the card draws 0.66")
+        self.move_the_suggestion()
+        self.assertEqual([a["recommended"] for a in self.candidate()["action"]], [0.7],
+                         "premise: the engine now suggests 0.70")
+        # Sent on a fresh read's generation and revision, as the app sends it.
+        guidance = self.get("/api/guidance")
+        body = {"request_id": "superseded-done", "input_revision": guidance["input_revision"],
+                "subject": SUBJECT, "analysis_generation": guidance["analysis_generation"],
+                "state_token": drawn["state_token"]}
+        for _ in range(2):  # and the same request sent again
+            response = self.client.post("/api/plan/apply", headers=self.headers, json=body)
+            self.assertEqual(response.status_code, 412, response.text)
+            detail = response.json()["detail"]
+            self.assertEqual((detail["code"], detail["message"]),
+                             ("superseded_suggestion", "The suggestion changed since this page was read."))
+        self.assertEqual(self.get("/api/plan/history")["history"], [])
+        self.assertIsNone(self.candidate()["acknowledgment"])
+
+    def test_a_done_without_a_token_is_refused(self):
+        guidance = self.get("/api/guidance")
+        response = self.client.post("/api/plan/apply", headers=self.headers, json={
+            "request_id": "no-token", "input_revision": guidance["input_revision"],
+            "subject": SUBJECT, "analysis_generation": guidance["analysis_generation"]})
+        self.assertEqual(response.status_code, 422, response.text)
+        self.assertEqual(self.get("/api/plan/history")["history"], [])
+
+
 class OneDonePerCardTest(DoneCase):
     CASE = "basal-and-carb-ratio-lower"
 
@@ -235,6 +286,34 @@ class OneDonePerCardTest(DoneCase):
         self.assertEqual([(i["type"], i["start_min"], i["ic_block_provenance"]["block_member_start_mins"])
                           for i in items], [("ic", 0, [0])])
 
+    def test_a_burst_of_two_dones_each_on_its_cards_token_both_record(self):
+        drawn = {row["subject"]: row["state_token"] for row in self.get("/api/guidance")["candidates"]}
+        first = self.done(SUBJECT, drawn[SUBJECT])
+        self.assertEqual(first.status_code, 200, first.text)
+        # The second is sent on a read made after the first was answered, with its own card's token.
+        second = self.done("setting:carb_ratio", drawn["setting:carb_ratio"])
+        self.assertEqual(second.status_code, 200, second.text)
+        self.assertEqual(len(self.get("/api/plan/history")["history"]), 2)
+
+    def test_no_follow_up_write_and_no_restart_changes_a_token(self):
+        def tokens():
+            return {row["subject"]: row["state_token"] for row in self.get("/api/guidance")["candidates"]}
+        before = tokens()
+        self.assertTrue(all(before.values()), before)
+        guidance = self.get("/api/guidance")
+        snoozed = self.client.put("/api/guidance/preferences/setting:carb_ratio", headers=self.headers, json={
+            "generation": guidance["analysis_generation"], "state_token": before["setting:carb_ratio"]})
+        self.assertEqual(snoozed.status_code, 200, snoozed.text)
+        self.assertEqual(tokens(), before, "a Snooze")
+        record = self.done().json()["record"]
+        self.assertEqual(tokens(), before, "a Done")
+        self.assertEqual(self.undo(record).status_code, 200)
+        self.assertEqual(tokens(), before, "an Undo")
+        # A restart answers from the derived-results file.
+        self.client = TestClient(create_app(
+            db_path=self.path, token="synthetic-token", enable_fetch_loop=False))
+        self.assertEqual(tokens(), before, "a restart")
+
 
 class IsfDoneTest(DoneCase):
     CASE = "pattern-near-tie"
@@ -242,9 +321,10 @@ class IsfDoneTest(DoneCase):
     def test_a_correction_factor_takes_no_done(self):
         # ADR 564: no correction-factor card is served, so a Done on one is refused
         # and records no Plan, even over a store with overnight correction nights.
-        response = self.done("setting:isf")
-        self.assertEqual(response.status_code, 409, response.text)
-        self.assertEqual(response.json()["detail"]["code"], "ineligible_source")
+        # With no candidate to compare a token with, it is refused as superseded (ADR 702).
+        response = self.done("setting:isf", token="no-served-card")
+        self.assertEqual(response.status_code, 412, response.text)
+        self.assertEqual(response.json()["detail"]["code"], "superseded_suggestion")
         self.assertEqual(self.get("/api/plan/history")["history"], [])
 
 

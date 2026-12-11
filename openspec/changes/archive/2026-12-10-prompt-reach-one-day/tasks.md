@@ -42,9 +42,9 @@ lunches ever puts two rises inside one day.
 
 ## 5. Records and the gate
 
-- [ ] 5.1 The pull request body in the app's terms: the Prompts now ask about a low or a missed meal for a day after it; nothing stored changes; what the person loses (events not answered within a day are never asked about again, and fewer labels reach the analysis over time, ADR 693); why the library fixtures and the contract case moved; what to check (Day's Lows and Rises on a store with events in its last day and before it)
+- [x] 5.1 The pull request body in the app's terms: the Prompts now ask about a low or a missed meal for a day after it; nothing stored changes; what the person loses (events not answered within a day are never asked about again, and fewer labels reach the analysis over time, ADR 693); why the library fixtures and the contract case moved; what to check (Day's Lows and Rises on a store with events in its last day and before it)
 - [x] 5.2 While iterating, run only what a step touches: `uv run python -m pytest tests/test_pending_prompts.py tests/test_prompt_answer_reconcile.py tests/test_fetch_beside_follow_up_reconcile.py tests/test_api.py -k "rompt or arb"`, `uv run python -m pytest tests/test_qa_e2e_cases.py -k prompt_last_day`, and one `--case prompt-last-day` contract run
-- [ ] 5.3 Run the full pull-request gate from AGENTS.md ("Install, test, run") once, on the commit that will be pushed, and paste its full output into the pull request:
+- [x] 5.3 Run the full pull-request gate from AGENTS.md ("Install, test, run") once, on the commit that will be pushed, and paste its full output into the pull request:
 
   ```sh
   npm ci && npm run build

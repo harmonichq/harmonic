@@ -328,5 +328,28 @@ class IsfDoneTest(DoneCase):
         self.assertEqual(self.get("/api/plan/history")["history"], [])
 
 
+class EditedSlotTest(DoneCase):
+    """ADR 702 rule 5: a 03:00 basal rate reprogrammed inside the window, 0.60 to
+    0.56 U/h, with eighteen pre-edit nights that agree with the twelve after it
+    (the case's recipe). The value is the recipe's, never read off the output."""
+    CASE = "basal-lower-after-edit"
+
+    def test_the_done_records_the_pooled_analysis_not_the_unpooled_one(self):
+        unpooled = self.get("/api/analyze")["basal"][6]
+        pooled = self.get("/api/analyze?window=30&pool=true")["basal"][6]
+        # The unpooled analysis counts the twelve nights after the edit only; the
+        # pooled one folds the eighteen agreeing nights before it back in.
+        self.assertEqual((unpooled["days"], unpooled["estimate"]["value"], unpooled["recommended"]),
+                         (12, 0.47, 0.47))
+        self.assertEqual((pooled["days"], pooled["estimate"]["value"], pooled["recommended"]),
+                         (30, 0.46, 0.46))
+        self.assertEqual([(row["start_min"], row["recommended"]) for row in self.candidate()["action"]],
+                         [(180, 0.46)])
+        response = self.done()
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual([(item["start_min"], item["value"]) for item in response.json()["record"]["items"]],
+                         [(180, 0.46)])
+
+
 if __name__ == "__main__":
     unittest.main()

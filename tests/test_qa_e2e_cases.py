@@ -72,6 +72,7 @@ EXPECTED_CASE_NAMES = (
     "behavioral-carb-undercount-segment",
     "pattern-meal-two-causes",
     "prompt-last-day",
+    "basal-lower-after-edit",
 )
 
 

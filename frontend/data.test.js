@@ -53,6 +53,7 @@ test('parameterised reads encode their query', async () => {
   const api = makeDeps({ fetch });
   await api.fetchOutcomes(30);
   await api.fetchAnalysis(14);
+  await api.fetchAnalysis(30, { pool: true });
   await api.fetchExploreTimeOfDay(90);
   await api.fetchVerifyTrials();
   await api.fetchVerifyTrials({ selected: 'trial:1', kind: 'focus', assessment: 'retained' });
@@ -63,6 +64,7 @@ test('parameterised reads encode their query', async () => {
   assert.deepEqual(calls.map((c) => c.url), [
     '/api/outcomes?window=30',
     '/api/analyze?window=14',
+    '/api/analyze?window=30&pool=true',
     '/api/explore/time-of-day?days=90',
     '/api/verify/trials',
     '/api/verify/trials?selected=trial%3A1&kind=focus&assessment=retained',

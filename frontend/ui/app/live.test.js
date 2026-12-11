@@ -827,8 +827,8 @@ const BEFORE_SYNC = { revision: 6, covers_to: '2026-01-01 00:00:00' };
 const setting = (subject, token, recommended) => ({ subject, kind: 'setting', parameter: subject.split(':')[1],
   title: 'Setting', units: 'U/h', priority: 1, admitted: true, preference: { set_aside: false }, decision: null,
   acknowledgment: null, state_token: token, action: [{ start_min: 180, end_min: 210, recommended }] });
-const settingSlots = (recommended) => [{ slot: 6, label: '03:00', current: 1, recommended,
-  estimate: { value: 1, lo: 0.9, hi: 1.1 }, days: 9, asserts_move: true, evidence: { night_roster: [] } }];
+const settingSlots = (estimate) => [{ slot: 6, label: '03:00', current: 1, recommended: estimate,
+  estimate: { value: estimate, lo: 0.9, hi: 1.3 }, days: 9, asserts_move: true, evidence: { night_roster: [] } }];
 
 /** The engine across a sync: before it, a labelled predecessor (#579) whose basal suggestion is 1.10 under
  *  token t1; after it, the current answer, 1.20 under t2. `sync(stall)` lands the sync, and with `stall` the
@@ -894,11 +894,11 @@ test('the Queue\'s guidance lands only with the rest of its composed read, so no
   assert.equal(engine.fake.count('guidance'), 2, 'the new guidance has landed');
   assert.equal(live.answers.queue.wearer.guidance.candidates[0].state_token, 't1',
     'the Queue still draws the earlier card, its findings read in flight');
-  assert.equal(live.answers.queue.wearer.analyze.basal[0].recommended, 1.1);
+  assert.equal(live.answers.queue.wearer.analyze.basal[0].estimate.value, 1.1);
   engine.release();
   await reading;
   assert.equal(live.answers.queue.wearer.guidance.candidates[0].state_token, 't2', 'then the whole read lands');
-  assert.equal(live.answers.queue.wearer.analyze.basal[0].recommended, 1.2);
+  assert.equal(live.answers.queue.wearer.analyze.basal[0].estimate.value, 1.2);
 });
 
 test('a Done on a superseded card is refused outright; its Retry re-sends its own token, is refused again and dropped, and nothing is recorded (#702)', async () => {
@@ -986,7 +986,7 @@ test('a Focus sends its card\'s token with its cause or its habit, and an Undo p
   assert.equal('state_token' in withdrawn[0], false, 'an Undo names no suggestion');
 });
 
-test('the Overview reads each window\'s profile and basal estimate once, the first window first and the others behind it, shared with the Queue and Day', async () => {
+test('the Overview reads each window\'s profile and basal estimate once, the first window first and the others behind it, its profile shared with Day', async () => {
   const fake = fakeClient();
   const live = createLive({ client: fake.client, glossary: [] });
   const windows = (name) => fake.calls.filter((c) => c.name === name).map((c) => c.args[0] ?? 'default');
@@ -1003,13 +1003,47 @@ test('the Overview reads each window\'s profile and basal estimate once, the fir
   await live.readWindow('90');
   await live.readWindow('14');
   assert.deepEqual(windows('time-of-day'), [14, 30, 90], 'every window, each read once');
-  assert.deepEqual(windows('analyze'), [14, 'default', 90], 'the 30 d basal estimate is the Queue\'s analysis');
+  assert.deepEqual(windows('analyze'), [14, 'default', 90], 'the 30 d basal estimate is the default analysis');
   await live.readTab('queue');
-  assert.deepEqual(windows('analyze'), [14, 'default', 90], 'which the Queue shares');
+  assert.deepEqual(windows('analyze'), [14, 'default', 90, 30], 'which the Queue does not share: it reads the pooled one');
   assert.deepEqual(Object.keys(live.answers.overview.wearer.analyze).sort(), ['14', '30', '90']);
   assert.deepEqual(Object.keys(live.answers.overview.wearer.time_of_day).sort(), ['14', '30', '90']);
   await live.readTab('day');
   assert.deepEqual(windows('time-of-day'), [14, 30, 90], 'Day reads the target range from the first window');
+});
+
+test('the Queue reads the pooled 30 d analysis under its own read, and the Overview keeps its unpooled one (ADR 702)', async () => {
+  const fake = fakeClient();
+  const age = { revision: 6, covers_to: '2026-01-01 00:00:00' };
+  let earlier = 1;
+  fake.client.fetchAnalysis = (...args) => {
+    fake.calls.push({ name: 'analyze', args });
+    const behind = args[1]?.pool && earlier-- > 0;
+    return Promise.resolve({ basal: [], ic_blocks: [], ...(behind ? { input_data_age: age } : {}) });
+  };
+  const pooled = (c) => c.args[1]?.pool === true;
+  const unpooled30 = (c) => c.args[0] === undefined;
+  const live = createLive({ client: fake.client, glossary: [], pause: () => Promise.resolve() });
+  await live.readTab('queue');
+  assert.deepEqual(fake.calls.filter((c) => c.name === 'analyze').map((c) => c.args), [[30, { pool: true }]],
+    'the Queue reads the pooled 30 d analysis, and only it');
+  assert.equal(live.behind('queue'), true, 'an earlier pooled answer marks the Queue');
+  await live.readTab('overview');
+  await live.readWindow('30');
+  await new Promise((resolve) => { setImmediate(resolve); });
+  assert.equal(fake.count('analyze', unpooled30), 1, 'the Overview\'s 30 d basal estimate is its own unpooled read');
+  assert.equal(fake.count('analyze', pooled), 1, 'which reads no pooled analysis');
+  assert.equal(live.behind('overview'), false, 'the Queue\'s earlier pooled answer is not the Overview\'s');
+  await live.catchUp('queue');
+  assert.equal(live.behind('queue'), false);
+  assert.equal(fake.count('analyze', pooled), 2, 'the Queue catches up on its pooled read');
+  assert.equal(fake.count('analyze', unpooled30), 1, 'and not on the Overview\'s');
+  await live.retryTab('queue');
+  assert.equal(fake.count('analyze', pooled), 3, 'the Queue\'s Retry reads its pooled analysis again');
+  assert.equal(fake.count('analyze', unpooled30), 1, 'and not the Overview\'s');
+  await live.retryTab('overview');
+  assert.equal(fake.count('analyze', unpooled30), 2, 'the Overview\'s Retry reads its own');
+  assert.equal(fake.count('analyze', pooled), 3, 'and not the Queue\'s');
 });
 
 test('an answer the engine served from before its last sync marks its tab, and only it is read again until current (#566)', async () => {
@@ -1674,8 +1708,10 @@ test('the Queue and Overview keep only what their charts draw, so the remembered
     // Each cause's own trace, without its anchor list (ADR 593).
     causes: [{ subject: 'habit:over_treated_low', pattern: { episodes: [[{ minute: 0, bg: 60 }]], points: [] } }],
   });
+  // A block's suggestion is the guidance candidate's action, never the analysis's (ADR 702 rule 5).
   assert.deepEqual(queue.analyze.ic_blocks, [{ block_id: 0, start_min: 0, end_min: 1440, current_values: [10],
-    recommended: 9, estimate: { value: 8, lo: 7, hi: 9 }, evidence: { counted_runs: [run] } }]);
+    estimate: { value: 8, lo: 7, hi: 9 }, evidence: { counted_runs: [run] } }]);
+  assert.equal('recommended' in queue.analyze.basal[0], false);
   assert.deepEqual(queue.analyze.basal.map((b) => [b.slot, b.evidence.night_roster]),
     [[0, [{ date: '2024-05-01', delivered_rate: 0.5, programmed_rate: 0.6 }]]]);
   assert.deepEqual(live.answers.overview.wearer.analyze['14'].basal[1], {

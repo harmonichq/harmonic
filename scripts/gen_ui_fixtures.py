@@ -143,7 +143,10 @@ Two committed outputs, one generator, one ``--check``:
   started on its Late bolus cause through ``POST /api/focus``, and
   ``correction-collapse`` the ``pattern-correction-collapse`` case, whose
   collapsed Pattern serves a cause the engine will not focus; and the unsynced
-  store records its guidance disposition. Each Queue store's ``analyze`` holds
+  store records its guidance disposition. Each Queue store's ``analyze`` is the
+  pooled 30-day analysis the guidance is built from (ADR 702 rule 5), and each
+  Setting candidate holds its action rows, whose value at the card's block start
+  is the suggestion a Done records there. It holds
   each carb-ratio block the engine stages a move for, with the meal
   runs its estimate counts, for the I:C Setting card (ADR 523), and its Focus
   list with the served admission every Focus button follows (ADR 594). Each
@@ -856,11 +859,11 @@ def _time_of_day(client: TestClient, days: int) -> dict:
 
 def _ic_blocks(analysis: dict) -> list[dict]:
     """``/api/analyze``'s carb-ratio blocks the engine stages a move for, trimmed to
-    what the I:C Setting card reads: the block, its programmed and recommended
-    ratios, its estimate, and the meal runs that estimate counts (ADR 523)."""
+    what the I:C Setting card reads: the block, its programmed ratio (its
+    suggestion is the guidance candidate's action, ADR 702 rule 5), its estimate, and the meal runs that estimate counts (ADR 523)."""
     return [
         {**{field: b[field] for field in
-            ("block_id", "start_min", "end_min", "current_values", "recommended")},
+            ("block_id", "start_min", "end_min", "current_values")},
          "estimate": {field: b["estimate"][field] for field in ("value", "lo", "hi")},
          "evidence": {"counted_runs": b["evidence"]["counted_runs"]}}
         for b in analysis["ic_blocks"] if b["asserts_move"]]
@@ -1522,7 +1525,8 @@ def _queue_store(client: TestClient) -> dict:
     """The Queue components' answers from one store, trimmed to what they read."""
     findings = _get(client, "/api/diagnose/findings")
     guidance = _get(client, "/api/guidance")
-    analyze = _get(client, "/api/analyze")
+    # The pooled analysis the guidance is built from, so the Setting card reads one analysis (ADR 702 rule 5).
+    analyze = _get(client, "/api/analyze", window=30, pool="true")
     trials = _get(client, "/api/verify/trials")
     focus = _get(client, "/api/focus")
     # A pattern that collapses to its one member is served as that member's
@@ -1552,6 +1556,10 @@ def _queue_store(client: TestClient) -> dict:
                  "priority": c["priority"], "admitted": c["admitted"],
                  # The card's identity, which its writes name (ADR 702); an absent row has none.
                  "state_token": c.get("state_token"),
+                 # A Setting's action rows, whose recommended value at the card's block start is the
+                 # suggestion the card prints and a Done records there (ADR 702 rule 5).
+                 "action": ([{field: a[field] for field in ("start_min", "end_min", "recommended")}
+                             for a in c["action"]] if c["kind"] == "setting" and c.get("action") else None),
                  "set_aside": c["preference"]["set_aside"],
                  "decided_at": (c.get("decision") or {}).get("decided_at"),
                  "acknowledgment": c.get("acknowledgment"),
@@ -1566,7 +1574,7 @@ def _queue_store(client: TestClient) -> dict:
         "analyze": {
             "basal": [
                 {**{field: b[field] for field in
-                    ("slot", "label", "current", "recommended", "estimate", "days")},
+                    ("slot", "label", "current", "estimate", "days")},
                  "evidence": {"night_roster": [
                      {field: night[field] for field in ("date", "delivered_rate", "programmed_rate")}
                      for night in b["evidence"]["night_roster"]

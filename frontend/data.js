@@ -167,8 +167,10 @@ export function makeDeps({ fetch: _fetch = globalThis.fetch, deadline = READ_DEA
   /** GET /api/diagnose/findings — the whole-day findings projection. */
   const fetchDiagnoseFindings = () => api('/api/diagnose/findings');
 
-  /** GET /api/analyze — the analysis, at the engine's default window or over `window` days. */
-  const fetchAnalysis = (window) => api('/api/analyze' + (window ? '?window=' + encodeURIComponent(window) : ''));
+  /** GET /api/analyze — the analysis, at the engine's default window or over `window` days; with `pool`, the
+   *  pooled analysis the guidance is built from (ADR 702). */
+  const fetchAnalysis = (window, { pool = false } = {}) => api('/api/analyze'
+    + (window ? '?window=' + encodeURIComponent(window) + (pool ? '&pool=true' : '') : ''));
 
   /** GET /api/diagnose/finding-case-file-preparation — the projection a case file is read from. */
   const fetchDiagnoseFindingCasePreparation = () => api('/api/diagnose/finding-case-file-preparation');

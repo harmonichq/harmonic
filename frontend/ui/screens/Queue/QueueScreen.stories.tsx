@@ -1042,6 +1042,9 @@ const settingPlay = (title: string, units: string): Story['play'] => async ({ ca
   const captions = [...canvasElement.querySelectorAll('.ui-scard__facts dt')].map((dt) => dt.textContent);
   await expect(captions).toEqual(['Estimate', 'Range', 'Meal runs']);
   await expect(canvasElement.querySelectorAll('.ui-chart__dot').length).toBeGreaterThan(0);
+  // Its suggestion is the candidate's action at the block start, the value a Done records (ADR 702 rule 5).
+  await expect(canvasElement.querySelector('.ui-scard__suggested [data-source]')!.getAttribute('data-source'))
+    .toBe(`queue.${IC_STORE}.guidance.candidates[subject=setting:carb_ratio].0.action[start_min=0].0.recommended`);
 };
 export const IcSettingPhone: Story = { ...story('phone', { store: IC_STORE, open: 'setting:carb_ratio' }), play: settingPlay('I:C', 'g/U') };
 export const IcSettingDesktop: Story = { ...story('desktop', { store: IC_STORE, open: 'setting:carb_ratio' }), play: settingPlay('I:C', 'g/U') };

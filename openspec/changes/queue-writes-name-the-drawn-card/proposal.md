@@ -74,8 +74,9 @@ on its own (tasks.md).
     drew. That context's served occurrences and support are the engine's at the
     time of the pin, as today.
   - A Done's decision context also records the candidate's `source_window`,
-    `support`, `occurrence_ids` and `title`. The token deliberately does not bind
-    them, since they move on every sync: the same carve-out as the Focus.
+    `support`, `occurrence_ids`, `title` and `unknowns`. The token deliberately
+    does not bind them, since they move on every sync: the same carve-out as the
+    Focus.
   - The above hold on the catch-up, Retry and Day-write paths, in a burst, and
     across a page refresh from remembered answers.
   - A Retry re-points no held write at another suggestion.

@@ -89,6 +89,7 @@ EXPECTED_ACTIVE_KINDS = {
     "behavioral-carb-undercount-segment": None,
     "pattern-meal-two-causes": None,
     "prompt-last-day": None,
+    "basal-lower-after-edit": None,
 }
 
 

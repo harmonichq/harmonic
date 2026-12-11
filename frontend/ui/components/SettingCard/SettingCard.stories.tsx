@@ -64,7 +64,27 @@ const statRow = (count: string) => async ({ canvasElement }: { canvasElement: HT
   await expect(captions).toEqual(['Estimate', 'Range', count]);
 };
 
-export const Default: Story = { args: { data: settingState('setting'), onCollapse: fn() }, play: phone(statRow('Nights')) };
+/** One card, one analysis (ADR 702 rule 5): the suggestion is the recommended value of the guidance candidate's
+ *  action at the card's block start, the value a Done records there, and every other number below the title is the
+ *  Queue's one analysis, the pooled one that suggestion is built from. */
+const traced = (store: string, subject: string): Story['play'] => async ({ args, canvasElement }) => {
+  const suggested = canvasElement.querySelector('.ui-scard__suggested [data-source]')!;
+  await expect(suggested.getAttribute('data-source')).toBe(`queue.${store}.guidance.candidates[subject=${subject}].0`
+    + `.action[start_min=${args.data.start.value}].0.recommended`);
+  const others = [...canvasElement.querySelectorAll('[data-source]')]
+    .filter((node) => node !== suggested && !node.closest('.ui-scard__head'));
+  await expect(others.length).toBeGreaterThan(0);
+  for (const node of others) await expect(node.getAttribute('data-source')).toMatch(new RegExp(`^queue\\.${store}\\.analyze\\.`));
+};
+const SETTING_STORE = fixtures.states.setting.store;
+
+export const Default: Story = {
+  args: { data: settingState('setting'), onCollapse: fn() },
+  play: phone(async (context) => {
+    await statRow('Nights')(context);
+    await traced(SETTING_STORE, 'setting:basal_rate')!(context);
+  }),
+};
 export const Desktop: Story = {
   args: { data: settingState('setting'), onSnooze: fn() }, parameters: DESKTOP, play: desktop(statRow('Nights')),
 };
@@ -72,8 +92,10 @@ export const Desktop: Story = {
 const carbRatio = carbRatioSetting('carb-ratio-supported')!;
 export const CarbRatio: Story = {
   args: { data: carbRatio, onCollapse: fn() },
-  play: phone(async ({ canvasElement }) => {
+  play: phone(async (context) => {
+    const { canvasElement } = context;
     await statRow('Meal runs')({ canvasElement });
+    await traced('carb-ratio-supported', 'setting:carb_ratio')!(context);
     // One dot per counted meal run, on the axis or counted at its edge, and the
     // count is that one list's length.
     const edges = [...canvasElement.querySelectorAll('[data-edge] tspan')]

@@ -1188,11 +1188,14 @@ def _materialize_basal_coverage(
     programmed_rate: float | None = 0.6, recurring_lows: bool = False,
     low_minute: int = 180, suspended: bool = False, include_settings: bool = True,
     clean_rates: Sequence[float] | None = None,
+    programmed_rates: Sequence[float] | None = None,
 ) -> None:
     """Write one manufactured basal-family-span observation lane.
 
     ``clean_rates`` gives one delivered rate per informative night, in order;
-    ``None`` delivers ``clean_rate`` on every night.
+    ``None`` delivers ``clean_rate`` on every night. ``programmed_rates`` gives
+    each night's programmed rate the same way; ``None`` programs
+    ``programmed_rate`` on every night.
     """
     first = date(2024, 5, 1)
     last = first + timedelta(days=BASAL_SOURCE_SPAN_DAYS - 1)
@@ -1213,7 +1216,9 @@ def _materialize_basal_coverage(
         BASAL_SOURCE_SPAN_DAYS - informative_nights, BASAL_SOURCE_SPAN_DAYS,
     )
     rates = [clean_rate] * len(offsets) if clean_rates is None else clean_rates
-    for offset, rate in zip(offsets, rates, strict=True):
+    programmed = ([programmed_rate] * len(offsets) if programmed_rates is None
+                  else programmed_rates)
+    for offset, rate, programmed_at in zip(offsets, rates, programmed, strict=True):
         current = first + timedelta(days=offset)
         for minute in range(120, 241, 5):
             cgm.append({
@@ -1230,7 +1235,7 @@ def _materialize_basal_coverage(
                 "delivery_type": "algorithmDelivery",
                 "duration_mins": 30,
                 "basal_rate": rate,
-                "profile_basal_rate": programmed_rate,
+                "profile_basal_rate": programmed_at,
             })
     if recurring_lows:
         for index, offset in enumerate((29, 30)):
@@ -7011,5 +7016,42 @@ QA_CASES += (
             outcome_patterns=({'key': 'highs_after_meals', 'title': 'Highs after meals', 'subject': 'pattern:highs_after_meals', 'members': [{'subject': 'setting:carb_ratio', 'kind': 'setting', 'k': 0, 'price': 0, 'admitted': False, 'producer': 'tuning_levers', 'lo': None, 'hi': None, 'seriousness': None, 'seriousness_segments': [], 'action': None}], 'rate_levers': ['habit:carb_undercount', 'habit:late_bolus'], 'n': 0, 'k': 0, 'rate': None, 'wilson': None, 'wide': True, 'rate_producer': 'exposures', 'readiness': {'count': 0, 'gate': 12, 'verdict': 'withheld'}, 'settled_price': 0, 'admission_route': 'none', 'collapse': 'remain_pattern', 'action': None, 'seriousness': None, 'member_set_fingerprint': '13141e472c40a768'}, {'key': 'lows_after_meals', 'title': 'Lows after meals', 'subject': 'pattern:lows_after_meals', 'members': [{'subject': 'setting:carb_ratio', 'kind': 'setting', 'k': 0, 'price': 0, 'admitted': False, 'producer': 'tuning_levers', 'lo': None, 'hi': None, 'seriousness': None, 'seriousness_segments': [], 'action': None}], 'rate_levers': ['habit:meal_over_delivery'], 'n': 0, 'k': 0, 'rate': None, 'wilson': None, 'wide': True, 'rate_producer': 'exposures', 'readiness': {'count': 0, 'gate': 12, 'verdict': 'withheld'}, 'settled_price': 0, 'admission_route': 'none', 'collapse': 'remain_pattern', 'action': None, 'seriousness': None, 'member_set_fingerprint': '13141e472c40a768'}, {'key': 'highs_after_treating_lows', 'title': 'Highs after treating lows', 'subject': 'pattern:highs_after_treating_lows', 'members': [], 'rate_levers': ['habit:over_treated_low'], 'n': 2, 'k': 0, 'rate': 0.0, 'wilson': {'lo': 0.0, 'hi': 0.4509}, 'wide': False, 'rate_producer': 'exposures', 'readiness': {'count': 2, 'gate': 12, 'verdict': 'withheld'}, 'settled_price': 0, 'admission_route': 'none', 'collapse': 'remain_pattern', 'action': None, 'seriousness': None, 'member_set_fingerprint': 'e3b0c44298fc1c14'}, {'key': 'lows_after_correcting_highs', 'title': 'Lows after correcting highs', 'subject': 'pattern:lows_after_correcting_highs', 'members': [], 'rate_levers': ['habit:correction_stacking', 'habit:correction_on_iob'], 'n': 2, 'k': 0, 'rate': 0.0, 'wilson': {'lo': 0.0, 'hi': 0.4509}, 'wide': False, 'rate_producer': 'exposures', 'readiness': {'count': 2, 'gate': 12, 'verdict': 'withheld'}, 'settled_price': 0, 'admission_route': 'none', 'collapse': 'remain_pattern', 'action': None, 'seriousness': None, 'member_set_fingerprint': 'e3b0c44298fc1c14'}),
         ),
         3,
+    ),
+)
+
+
+# ADR 702 rule 5: a 03:00 basal rate reprogrammed inside the window, 0.60 to
+# 0.56 U/h on the lane's nineteenth night, with pre-edit nights that agree with
+# the twelve after it. The pooled analysis the guidance builds from folds the
+# eighteen pre-edit nights back in; the unpooled one counts the twelve after the
+# edit only, so the two serve different estimates and suggestions at 03:00.
+_EDIT_NIGHT = 18
+
+
+def _materialize_basal_lower_after_edit(store) -> None:
+    before, after = (0.42, 0.46, 0.50), (0.44, 0.48, 0.50, 0.46)
+    _materialize_basal_coverage(
+        store, clean_rate=None,
+        clean_rates=[before[night % 3] if night < _EDIT_NIGHT else after[(night - _EDIT_NIGHT) % 4]
+                     for night in range(30)],
+        programmed_rates=[0.6 if night < _EDIT_NIGHT else 0.56 for night in range(30)],
+    )
+    edited = date(2024, 5, 1) + timedelta(days=BASAL_SOURCE_SPAN_DAYS - 30 + _EDIT_NIGHT)
+    _c3_switch(store, f"{edited.isoformat()} 00:00:00", "basal_rate", 0.56)
+
+# Literal expectations captured through execute_case and transcribed from its dump.
+QA_CASES += (
+    QaCase(
+        "basal-lower-after-edit",
+        _materialize_basal_lower_after_edit,
+        QaExpectation(
+            _basal_rows({("basal", "03:00"): _BASAL_LOWER}),
+            _basal_support("03:00", 30),
+            {("whole_day", ("basal", "03:00")): ExpectedQueueRow("assert", "lower", None, 'One cautious step down is supported at this time. Delivered 0.46 U/h across 30 steady nights against 0.56 programmed.')},
+            frozenset(), frozenset(), frozenset(),
+            frozenset({'Basal 03:00 · lower', 'Highs after meals', 'Highs after treating lows', 'Lows after correcting highs', 'Lows after meals'}),
+            outcome_patterns=({'key': 'highs_after_meals', 'title': 'Highs after meals', 'subject': 'pattern:highs_after_meals', 'members': [{'subject': 'setting:carb_ratio', 'kind': 'setting', 'k': 0, 'price': 0, 'admitted': False, 'producer': 'tuning_levers', 'lo': None, 'hi': None, 'seriousness': None, 'seriousness_segments': [], 'action': None}], 'rate_levers': ['habit:carb_undercount', 'habit:late_bolus'], 'n': 0, 'k': 0, 'rate': None, 'wilson': None, 'wide': True, 'rate_producer': 'exposures', 'readiness': {'count': 0, 'gate': 12, 'verdict': 'withheld'}, 'settled_price': 0, 'admission_route': 'none', 'collapse': 'remain_pattern', 'action': None, 'seriousness': None, 'member_set_fingerprint': '13141e472c40a768'}, {'key': 'lows_after_meals', 'title': 'Lows after meals', 'subject': 'pattern:lows_after_meals', 'members': [{'subject': 'setting:carb_ratio', 'kind': 'setting', 'k': 0, 'price': 0, 'admitted': False, 'producer': 'tuning_levers', 'lo': None, 'hi': None, 'seriousness': None, 'seriousness_segments': [], 'action': None}], 'rate_levers': ['habit:meal_over_delivery'], 'n': 0, 'k': 0, 'rate': None, 'wilson': None, 'wide': True, 'rate_producer': 'exposures', 'readiness': {'count': 0, 'gate': 12, 'verdict': 'withheld'}, 'settled_price': 0, 'admission_route': 'none', 'collapse': 'remain_pattern', 'action': None, 'seriousness': None, 'member_set_fingerprint': '13141e472c40a768'}, {'key': 'highs_after_treating_lows', 'title': 'Highs after treating lows', 'subject': 'pattern:highs_after_treating_lows', 'members': [], 'rate_levers': ['habit:over_treated_low'], 'n': 0, 'k': 0, 'rate': None, 'wilson': None, 'wide': True, 'rate_producer': 'exposures', 'readiness': {'count': 0, 'gate': 12, 'verdict': 'withheld'}, 'settled_price': 0, 'admission_route': 'none', 'collapse': 'remain_pattern', 'action': None, 'seriousness': None, 'member_set_fingerprint': 'e3b0c44298fc1c14'}, {'key': 'lows_after_correcting_highs', 'title': 'Lows after correcting highs', 'subject': 'pattern:lows_after_correcting_highs', 'members': [], 'rate_levers': ['habit:correction_stacking', 'habit:correction_on_iob'], 'n': 0, 'k': 0, 'rate': None, 'wilson': None, 'wide': True, 'rate_producer': 'exposures', 'readiness': {'count': 0, 'gate': 12, 'verdict': 'withheld'}, 'settled_price': 0, 'admission_route': 'none', 'collapse': 'remain_pattern', 'action': None, 'seriousness': None, 'member_set_fingerprint': 'e3b0c44298fc1c14'}),
+        ),
+        BASAL_SOURCE_SPAN_DAYS, "basal",
     ),
 )

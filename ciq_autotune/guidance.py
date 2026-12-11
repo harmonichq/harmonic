@@ -535,13 +535,17 @@ def baseline_for(candidate):
 
 def state_token(candidate):
     """The candidate's identity as a write records it (ADR 702): a digest of its
-    Snooze baseline and, for a Setting with action rows, the Plan items a Done
-    records. A Done, a Snooze and a Focus name the token of the card they were
-    made on, and the engine records nothing when it is not this one."""
+    Snooze baseline, its action as served, which a Focus records (a Pattern's
+    baseline names only its chosen member's action, not that Setting's rows), and,
+    for a Setting with action rows, the Plan items a Done records. The action is
+    analyzer output only: a Setting's rows (basal.py, ic.py) and a habit's id and
+    title, with no source id, time or window. A Done, a Snooze and a Focus name the
+    token of the card they were made on, and the engine records nothing when it is
+    not this one."""
     items = (done_items(candidate) if candidate["kind"] == "setting" and candidate.get("action")
              else [])
-    canonical = json.dumps({"baseline": baseline_for(candidate), "items": items},
-                           sort_keys=True, separators=(",", ":"))
+    canonical = json.dumps({"baseline": baseline_for(candidate), "action": candidate.get("action"),
+                            "items": items}, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 

@@ -509,7 +509,7 @@ class GuidanceApiTest(unittest.TestCase):
                 "/api/focus", json={"pattern_key": "highs_after_meals",
                                      "outcome_window": WHOLE_DAY_OUTCOME_WINDOW, "state_token": token},
             )
-        self.assertEqual(response.status_code, 409)
+        self.assertEqual((response.status_code, response.json()["detail"]), (409, "ineligible_source"))
         with Store.open(tmp.name) as store:
             self.assertIsNone(store.active_focus())
 
@@ -1192,6 +1192,50 @@ class StateTokenTest(unittest.TestCase):
         self.assertIsNone(raised["action"])
         self.assertNotEqual(lower["state_token"], raised["state_token"])
 
+    def test_a_patterns_setting_moved_moves_its_token(self):
+        # The same member and action chosen, so the same Snooze baseline; only the
+        # carb ratio a Focus on the Pattern records differs.
+        nine = self._candidates(self._carb_ratio(8.0))["pattern:highs_after_meals"]
+        lower = self._candidates(self._carb_ratio(7.5))["pattern:highs_after_meals"]
+        self.assertEqual([a["recommended"] for a in (*nine["action"], *lower["action"])], [9.0, 8.8])
+        self.assertNotEqual(nine["state_token"], lower["state_token"])
+
+    def test_a_write_on_a_pattern_whose_setting_moved_is_refused_and_records_nothing(self):
+        """A settings capture re-records the profile with the morning carb-ratio block
+        split in two at one ratio: the Pattern's card now carries the block's new
+        member starts, which a Focus on it records (its Snooze baseline is unchanged).
+        A Snooze that names the card drawn before the capture is refused and stores
+        nothing; the card drawn again is snoozed. Its Focus is refused by the same
+        check (``drawn_candidate``), but this store's carb ratio Trial occupies the
+        Focus admission, and it is the only QA store whose Pattern is ready on a
+        Setting action beside a pinnable habit."""
+        from datetime import timedelta
+        from scripts.qa_e2e_cases import _IC_BLOCK_EVIDENCE_FIRST, _ic_block_evidence_settings
+        subject = "pattern:lows_after_meals"
+        case = next(case for case in QA_CASES if case.name == "ic-block-evidence")
+        path, client = self._client(lambda store: materialize_case(store, case))
+        card = next(row for row in client.get("/api/guidance").json()["candidates"] if row["subject"] == subject)
+        self.assertEqual((card["readiness"]["verdict"], [a["member_start_mins"] for a in card["action"]]),
+                         ("ready", [[0]]))
+        with Store.open(path) as store:
+            store.upsert_settings_snapshot(
+                datetime.combine(_IC_BLOCK_EVIDENCE_FIRST + timedelta(days=20), datetime.min.time())
+                .strftime("%Y-%m-%d %H:%M:%S"),
+                _ic_block_evidence_settings(((0, 5.0), (360, 5.0), (720, 6.0))))
+        current = client.get("/api/guidance").json()
+        moved = next(row for row in current["candidates"] if row["subject"] == subject)
+        self.assertEqual([a["member_start_mins"] for a in moved["action"]], [[0, 360]])
+        path_ = f"/api/guidance/preferences/{subject}"
+        refused = client.put(path_, json={"generation": current["analysis_generation"],
+                                          "state_token": card["state_token"]})
+        self.assertEqual(refused.status_code, 412, refused.text)
+        self.assertEqual(refused.json()["detail"]["code"], "superseded_suggestion")
+        with Store.open_readonly(path) as store:
+            self.assertEqual(store.guidance_preferences(), [])
+        saved = client.put(path_, json={"generation": current["analysis_generation"],
+                                        "state_token": moved["state_token"]})
+        self.assertEqual(saved.status_code, 200, saved.text)
+
     def test_every_candidate_but_an_absent_row_carries_a_token(self):
         from ciq_autotune.guidance import COMPARISON_VERSION
         path, client = self._client(self._basal(0.48))
@@ -1208,12 +1252,13 @@ class StateTokenTest(unittest.TestCase):
         self.assertTrue(served)
         self.assertTrue(all(isinstance(row.get("state_token"), str) and row["state_token"] for row in served))
 
-    def test_a_focus_and_a_snooze_change_no_token(self):
-        _path, client = self._client(
+    def test_a_focus_a_snooze_and_a_restart_change_no_token(self):
+        from ciq_autotune.api import create_app
+        path, client = self._client(
             lambda store: materialize_case(store, next(c for c in QA_CASES if c.name == "behavioral-missed-meal")))
 
-        def tokens():
-            return {row["subject"]: row["state_token"] for row in client.get("/api/guidance").json()["candidates"]}
+        def tokens(reader=client):
+            return {row["subject"]: row["state_token"] for row in reader.get("/api/guidance").json()["candidates"]}
         before = tokens()
         guidance = client.get("/api/guidance").json()
         pinned = client.post("/api/focus", json={
@@ -1227,6 +1272,9 @@ class StateTokenTest(unittest.TestCase):
             "generation": guidance["analysis_generation"], "state_token": before["pattern:highs_after_meals"]})
         self.assertEqual(snoozed.status_code, 200, snoozed.text)
         self.assertEqual(tokens(), before, "a Snooze")
+        # A restart answers from the derived-results file.
+        restarted = TestClient(create_app(db_path=path, token="", enable_fetch_loop=False))
+        self.assertEqual(tokens(restarted), before, "a restart")
 
     def test_a_snooze_on_a_superseded_card_is_refused_and_stores_nothing(self):
         from scripts.qa_e2e_cases import _materialize_basal_coverage

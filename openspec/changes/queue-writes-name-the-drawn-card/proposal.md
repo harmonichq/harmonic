@@ -31,8 +31,8 @@ on its own (tasks.md).
 **Piece 1: the engine compares the drawn suggestion (ADR 702 rules 1-4, 6).**
 
 - Every guidance candidate carries a state token, a digest of everything a
-  write on it records: its Snooze baseline and, for a Setting, the Plan items a
-  Done records.
+  write on it records: its Snooze baseline, its action as served (the rows a
+  Focus on a Pattern records), and, for a Setting, the Plan items a Done records.
 - A Done, a Snooze and every Focus send the token of the card they were pressed
   on. The engine refuses one without it (422).
 - The engine refuses one whose token is not the token of the candidate it would
@@ -73,6 +73,9 @@ on its own (tasks.md).
   - A Focus records as its decision context the candidate whose token the card
     drew. That context's served occurrences and support are the engine's at the
     time of the pin, as today.
+  - A Done's decision context also records the candidate's `source_window`,
+    `support`, `occurrence_ids` and `title`. The token deliberately does not bind
+    them, since they move on every sync: the same carve-out as the Focus.
   - The above hold on the catch-up, Retry and Day-write paths, in a burst, and
     across a page refresh from remembered answers.
   - A Retry re-points no held write at another suggestion.

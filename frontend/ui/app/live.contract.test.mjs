@@ -218,6 +218,8 @@ const EXPECTED = {
     change: { kind: 'trial', title: 'Basal', maturing: true, result: null, canEnd: false },
     done: { subject: 'setting:basal_rate', waiting: { subject: 'setting:basal_rate', title: 'Basal',
       block: { start: 180, end: 210 }, moves: [{ name: null, slot: null, before: 0.56, after: 0.46, units: 'U/h' }] } },
+    // The Overview's 30 d basal estimate keeps the unpooled analysis: the twelve nights since the edit.
+    overviewBasal30: { slot: 6, estimate: 0.47, nights: 12 },
   },
   // Lows after correcting highs, served as its one admitted habit, counts the low
   // a stacked pair of corrections reached as well as that habit's own two.
@@ -518,7 +520,10 @@ test(`the live adapter serves each tab's model from the ${CASE} store`, async (t
     const recorded = history.find((row) => row.verdict?.state === 'waiting').items
       .find((item) => item.start_min === card.start.value);
     assert.equal(recorded.value, card.suggested.value, 'the Plan records the value the card printed');
-    assert.equal(formatValue(recorded.value, card.suggested.format), formatValue(card.suggested.value, card.suggested.format));
+    // As text: the recorded value at the precision the card prints its kind at, fixed here, not read from the card.
+    const decimals = { 'setting:basal_rate': 2, 'setting:carb_ratio': 1 }[subject];
+    assert.equal(formatValue(card.suggested.value, card.suggested.format), recorded.value.toFixed(decimals),
+      'the card prints the recorded value');
     // A Queue write leaves Changes to read its own answer (ADR 610).
     await live.readTab('changes');
     assert.deepEqual(values(changes.waiting('wearer')), [waiting]);
@@ -620,6 +625,19 @@ test(`the live adapter serves each tab's model from the ${CASE} store`, async (t
           logged: [model.carbs, model.no, model.notSure, model.preempted].map(print),
         }, card, `Low events at ${window} d`);
       }
+    });
+  }
+
+  if (expected.overviewBasal30) {
+    // The Overview's 30 d basal estimate is the unpooled analysis, which the Queue's pooled one leaves alone (ADR 702 rule 5).
+    await t.test('Overview 30 d basal estimate', async () => {
+      await live.readTab('overview');
+      await live.readWindow('30');
+      const { slot } = expected.overviewBasal30;
+      const model = values(overview.basalEstimate('wearer', '30')).slots[slot];
+      // The card prints no nights, so the Overview keeps none: they are read from the analysis it reads.
+      const { basal } = await (await fetch('/api/analyze')).json();
+      assert.deepEqual({ slot, estimate: model.estimate.value, nights: basal[slot].days }, expected.overviewBasal30);
     });
   }
 

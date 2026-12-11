@@ -901,6 +901,59 @@ test('the Queue\'s guidance lands only with the rest of its composed read, so no
   assert.equal(live.answers.queue.wearer.analyze.basal[0].estimate.value, 1.2);
 });
 
+/** The engine at revision A, then at B once `move()` is called, nothing labelled: at each, the basal card under
+ *  token `t<rev>` and the pooled analysis it comes from, A's over 9 nights and B's over 10. With `behind`, the
+ *  guidance A serves is its labelled predecessor (#579). */
+function movingEngine({ behind = false } = {}) {
+  const fake = fakeClient();
+  let rev = 'A';
+  fake.client.fetchGuidance = (...args) => {
+    fake.calls.push({ name: 'guidance', args });
+    return Promise.resolve({ analysis_generation: `g${rev}`, input_revision: 7,
+      candidates: [setting('setting:basal_rate', `t${rev}`, rev === 'A' ? 1.1 : 1.2)],
+      ...(behind && rev === 'A' ? { input_data_age: BEFORE_SYNC } : {}) });
+  };
+  fake.client.fetchAnalysis = (...args) => {
+    fake.calls.push({ name: 'analyze', args });
+    const value = rev === 'A' ? 1.1 : 1.2;
+    return Promise.resolve({ basal: settingSlots(value).map((s) => ({ ...s, days: rev === 'A' ? 9 : 10 })), ic_blocks: [] });
+  };
+  return { client: fake.client, move: () => { rev = 'B'; } };
+}
+/** The revision of the card the Queue draws, and of the analysis it prints its number from. */
+const drawnFrom = (live) => {
+  const { guidance, analyze } = live.answers.queue.wearer;
+  return { card: guidance.candidates[0].state_token, analysis: { 1.1: 'tA', 1.2: 'tB' }[analyze.basal[0].estimate.value],
+    nights: analyze.basal[0].days };
+};
+
+// One card, one analysis (ADR 702 rule 5): whatever reads the Queue's guidance again reads its analysis with it,
+// so a Setting card never prints one revision's suggestion beside another's number, nights and dots.
+for (const [path, before] of [
+  ['a Queue write', () => undefined],
+  ['a Day write, then a Queue write', (live) => live.dayWrites.answer(ANSWERED, 'no')],
+]) {
+  test(`after the engine moves, ${path} draws the card and its analysis from one revision (#702)`, async () => {
+    const engine = movingEngine();
+    const live = createLive({ client: engine.client, glossary: [], pause: () => Promise.resolve() });
+    await live.readTab('queue');
+    engine.move();
+    await before(live);
+    await live.queueWrites.snooze('setting:basal_rate', 'tA').catch(() => undefined);
+    assert.deepEqual(drawnFrom(live), { card: 'tB', analysis: 'tB', nights: 10 });
+  });
+}
+
+test('a catch-up that reads the Queue\'s guidance again reads its analysis with it (#702)', async () => {
+  const engine = movingEngine({ behind: true });
+  const live = createLive({ client: engine.client, glossary: [], pause: () => Promise.resolve() });
+  await live.readTab('queue');
+  assert.deepEqual(drawnFrom(live), { card: 'tA', analysis: 'tA', nights: 9 });
+  engine.move();
+  await live.catchUp('queue');
+  assert.deepEqual(drawnFrom(live), { card: 'tB', analysis: 'tB', nights: 10 });
+});
+
 test('a Done on a superseded card is refused outright; its Retry re-sends its own token, is refused again and dropped, and nothing is recorded (#702)', async () => {
   const engine = drawnEngine();
   const live = createLive({ client: engine.client, glossary: [] });

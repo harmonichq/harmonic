@@ -54,6 +54,7 @@ test('parameterised reads encode their query', async () => {
   await api.fetchOutcomes(30);
   await api.fetchAnalysis(14);
   await api.fetchAnalysis(30, { pool: true });
+  await api.fetchAnalysis(undefined, { pool: true });
   await api.fetchExploreTimeOfDay(90);
   await api.fetchVerifyTrials();
   await api.fetchVerifyTrials({ selected: 'trial:1', kind: 'focus', assessment: 'retained' });
@@ -65,6 +66,7 @@ test('parameterised reads encode their query', async () => {
     '/api/outcomes?window=30',
     '/api/analyze?window=14',
     '/api/analyze?window=30&pool=true',
+    '/api/analyze?pool=true',
     '/api/explore/time-of-day?days=90',
     '/api/verify/trials',
     '/api/verify/trials?selected=trial%3A1&kind=focus&assessment=retained',

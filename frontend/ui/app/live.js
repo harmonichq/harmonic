@@ -56,9 +56,10 @@ const WINDOWS = ['14', '30', '90'];
  *  the 30 d basal estimate among it, and the basal estimates. A Prompt answer also changes the reads that drop
  *  false lows or count the answers: the low events, the profiles, Meal size and the outcomes. A carb write
  *  changes those that count the Carb log: the low events and the insulin (its Average daily carbs).
- *  The Queue's reads rest on the analysis too, but are not forgotten here: its Setting writes send the guidance
- *  they read, so one read afresh while the Queue still draws its earlier card would record a suggestion other
- *  than the one drawn; kept, the engine refuses such a write as stale (design.md, #692). */
+ *  The Queue's reads rest on the analysis too, its own pooled one (ADR 702 rule 5), but are not forgotten here:
+ *  its Setting writes send the guidance they read, so one read afresh while the Queue still draws its earlier
+ *  card would record a suggestion other than the one drawn; kept, the engine refuses such a write as stale
+ *  (design.md, #692). Its pooled analysis is kept with that guidance, so the card prints one revision. */
 const ANSWER_CHANGES = ['analyze', 'outcomes',
   ...WINDOWS.flatMap((w) => [`low-events ${w}`, `time-of-day ${w}`, `meal-size ${w}`, `basal ${w}`])];
 const CARB_CHANGES = ['analyze', ...WINDOWS.flatMap((w) => [`low-events ${w}`, `insulin ${w}`, `basal ${w}`])];
@@ -211,7 +212,12 @@ export function createLive({ client, glossary, memory = null,
     }
     return reads.get(key);
   };
-  const forget = (...keys) => keys.forEach((key) => reads.delete(key));
+  /** The Queue's analysis is the one its guidance is built from, so whatever forgets either forgets both: a
+   *  Queue write, a catch-up and a Retry read them again together, and a Setting card never prints one
+   *  revision's suggestion beside another's number, nights and dots (ADR 702 rule 5). */
+  const TOGETHER = { guidance: 'analyze-pooled', 'analyze-pooled': 'guidance' };
+  const forget = (...keys) => keys.flatMap((key) => [key, TOGETHER[key] ?? []].flat())
+    .forEach((key) => reads.delete(key));
 
   // The reads whose answer the engine served from before its last sync (#566).
   const behindReads = new Set();
@@ -616,7 +622,8 @@ export function createLive({ client, glossary, memory = null,
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   }
 
-  // What a Queue or Changes write changes: the guidance, the change roster, and both screens' answers.
+  // What a Queue or Changes write changes: the guidance (with the Queue's analysis), the change roster, and both
+  // screens' answers.
   const FOLLOW_UP = ['queue', 'changes', 'guidance', 'trials', 'focus', 'findings'];
   const both = () => Promise.all([queue(), changes()]);
   /** The day the Day screen last read, which a Prompt answer leaves for the app to read again (#610). */

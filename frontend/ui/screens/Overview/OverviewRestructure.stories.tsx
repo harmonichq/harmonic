@@ -42,7 +42,8 @@ import './OverviewRestructure.css';
 // Two votes are drawn both ways (docs/design/recommendations-redesign.md,
 // §2.5 2026-12-10 #694): `bottoms`, whether the shorter column's last card
 // reaches the taller column's foot; and `narrow`, where the Low events card
-// sits from 768 to 1119 px.
+// sits from 768 to 1119 px. The defaults are the coordinating session's calls,
+// drawn pending the operator's "locked": own height, and across.
 
 type Layout = 'phone' | 'desktop';
 type Store = 'wearer' | 'wearer-unsynced';
@@ -68,7 +69,7 @@ const outcomesRoot = (store: Store) => (store === 'wearer' ? 'outcomes' : 'overv
 
 /** The summary's parts and the cards, read as OverviewScreen reads them. */
 function OverviewA({
-  layout, store, state = 'ready', window: initial = '14', bottoms = 'own', narrow = 'left',
+  layout, store, state = 'ready', window: initial = '14', bottoms = 'own', narrow = 'across',
 }: Props) {
   const [window, setWindow] = useState<Window>(initial);
   if (state === 'loading' || state === 'unavailable') return <OverviewScreen layout={layout} store={store} state={state} />;
@@ -157,12 +158,14 @@ function OverviewA({
   );
 }
 
+
 const meta: Meta<typeof OverviewA> = {
   title: 'Screens/Overview Restructure',
   component: OverviewA,
 };
 export default meta;
 type Story = StoryObj<typeof OverviewA>;
+type Play = NonNullable<Story['play']>;
 
 const box = (el: Element) => el.getBoundingClientRect();
 const el = (root: HTMLElement, selector: string) => root.querySelector<HTMLElement>(selector)!;
@@ -171,6 +174,12 @@ const CARDS = ['ui-low-events', 'ui-basal', 'ui-meal-size', 'ui-insulin-summary'
 const card = (root: HTMLElement, name: (typeof CARDS)[number]) => (name === 'ui-basal'
   ? [...root.querySelectorAll<HTMLElement>('.ui-scard')].find((c) => c.querySelector('h2')?.textContent === 'Basal estimate')!
   : el(root, `.${name}`));
+/** How tall a card's own content is: its last child's foot and the card's
+ *  bottom padding, whatever height the grid stretched it to. */
+const contentHeight = (c: Element) => [...c.children].at(-1)!.getBoundingClientRect().bottom - box(c).top + 16;
+/** The 24 px between two parts, the second below (or beside) the first. */
+const GAP = 24;
+const gap = async (after: number, before: number) => expect(Math.abs(after - before - GAP)).toBeLessThan(0.5);
 
 /** A line box per text: rects that overlap vertically are one line. */
 const lines = (target: Node) => {
@@ -193,16 +202,22 @@ const wrapped = (root: HTMLElement) => [...el(root, '.ui-overview__body').queryS
     && getComputedStyle(node).display !== 'contents' && node.textContent!.trim()
     && [...node.children].every(inline) && lines(node) > 1)
   .map((node) => node.textContent);
+/** How many rows a legend's keys take. */
+const rows = (legend: Element) => new Set([...legend.children].map((key) => Math.round(box(key).top))).size;
 
-/** The time-in-ranges bar's band labels, which today's Overview already wraps
- *  where the metrics column is under 285 px (a viewport under 785 px); the
- *  restructure keeps that column's width, so it neither causes nor cures it. */
+/** Two wraps today's Overview already has, at the same widths, which the
+ *  restructure neither causes nor cures: the time-in-ranges bar's band labels,
+ *  where the metrics column is under 285 px (a viewport under 785 px); and the
+ *  glucose profile's legend, two rows where the profile is under 304 px (a
+ *  viewport under 864 px). */
 const TODAYS_WRAPS = ['54–69', '70–180', '181–250'];
+const LEGEND_ONE_ROW = 864;
 
 /** The app's frame: the screen is the frame's height, the document no taller,
- *  and the pane or the page the one thing that scrolls. Nothing wraps but
- *  today's band labels in a narrow metrics column. */
-const framed: NonNullable<Story['play']> = async ({ canvasElement }) => {
+ *  and the pane or the page the one thing that scrolls. Nothing wraps, and the
+ *  profile's legend is one row, from an 864 px viewport; below it, only
+ *  today's band labels in a narrow metrics column, and the legend in two rows. */
+const framed: Play = async ({ canvasElement }) => {
   await document.fonts.ready;
   const screen = el(canvasElement, '.ui-overview');
   const shot = canvasElement.closest<HTMLElement>('[data-shot]') ?? el(canvasElement, '[data-shot]');
@@ -212,81 +227,107 @@ const framed: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const metrics = canvasElement.querySelector('.ui-overview__metrics');
   const narrowMetrics = metrics !== null && box(metrics).width < 285 && metrics.querySelector('.ui-tir') !== null;
   await expect(wrapped(canvasElement)).toEqual(narrowMetrics ? TODAYS_WRAPS : []);
+  const legend = canvasElement.querySelector('.ui-profile__legend');
+  if (legend) await expect(rows(legend)).toBeLessThanOrEqual(box(shot).width >= LEGEND_ONE_ROW ? 1 : 2);
+};
+
+/** The Insulin summary and the Bolus review: halves side by side, 24 px apart
+ *  and 24 px under Meal size, one height, as tall as the taller one's content. */
+const halves = async (root: HTMLElement) => {
+  const [meals, summary, review] = (['ui-meal-size', 'ui-insulin-summary', 'ui-bolus-review'] as const)
+    .map((name) => card(root, name));
+  const [m, s, r] = [meals, summary, review].map(box);
+  await expect(Math.round(s.top)).toBe(Math.round(r.top));
+  await gap(s.top, m.bottom);
+  await gap(r.left, s.right);
+  await expect(Math.abs(s.width - r.width)).toBeLessThan(0.5);
+  await expect(Math.abs(s.height - r.height)).toBeLessThan(0.5);
+  await expect(Math.abs(s.height - Math.max(contentHeight(summary), contentHeight(review)))).toBeLessThan(0.5);
 };
 
 /** Desktop from a 968 px body: the two columns, left the switch, the metrics and
- *  Low events, right the profile and the basal estimate; then Meal size across,
- *  then the two insulin cards as halves, one height. `fold`: both columns end
+ *  Low events, right the profile and the basal estimate, each card 24 px under
+ *  what precedes it; then Meal size across at its own content's height, 24 px
+ *  under the taller column, then the halves. `own`: each column's last card at
+ *  its own content's height; `even`: both end level. `fold`: both columns end
  *  inside the pane's first screen, no card of theirs cut. */
-const wide = (fold: boolean): NonNullable<Story['play']> => async (context) => {
+const wide = (fold: boolean, bottoms: 'own' | 'even' = 'own'): Play => async (context) => {
   await framed(context);
   const root = context.canvasElement;
   const [control, metrics, profileBox] = ['.ui-overview__control', '.ui-overview__metrics', '.ui-overview__profile']
     .map((s) => box(el(root, s)));
-  const [low, basal, meals, summary, review] = CARDS.map((name) => box(card(root, name)));
+  const [low, basal, meals] = (['ui-low-events', 'ui-basal', 'ui-meal-size'] as const).map((name) => box(card(root, name)));
   await expect(metrics.top).toBeGreaterThan(control.bottom);
-  await expect(low.top).toBeGreaterThan(metrics.bottom);
+  await gap(low.top, metrics.bottom);
   await expect(Math.abs(low.left - control.left)).toBeLessThan(0.5);
   await expect(profileBox.left).toBeGreaterThan(low.right);
   await expect(Math.abs(profileBox.top - control.top)).toBeLessThan(0.5);
-  await expect(basal.top).toBeGreaterThan(profileBox.bottom);
+  await gap(basal.top, profileBox.bottom);
   await expect(Math.abs(basal.left - profileBox.left)).toBeLessThan(0.5);
-  await expect(meals.top).toBeGreaterThan(Math.max(low.bottom, basal.bottom));
+  await gap(meals.top, Math.max(low.bottom, basal.bottom));
   await expect(Math.abs(meals.left - low.left)).toBeLessThan(0.5);
   await expect(Math.abs(meals.right - basal.right)).toBeLessThan(0.5);
-  await expect(Math.round(summary.top)).toBe(Math.round(review.top));
-  await expect(summary.top).toBeGreaterThan(meals.bottom);
-  await expect(Math.abs(summary.height - review.height)).toBeLessThan(0.5);
-  await expect(Math.abs(summary.width - review.width)).toBeLessThan(0.5);
+  await expect(Math.abs(meals.height - contentHeight(card(root, 'ui-meal-size')))).toBeLessThan(0.5);
+  if (bottoms === 'own') {
+    for (const name of ['ui-low-events', 'ui-basal'] as const) {
+      await expect(Math.abs(box(card(root, name)).height - contentHeight(card(root, name)))).toBeLessThan(0.5);
+    }
+  } else {
+    await expect(Math.abs(low.bottom - basal.bottom)).toBeLessThan(0.5);
+  }
+  await halves(root);
   if (fold) {
-    const pane = el(root, '[data-scroll="page"]');
-    const foot = box(pane).bottom;
-    await expect(Math.max(low.bottom, basal.bottom)).toBeLessThanOrEqual(foot);
+    await expect(Math.max(low.bottom, basal.bottom)).toBeLessThanOrEqual(box(el(root, '[data-scroll="page"]')).bottom);
   }
 };
 
 /** From 768 to 1119 px: the switch and the metrics beside the profile, the
- *  basal estimate across the body beneath them, above Meal size and the halves;
- *  the Low events card under the metrics (`left`) or across the body above the
- *  basal estimate (`across`). The profile draws its five hours apart. */
-const narrowed = (where: 'left' | 'across'): NonNullable<Story['play']> => async (context) => {
+ *  basal estimate across the body beneath them, above Meal size and the halves,
+ *  each 24 px under what precedes it; the Low events card under the metrics
+ *  (`left`) or across the body under the summary (`across`). The profile draws
+ *  its five hours apart. `fold`: the summary and the Low events card end inside
+ *  the pane's first screen. */
+const narrowed = (where: 'left' | 'across', fold = false): Play => async (context) => {
   await framed(context);
   const root = context.canvasElement;
   const body = box(el(root, '.ui-overview__body'));
   const [metrics, profileBox] = ['.ui-overview__metrics', '.ui-overview__profile'].map((s) => box(el(root, s)));
-  const [low, basal, meals, summary, review] = CARDS.map((name) => box(card(root, name)));
+  const [low, basal, meals] = (['ui-low-events', 'ui-basal', 'ui-meal-size'] as const).map((name) => box(card(root, name)));
   await expect(profileBox.left).toBeGreaterThan(metrics.right);
-  await expect(low.top).toBeGreaterThan(metrics.bottom);
   if (where === 'left') {
+    await gap(low.top, metrics.bottom);
     await expect(low.right).toBeLessThan(profileBox.left);
   } else {
-    await expect(low.top).toBeGreaterThan(profileBox.bottom);
+    await gap(low.top, Math.max(metrics.bottom, profileBox.bottom));
     await expect(Math.abs(low.width - body.width)).toBeLessThan(0.5);
   }
-  await expect(basal.top).toBeGreaterThan(Math.max(low.bottom, profileBox.bottom));
+  await gap(basal.top, Math.max(low.bottom, profileBox.bottom));
   await expect(Math.abs(basal.width - body.width)).toBeLessThan(0.5);
-  await expect(meals.top).toBeGreaterThan(basal.bottom);
-  await expect(Math.round(summary.top)).toBe(Math.round(review.top));
-  await expect(summary.top).toBeGreaterThan(meals.bottom);
-  await expect(Math.abs(summary.height - review.height)).toBeLessThan(0.5);
+  await gap(meals.top, basal.bottom);
+  await halves(root);
   await expect(await expectHoursApart(root)).toHaveLength(5);
+  if (fold) {
+    await expect(Math.max(low.bottom, profileBox.bottom)).toBeLessThanOrEqual(box(el(root, '[data-scroll="page"]')).bottom);
+  }
 };
 
 /** Phone: one column, the summary, then Low events, the basal estimate, Meal
- *  size, the Insulin summary, the Bolus review, each under the last, one width. */
-const stacked: NonNullable<Story['play']> = async (context) => {
+ *  size, the Insulin summary, the Bolus review, each 24 px under the last, one
+ *  width; Meal size in proportion with the basal estimate (#559). */
+const stacked: Play = async (context) => {
   await framed(context);
   const root = context.canvasElement;
   const order = [box(el(root, '.ui-overview__profile')), ...CARDS.map((name) => box(card(root, name)))];
   for (let i = 1; i < order.length; i += 1) {
-    await expect(order[i].top).toBeGreaterThan(order[i - 1].bottom);
+    await gap(order[i].top, order[i - 1].bottom);
     await expect(Math.abs(order[i].width - order[0].width)).toBeLessThan(0.5);
   }
+  await expect(box(card(root, 'ui-meal-size')).height).toBeLessThanOrEqual(box(card(root, 'ui-basal')).height * 1.4);
   await expectTabBarEnds(root);
 };
 
 /** Every card says No data, and the summary its dashes. */
-const noData: NonNullable<Story['play']> = async (context) => {
+const noData: Play = async (context) => {
   await framed(context);
   const root = context.canvasElement;
   await expect(CARDS.map((name) => card(root, name).querySelector('.ui-scard__none')?.textContent))
@@ -294,7 +335,7 @@ const noData: NonNullable<Story['play']> = async (context) => {
 };
 
 /** A window not read yet: the profile's and every card's skeleton. */
-const reading: NonNullable<Story['play']> = async (context) => {
+const reading: Play = async (context) => {
   await framed(context);
   const root = context.canvasElement;
   await expect(root.querySelector('.ui-overview__profile .ui-skeleton')).not.toBeNull();
@@ -302,7 +343,7 @@ const reading: NonNullable<Story['play']> = async (context) => {
 };
 
 /** Stale: the last answers, every card's among them, under Unavailable and Retry. */
-const stale: NonNullable<Story['play']> = async (context) => {
+const stale: Play = async (context) => {
   await framed(context);
   const root = context.canvasElement;
   await expect(within(root).getByRole('button', { name: 'Retry' })).not.toBeNull();
@@ -313,7 +354,7 @@ const stale: NonNullable<Story['play']> = async (context) => {
 
 /** Choosing 30 d moves everything together: the metrics, the profile, the
  *  basal estimate, Meal size, Low events and the insulin cards. */
-const choose30: NonNullable<Story['play']> = async (context) => {
+const choose30: Play = async (context) => {
   const root = context.canvasElement;
   const at = (path: string) => root.querySelector(`[data-source^="${path}"]`);
   const basal = () => card(root, 'ui-basal').innerHTML;
@@ -329,55 +370,54 @@ const choose30: NonNullable<Story['play']> = async (context) => {
   await framed(context);
 };
 
-const at = (width: number, height: number, args: Omit<Props, 'layout'>, play: Story['play']): Story => ({
+/** The frame and the args; each story names its play itself, so the indexer tags it "play-fn". */
+const at = (width: number, height: number, args: Omit<Props, 'layout'>): Story => ({
   args: { layout: width < 768 ? 'phone' : 'desktop', ...args },
   parameters: { frame: { width, height, padding: 0 } },
-  play,
 });
 const wearer = { store: 'wearer' } as const;
 
 // The bands, populated at 14 d.
-export const A1440 = at(1440, 900, wearer, wide(true));
-export const A1280 = at(1280, 720, wearer, wide(true));
-export const A1120 = at(1120, 720, wearer, wide(true));
-export const A1024 = at(1024, 768, wearer, narrowed('left'));
-export const A768 = at(768, 1024, wearer, narrowed('left'));
-export const APhone = at(390, 844, wearer, stacked);
+export const A1440: Story = { ...at(1440, 900, wearer), play: wide(true) };
+export const A1280: Story = { ...at(1280, 720, wearer), play: wide(true) };
+export const A1120: Story = { ...at(1120, 720, wearer), play: wide(true) };
+export const A1024: Story = { ...at(1024, 768, wearer), play: narrowed('across', true) };
+export const A768: Story = { ...at(768, 1024, wearer), play: narrowed('across') };
+export const APhone: Story = { ...at(390, 844, wearer), play: stacked };
 // The page below the fold at 1280 × 720: Meal size and the two halves.
 export const A1280Below: Story = {
-  ...at(1280, 720, wearer, async (context) => {
+  ...at(1280, 720, wearer),
+  play: async (context) => {
     await wide(false)(context);
     const pane = el(context.canvasElement, '[data-scroll="page"]');
     pane.scrollTop = pane.scrollHeight;
     await new Promise(requestAnimationFrame);
     const review = box(card(context.canvasElement, 'ui-bolus-review'));
     await expect(review.bottom).toBeLessThanOrEqual(box(pane).bottom);
-  }),
+  },
 };
 // The other windows, at the laptop: 30 d with its changes, 90 d with none.
-export const A1280Window30 = at(1280, 720, { ...wearer, window: '30' }, wide(true));
-export const A1280Window90 = at(1280, 720, { ...wearer, window: '90' }, wide(true));
-export const A1280Choose30 = at(1280, 720, wearer, choose30);
-export const APhoneChoose30 = at(390, 844, wearer, choose30);
+export const A1280Window30: Story = { ...at(1280, 720, { ...wearer, window: '30' }), play: wide(true) };
+export const A1280Window90: Story = { ...at(1280, 720, { ...wearer, window: '90' }), play: wide(true) };
+export const A1280Choose30: Story = { ...at(1280, 720, wearer), play: choose30 };
+export const APhoneChoose30: Story = { ...at(390, 844, wearer), play: choose30 };
 // The states.
-export const A1280NoData = at(1280, 720, { store: 'wearer-unsynced' }, noData);
-export const APhoneNoData = at(390, 844, { store: 'wearer-unsynced' }, noData);
-export const A1280Reading = at(1280, 720, { ...wearer, state: 'reading' }, reading);
-export const APhoneReading = at(390, 844, { ...wearer, state: 'reading' }, reading);
-export const A1280Loading = at(1280, 720, { ...wearer, state: 'loading' }, framed);
-export const APhoneLoading = at(390, 844, { ...wearer, state: 'loading' }, framed);
-export const A1280Stale = at(1280, 720, { ...wearer, state: 'stale' }, stale);
-export const APhoneStale = at(390, 844, { ...wearer, state: 'stale' }, stale);
-// Vote 1: the columns' feet, each card its own height or the shorter column's last card to the taller's foot.
-// At 90 d, where the metrics draw no changes and the left column ends shortest.
-export const Vote1Own = at(1280, 720, { ...wearer, window: '90', bottoms: 'own' }, wide(true));
-export const Vote1Even = at(1280, 720, { ...wearer, window: '90', bottoms: 'even' }, async (context) => {
-  await wide(true)(context);
-  const [low, basal] = (['ui-low-events', 'ui-basal'] as const).map((name) => box(card(context.canvasElement, name)));
-  await expect(Math.abs(low.bottom - basal.bottom)).toBeLessThan(0.5);
-});
-// Vote 2: from 768 to 1119 px, Low events under the metrics, or across the body above the basal estimate;
-// `left` at 768 is A768.
-export const Vote2Left = at(1024, 768, wearer, narrowed('left'));
-export const Vote2Across = at(1024, 768, { ...wearer, narrow: 'across' }, narrowed('across'));
-export const Vote2Across768 = at(768, 1024, { ...wearer, narrow: 'across' }, narrowed('across'));
+export const A1280NoData: Story = { ...at(1280, 720, { store: 'wearer-unsynced' }), play: noData };
+export const APhoneNoData: Story = { ...at(390, 844, { store: 'wearer-unsynced' }), play: noData };
+export const A1280Reading: Story = { ...at(1280, 720, { ...wearer, state: 'reading' }), play: reading };
+export const APhoneReading: Story = { ...at(390, 844, { ...wearer, state: 'reading' }), play: reading };
+export const A1280Loading: Story = { ...at(1280, 720, { ...wearer, state: 'loading' }), play: framed };
+export const APhoneLoading: Story = { ...at(390, 844, { ...wearer, state: 'loading' }), play: framed };
+export const A1280Stale: Story = { ...at(1280, 720, { ...wearer, state: 'stale' }), play: stale };
+export const APhoneStale: Story = { ...at(390, 844, { ...wearer, state: 'stale' }), play: stale };
+// Vote 1: the columns' feet, each card its own height (the default) or the shorter column's last card to
+// the taller's foot. At 90 d, where the metrics draw no changes and the left column ends shortest.
+export const Vote1Own: Story = { ...at(1280, 720, { ...wearer, window: '90', bottoms: 'own' }), play: wide(true) };
+export const Vote1Even: Story = {
+  ...at(1280, 720, { ...wearer, window: '90', bottoms: 'even' }), play: wide(true, 'even'),
+};
+// Vote 2: from 768 to 1119 px, Low events across the body above the basal estimate (the default), or
+// under the metrics.
+export const Vote2Left: Story = { ...at(1024, 768, { ...wearer, narrow: 'left' }), play: narrowed('left', true) };
+export const Vote2Across: Story = { ...at(1024, 768, { ...wearer, narrow: 'across' }), play: narrowed('across', true) };
+export const Vote2Left768: Story = { ...at(768, 1024, { ...wearer, narrow: 'left' }), play: narrowed('left') };

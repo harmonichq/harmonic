@@ -42,7 +42,9 @@ later piece of #694 builds it on the screen.
 - The build: `OverviewScreen`, its stories, the live app, §1.1, §1.3 and
   §4.2's placement lines (a later piece of #694, after "locked").
 - The Insulin summary's and the Bolus review's own form, which #694 also finds
-  weak at a glance. Structure A moves them; it does not change them.
+  weak at a glance. Structure A moves them; it does not change them. That
+  complaint stays open on #694 as a later piece, pending Connor's answer, and
+  neither this lock nor its build closes #694.
 - Any new number, word, control, advice or state.
 
 ## Risk contract
@@ -70,9 +72,11 @@ later piece of #694 builds it on the screen.
   asks to see again: a revision round on this branch, at most three
   (ui-craft).
 - **Unsupported:** the Overview's Stale state fitting 1280 × 720 (the header's
-  Unavailable and Retry push the basal estimate's legend 11 px past it); the
-  time-in-ranges bar's band labels below a 785 px viewport and the glucose
-  profile's legend below 864 px, which today's Overview already wraps.
+  Unavailable and Retry push the basal estimate's legend 11 px past it, and
+  Stale is also drawn from answers older than the last sync until the
+  catch-up read lands, #566); the time-in-ranges bar's band labels from 768 to
+  784 px and the glucose profile's legend from 768 to 863 px, which today's
+  Overview already wraps at the same widths.
 - **Evidence owed:** the story plays at every band and state through the
   Storybook prechecks; the renders for Connor; the slack table; the ui-craft
   cold critique over the lock entry and the renders, dispatched by the

@@ -23,8 +23,14 @@ The lock holds these rules. None reopens in the session.
    window switch draw exactly as they do today, from the same components and
    the same served fields: no new number, word, advice, control or state, and
    no card's own form changes. #694's other complaint, that the Insulin summary
-   and the Bolus review do not read well at a glance, is not this lock's:
-   structure A moves them below the fold as they are.
+   and the Bolus review "do not read as useful at a glance in their current
+   form", is not this lock's: structure A moves them below the fold as they
+   are. It stays open on #694 as a later piece, pending Connor's answer, and
+   building this lock does not close #694. One width follows from the place:
+   the window switch sits in the metrics column, so below about an 820 px
+   viewport it narrows with that column, to 280 px at 768 (today 320 px).
+   Kept as drawn; holding 320 px would push it 40 px into the gap, out of line
+   with the metrics.
 2. **A chart keeps its height.** §2.2 Charts already decides it: a chart takes
    its container's full width and lays out to it at its true type size, and its
    height is its own constant. So the basal estimate at 712 px is the same
@@ -35,13 +41,18 @@ The lock holds these rules. None reopens in the session.
    gap beside it (#650); and the 968 px body, a 1120 px viewport, where the
    Overview already changes shape (ADR 692). The basal estimate leaves the
    right column below that body, which is the approved 768–1119 px band. Not a
-   vote.
+   vote. As ADR 692 notes, a classic, always-on scrollbar (about 15 px) moves
+   that switch about 15 px later than a 1120 px viewport; the stories, which
+   draw no gutter, pin it at 1120.
 4. **Each column stacks on its own.** The left column (the switch and the
    metrics, then the Low events card) and the right (the profile, then the
    basal estimate) share no row: aligning the Low events card's top with the
    basal estimate's would push the basal estimate 45 px down and past 720 at
    1280 × 720. Where the two columns' feet meet is vote 1.
-5. **Grounding.** Synthetic fixtures only, rendered from the built Storybook.
+5. **Loading keeps today's skeleton.** The screen's Loading frame, three
+   full-width blocks, is drawn unchanged, not reshaped into the two columns:
+   a default, not a choice made against an alternative, open to Connor.
+6. **Grounding.** Synthetic fixtures only, rendered from the built Storybook.
    No serve, no store under `tconnect-data/`, no real value on a render.
 
 ## Where the mock lives
@@ -78,7 +89,19 @@ days the metrics draw no changes and end at 341, so the left column ends at
 
 **Stale.** The header's Unavailable and Retry take 44 px; the right column ends
 at 731, 11 px past 720, the basal estimate's legend below the fold. The left
-ends at 720. Recorded as what the structure cannot fit; no play asserts it.
+ends at 720. Stale is not only a failed read: the app draws it too while a tab
+is drawn from answers older than the last sync, until the catch-up read lands
+(#566, `frontend/ui/app/App.tsx`). Recorded as what the structure cannot fit,
+and the amended first-screen item names it as its one exception; no play
+asserts the fold in Stale.
+
+**Wraps that are today's.** Two parts give way below 864 px exactly as today's
+Overview does at the same widths, and the plays allow those and nothing else:
+the time-in-ranges bar's band labels from 768 to 784 px (the metrics column
+under 285 px), and the glucose profile's legend, two lines from 768 to 863 px
+(the profile held at 300 px by the column's clamp for bodies of 628 to 708 px,
+under the 304 px its legend needs). From 864 px nothing wraps and the legend
+is one line, which the plays assert.
 
 **Slack.** For each part, the narrowest width at which nothing in it wraps,
 overlaps or leaves the line (found by narrowing the part alone in place), and
@@ -105,17 +128,25 @@ halves 296; the phone 358.
 The two parts the structure narrows hold: the Low events card loses nothing it
 needs at any band from 1120 (81 px), and the basal estimate at 712 px keeps 263
 px over its 90-day marks. The only new tight spot is vote 2's "left" at 768,
-1 px. Everything negative is today's, at today's widths.
+1 px, which the drawn default avoids. Everything negative is today's, at
+today's widths.
 
 ## The votes
 
-1. **The columns' feet.** Own height, ragged by up to 77 px at 90 d; or even,
-   the shorter column's last card stretched, its surface empty under its last
-   row. Recommended: own.
-2. **Low events from 768 to 1119 px.** Left, under the metrics, the right
-   column blank under the profile (298 px at 1024, 288 at 768) and 1 px of
-   slack at 768; or across the body under the summary, above the basal
-   estimate, as today's 768–1119 px row already draws it. Recommended: across.
+Both are drawn both ways and both stories stay until Connor says "locked". The
+drawn default of each is the coordinating session's call, pending his.
+
+1. **The columns' feet.** Own height (drawn default), ragged by up to 77 px at
+   90 d; or even, the shorter column's last card stretched, its surface empty
+   under its last row.
+2. **Low events from 768 to 1119 px.** Across the body under the summary,
+   above the basal estimate (drawn default), as today's 768–1119 px row
+   already draws it: 337 px of slack at 768, but at 1024 the Lows value sits
+   about 760 px from its label, and the card changes width and place at
+   1120 px. Or left, under the metrics: the right column blank under the
+   profile (298 px at 1024, 288 at 768) and 1 px of slack at 768. Considered
+   and not drawn: the card in the right column under the profile, 9 px of
+   slack at 768 and a change of sides at 1120 px.
 
 ## Questions this session did not raise
 

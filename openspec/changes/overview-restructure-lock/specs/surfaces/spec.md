@@ -14,8 +14,10 @@ inside the first screen with no card of theirs cut. From 768 to 1119 px the
 basal estimate SHALL span the body beneath the columns, above Meal size. On the
 phone it SHALL stack the summary, the low events card, the basal estimate, Meal
 size, the Insulin summary and the Bolus review, in that order. The window switch
-SHALL move every card's window together. No label, value or title SHALL wrap
-from a 785 px viewport up, and the document SHALL not scroll. The mock SHALL
+SHALL move every card's window together. From an 864 px viewport up no label,
+value or title SHALL wrap and the glucose profile's legend SHALL take one line;
+below it only the two wraps today's Overview has at the same widths are
+allowed. The document SHALL not scroll. The mock SHALL
 draw no number, word, control or state the Overview does not draw.
 
 #### Scenario: The first screen on a laptop

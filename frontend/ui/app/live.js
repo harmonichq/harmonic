@@ -208,9 +208,9 @@ export function createLive({ client, glossary, memory = null,
   // ONLY THE NEWEST READ OF AN ANSWER LANDS (#677, #702). An answer forgotten while its read is in flight, by a
   // write, a catch-up or a Retry, is read again; the earlier read is superseded. Whenever it settles, success or
   // failure, it draws nothing, notes nothing, and hands its callers the newest read of its key instead, beginning
-  // one if none has been since: a tab whose read was superseded resolves, or fails, only with the read made since,
-  // and is remembered only with what that read drew. Only the newest read's failure forgets the answer, so the
-  // next read asks again.
+  // one if that has been forgotten too: a tab whose read was superseded resolves, or fails, only with the read
+  // made since, and is remembered only with what that read drew. A failed read is forgotten, so the next read
+  // asks again.
   const reads = new Map();
   const runs = new Map();
   const begun = new Map();
@@ -225,7 +225,7 @@ export function createLive({ client, glossary, memory = null,
         (answer) => (newest() ? land(answer) : newer()),
         (error) => (newest() ? Promise.reject(error) : newer()),
       ).catch((error) => {
-        if (newest()) forget(key);
+        forget(key);
         throw error;
       }));
     }
@@ -351,15 +351,17 @@ export function createLive({ client, glossary, memory = null,
 
   /** The Queue, composed with `held`, the roster it already holds, after a Queue write (ADR 610), or with the
    *  roster read now. Each of its reads is the newest of its own key, so a sub-read forgotten and read again
-   *  while the Queue's read is in flight hands it the read made since; one read again after it landed, while
-   *  the case files are read, has the Queue composed again (#702). */
-  const queue = (held) => once('queue', async () => {
+   *  while the Queue's read is in flight hands it the read made since; one read again once it is begun, before
+   *  the Queue lands, has the Queue composed again (#702). A Queue read superseded meanwhile reads no case file. */
+  const composeQueue = (held) => async () => {
+    const self = begun.get('queue');
     const parts = ['findings', 'guidance', 'analyze-pooled', ...(held ? [] : ['trials']), 'focus'];
     const partsBegun = () => parts.map((key) => begun.get(key)).join();
     for (;;) {
-      const [found, guided, analysis, roster, focused] = await Promise.all([
-        findings(), guidance(), pooled(), held ?? trials(), focus()]);
+      const reading = [findings(), guidance(), pooled(), held ?? trials(), focus()];
       const since = partsBegun();
+      const [found, guided, analysis, roster, focused] = await Promise.all(reading);
+      if (begun.get('queue') !== self) return null;
       // Only the Patterns the Queue ranks open into a card; a snoozed one is a row. A habit's row, snoozed
       // or not, prints the count its case file serves.
       const habits = guided.candidates.filter((c) => c.kind === 'habit' && c.admitted).map((c) => c.subject);
@@ -368,9 +370,11 @@ export function createLive({ client, glossary, memory = null,
       const files = await cases([...ranked, ...habits]);
       if (partsBegun() === since) return { found, guided, analysis, roster, focused, habits, ...files };
     }
-  }, ({ found, guided, analysis, roster, focused, habits, files, earlier }) => {
-    // With no case file read, nothing earlier marks the Queue (#581).
-    served('queue', earlier);
+  };
+  const landQueue = ({ found, guided, analysis, roster, focused, habits, files, earlier }) => {
+    // The Queue draws from before the engine's last sync whenever one of its case files or its parts does, so
+    // it is marked until it is composed again from current answers; with neither, nothing marks it (#566, #581).
+    served('queue', earlier ?? [found, guided, analysis, roster, focused].find((answer) => answer?.input_data_age));
     // gen_ui_fixtures._queue_store: the rows a Queue component reads, among them every admitted setting block
     // and each admitted standalone habit's own row, which its card's tone is read from (ADR 528).
     const habitRows = new Set([...found.outcome_patterns
@@ -404,7 +408,14 @@ export function createLive({ client, glossary, memory = null,
       focus: focused,
       cases: { ...Object.fromEntries(restored.map((key) => [key, kept[key]])), ...files },
     };
-  });
+  };
+  /** The Queue's read is always the one that reads its roster: a Queue write's read, composed with the roster it
+   *  holds, is never the one a read superseded since begins again (ADR 610). */
+  const queue = (held) => {
+    const read = once('queue', composeQueue(held), landQueue);
+    runs.set('queue', [composeQueue(), landQueue]);
+    return read;
+  };
 
   /** gen_ui_fixtures._focus_tracking: a Focus's comparison, as its card reads it. */
   function tracking(comparison) {
@@ -444,21 +455,30 @@ export function createLive({ client, glossary, memory = null,
    *  after the last of them (#610). A roster read again while its active change is read, by the Queue's
    *  Retry or catch-up, has Changes read again too (#702). */
   const changes = () => once('changes', async () => {
+    const self = begun.get('changes');
+    const superseded = () => begun.get('changes') !== self;
     for (;;) {
       const made = queueWritesMade;
       const clear = queueWritesAnswered === made;
-      const { rosterRead, ...read } = await changesRead();
+      const composed = await changesRead(superseded);
+      if (composed === null) return null;
+      const { rosterRead, ...read } = composed;
       if (clear && made === queueWritesMade && begun.get('trials') === rosterRead) return read;
       await queueTail;
     }
   }, ({ earlier, ...read }) => {
-    // The active change's detail, read with the roster, can be an earlier answer too (#579).
+    // The roster and the active change's detail can each be an earlier answer (#579), and Changes is marked
+    // until it is read again from current ones.
     served('changes', earlier);
     answers.changes.wearer = read;
   });
-  async function changesRead() {
+  /** One Changes read: none, once `superseded`, before the active change's detail is read. */
+  async function changesRead(superseded) {
     const answer = await trials();
+    // Changes reads one part, so the roster read it landed is the newest begun once it lands; one begun after
+    // has it read again.
     const rosterRead = begun.get('trials');
+    if (superseded()) return null;
     const { admission } = answer;
     const active = admission.active_kind === 'trial'
       ? answer.trials.find((t) => t.id === admission.active_id) : null;
@@ -471,7 +491,7 @@ export function createLive({ client, glossary, memory = null,
     const detail = tracked && tracked.selected;
     return {
       rosterRead,
-      earlier: [reassessed, tracked].find((read) => read?.input_data_age),
+      earlier: [answer, reassessed, tracked].find((read) => read?.input_data_age),
       admission,
       input_revision: answer.input_revision,
       trials: answer.trials.map((t) => (t === active ? { ...t, reassessment: comparison } : t)),
@@ -736,15 +756,14 @@ export function createLive({ client, glossary, memory = null,
   // The case file of each Pattern a Restore puts back in the Queue, while it is read (ADR 629).
   const reading = new Map();
   /** Read a restored Pattern's case file beside its write, unless the Queue already holds it. It is merged into
-   *  the Queue only while no Queue read has begun since it did: a read begun since holds its own case files, of
-   *  its own preparation, and this one is dropped (#702). */
+   *  the Queue only while the Queue holds none for that Pattern: a Queue read landed since holds its own, of its
+   *  own preparation, and this one is dropped (#702). */
   function readCaseFile(subject) {
     const key = subject.replace(/^pattern:/, '');
     if (reading.has(subject) || answers.queue.wearer.cases?.[key]) return;
-    const since = begun.get('queue');
     reading.set(subject, cases([subject])
       .then(({ files, earlier }) => {
-        if (begun.get('queue') !== since) return;
+        if (answers.queue.wearer.cases?.[key]) return;
         if (earlier) behindReads.add('queue');
         answers.queue.wearer.cases = { ...answers.queue.wearer.cases, ...files };
         remember();

@@ -298,5 +298,13 @@ As built (piece 3):
   the newest read's failure forgets its key. A composed read, the Queue's or
   Changes', reads each part through its own key, so it lands with the newest
   read of each; a part read again after it landed, while the composed read is
-  still reading, has it composed again. A restored Pattern's case file is read outside `once`, so it
-  is merged only while no Queue read has begun since it began.
+  still reading, has it composed again; the Queue takes that snapshot as it
+  begins its parts, since it awaits five, and Changes once its one part, the
+  roster, lands. A composed read is marked from any labelled part it drew, not
+  only from its case files or detail, so a part read again current elsewhere
+  cannot clear the composed screen's mark; its own catch-up forgets the
+  composed key and composes it again. A composed read superseded before its
+  case files or detail reads none. The Queue's re-run is always the plain read,
+  never a write's read composed with its held roster. A restored Pattern's
+  case file is read outside `once`, so it is merged only while the Queue holds
+  none for that Pattern.

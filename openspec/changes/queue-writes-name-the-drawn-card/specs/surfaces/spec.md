@@ -202,13 +202,19 @@ read landing after it, served or failed, SHALL change nothing: it draws nothing,
 marks nothing, saves nothing, and the tab it was read for SHALL be drawn, saved
 or failed only by the read made since, so a read begun before a Day write, a
 Queue write, a catch-up or a Retry never draws its answer as current after the
-read made since, and never settles its tab with nothing drawn. A composed read
-SHALL draw the newest read of each answer it is composed from. Once no Prompt
+read made since, and never settles its tab with nothing drawn. A composed read,
+the Queue's or Changes', SHALL draw the newest read of each answer it is
+composed from as of when it lands: a part read again before it lands has it
+composed again. The roster a Queue write's own read is composed with is the one
+the Queue holds (ADR 610), and is exempt. A composed read SHALL be marked as
+drawn from an earlier answer while any part it drew is one, whatever a later
+read of that part serves, and a superseded one SHALL read no case file and no
+active change. Once no Prompt
 answer is in flight, the app SHALL read again every month it holds and every
 month still being read.
 
 A restored Pattern's case file, read beside its Restore, SHALL be drawn into
-the Queue only while no Queue read has begun since it began; otherwise it SHALL
+the Queue only while the Queue holds none for that Pattern; otherwise it SHALL
 be dropped, and the Queue draws the case file its own read served.
 
 #### Scenario: A Queue read begun before a Prompt answer lands last
@@ -240,6 +246,21 @@ be dropped, and the Queue draws the case file its own read served.
 - **GIVEN** a read made after a Day write has landed and drawn its tab current
 - **WHEN** a read begun before the write fails
 - **THEN** the tab stays drawn current, with no Retry
+
+#### Scenario: A part read again elsewhere does not clear a composed screen's mark
+
+- **GIVEN** the Queue draws a Trial roster the engine served from before its
+  last sync, and is marked stale
+- **WHEN** Changes reads the roster again and it is current
+- **THEN** the Queue, which still draws the earlier roster, stays marked stale
+  until it is read again
+
+#### Scenario: A Restore answered before its case file
+
+- **GIVEN** the engine answers one request at a time
+- **WHEN** the person restores a snoozed Pattern, and the Restore is answered
+  before the case file read beside it
+- **THEN** the restored card draws that case file while the Queue reads again
 
 #### Scenario: The only ranked Pattern is snoozed
 

@@ -140,12 +140,13 @@ export function makeDeps({ fetch: _fetch = globalThis.fetch, deadline = READ_DEA
 
   /**
    * PUT /api/guidance/preferences/<subject> — snooze a candidate. A plain
-   * `detail` on 409/404, and no receipt: re-read the guidance after it.
+   * `detail` on 409/404, and no receipt: re-read the guidance after it. `state_token` is the snoozed card's,
+   * which the engine refuses (412) once the suggestion has changed (ADR 702).
    * @param {string} subject
-   * @param {{ generation: string, reason?: string|null }} body
+   * @param {{ generation: string, state_token: string, reason?: string|null }} body
    */
-  const setGuidancePreference = (subject, { generation, reason = null } = {}) =>
-    send('/api/guidance/preferences/' + encodeURIComponent(subject), 'PUT', { generation, reason });
+  const setGuidancePreference = (subject, { generation, state_token, reason = null } = {}) =>
+    send('/api/guidance/preferences/' + encodeURIComponent(subject), 'PUT', { generation, state_token, reason });
 
   /** DELETE /api/guidance/preferences/<subject> — restore a snoozed candidate. */
   const restoreGuidancePreference = (subject) =>
@@ -155,7 +156,8 @@ export function makeDeps({ fetch: _fetch = globalThis.fetch, deadline = READ_DEA
    * POST /api/plan/apply — Done on a Setting card (#518): record that the
    * subject's served suggestion is programmed into the pump. `body` names the
    * subject and the read it was made from, with a durable request identity
-   * (`request_id`, `input_revision`, `analysis_generation`).
+   * (`request_id`, `input_revision`, `analysis_generation`), and the card's
+   * `state_token` (ADR 702).
    */
   const recordDone = (body) => send('/api/plan/apply', 'POST', body);
 
@@ -165,8 +167,13 @@ export function makeDeps({ fetch: _fetch = globalThis.fetch, deadline = READ_DEA
   /** GET /api/diagnose/findings — the whole-day findings projection. */
   const fetchDiagnoseFindings = () => api('/api/diagnose/findings');
 
-  /** GET /api/analyze — the analysis, at the engine's default window or over `window` days. */
-  const fetchAnalysis = (window) => api('/api/analyze' + (window ? '?window=' + encodeURIComponent(window) : ''));
+  /** GET /api/analyze — the analysis, at the engine's default window or over `window` days; with `pool`, the
+   *  pooled analysis the guidance is built from (ADR 702). */
+  const fetchAnalysis = (window, { pool = false } = {}) => {
+    const params = new URLSearchParams({ ...(window ? { window } : {}), ...(pool ? { pool: 'true' } : {}) });
+    const qs = params.toString();
+    return api('/api/analyze' + (qs ? '?' + qs : ''));
+  };
 
   /** GET /api/diagnose/finding-case-file-preparation — the projection a case file is read from. */
   const fetchDiagnoseFindingCasePreparation = () => api('/api/diagnose/finding-case-file-preparation');
@@ -205,7 +212,7 @@ export function makeDeps({ fetch: _fetch = globalThis.fetch, deadline = READ_DEA
    * POST /api/focus — pin a Pattern's habit as the active Focus.
    * @param {{ pattern_key: string, outcome_window: {start_min: number, end_min: number},
    *           request_id: string, input_revision: number, subject: string,
-   *           analysis_generation: string }} body
+   *           analysis_generation: string, state_token: string }} body
    */
   const pinFocus = (body) => send('/api/focus', 'POST', body);
 

@@ -108,6 +108,16 @@ Status: **exploring** (#481).
   across from 1120 px and across the row from 768 to 1119 px, to be put on
   the locked Overview by #692's piece 4. The operator, after replaying the
   renders: "lock it and build it" (2026-12-10).
+- **Overview restructure locked 2026-12-12** (#694, §2.5): Storybook
+  `Screens/Overview Restructure` at commit `a9de56bb`, layout A as drawn: two
+  columns to the fold from a 1120 px viewport (the window switch, the metrics
+  and Low events; the glucose profile and the basal estimate), then Meal size
+  across and the Insulin summary and Bolus review as halves; from 768 to
+  1119 px the Low events card and then the basal estimate across the body;
+  each card at its own content's height; to be built on the locked Overview by
+  #694's build piece. The operator, answering "Say 'locked' to lock layout A
+  as drawn, or tell me what to change": "go for it" (2026-12-12). The Insulin
+  summary's and the Bolus review's form stays open on #694, pending his answer.
 
 This document is the durable record of the redesign. Sections 1–3 are what the
 build will be checked against once they are approved. The appendix keeps the
@@ -1988,8 +1998,37 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
       Snooze, and the Snoozed list's Restore (`Screens/Queue`);
     - a correction-factor Trial on Changes, with its before → after and its
       result pill (`Screens/Changes`).
+- **2026-12-10 — a Setting card prints what its Done records (#702, ADR 702
+  rule 5).** A correctness fix, not a design change. The SettingCard printed
+  its suggestion from the unpooled 30 d analysis, while a Done records the
+  guidance candidate's action, built from the pooled one; for a basal slot
+  reprogrammed inside the window the two differ, so the card could print one
+  value and the Plan record another. The card now reads one analysis, the
+  pooled one, and prints as its suggestion the action's value at its block
+  start, the value a Done records there. Its layout, states and words are
+  unchanged; the Overview's 30 d basal estimate keeps its unpooled read
+  (ADR 702, `openspec/changes/queue-writes-name-the-drawn-card/design.md`).
+  §4.2 entries 10 and 11 read as built. Their Fields sentences were, before
+  this entry: SettingCard, "`analyze.basal[slot].current, recommended,
+  estimate.value, estimate.lo, hi, days,
+  evidence.night_roster[].delivered_rate`; `analyze.ic_blocks[].current_values,
+  recommended, estimate.value, lo, hi, evidence.counted_runs[].true_ic` and
+  its length (ADR 523)."; EvidenceChart,
+  "`analyze.basal[slot].evidence.night_roster`;
+  `analyze.ic_blocks[].evidence.counted_runs[].true_ic`.". A basal card still
+  draws its earliest staged block's first half-hour only, while its Done
+  records every staged half-hour of every block (ADR 518, unchanged; an open
+  question to the operator, #702).
+  - **Must survive** (each shown in a story's play or the live contract
+    test): the card's suggestion traced to the candidate's action at its
+    block start, and its every other number to the pooled analysis
+    (`SettingCard` Default, Carb Ratio); the printed suggestion equal to the
+    value the Done's Plan records at the card's block start, on a store where
+    the two analyses differ (the live contract test, `basal-lower-after-edit`).
 - **2026-12-10 — the Overview restructured to read at a glance on a laptop
-  (#694).** *Draft: awaiting the operator's votes and "locked".* The operator
+  (#694).** *Locked 2026-12-12 as drawn: "go for it", answering "Say 'locked'
+  to lock layout A as drawn, or tell me what to change". Both votes are
+  settled by that lock as their drawn defaults (below).* The operator
   asked (#694) to rework the Overview's structure "so a wearer sees how they
   are doing without scrolling on a laptop": today only the summary fits the
   first screen, and the basal estimate, Meal size and the insulin row sit below
@@ -2044,7 +2083,7 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
   - **From 768 to 1119 px.** The basal estimate leaves the right column and
     spans the body beneath the columns, above Meal size; the glucose profile
     stands beside the metrics; the Low events card spans the body under the
-    summary, above the basal estimate (vote 2's drawn default). At a
+    summary, above the basal estimate (vote 2, locked 2026-12-12). At a
     1024 × 768 viewport the first screen holds the summary and the Low events
     card whole (`A1024`, `A768`).
   - **Phone.** One column: the summary (the window switch, the metrics, the
@@ -2082,19 +2121,22 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
     drawn from answers older than the last sync, until the catch-up read
     lands (#566). The page scrolls as it does today. No story asserts that
     frame's fold in Stale.
-  - **Votes pending.** Both are drawn both ways, and both stories stay until
-    the operator says "locked". The drawn default of each is the coordinating
-    session's call, pending his:
-    1. **The columns' feet** (`Vote1Own`, `Vote1Even`, a 1280 × 720 viewport
-       at 90 d). *Own* (drawn default): each card ends at its own content;
+  - **The votes, locked 2026-12-12.** The operator locked layout A "as
+    drawn", whose drawn defaults were own height and across, so both are his
+    lock: vote 1 own height, vote 2 across. History: on 2026-12-10 both were
+    drawn both ways as votes pending, the drawn default of each the
+    coordinating session's call; on 2026-12-12 the stories of the options not
+    chosen (`Vote1Even`, `Vote2Left`, `Vote2Left768`) were deleted with the
+    lock, and the drawn defaults' own stories (`Vote1Own`, `Vote2Across`)
+    became `A1280Window90` and `A1024`, which draw the same. As voted:
+    1. **The columns' feet** (a 1280 × 720 viewport at 90 d). *Own* (locked): each card ends at its own content;
        where the left column is shorter (77 px at 90 d, 11 px at 14 d) its foot
        is ragged against the basal estimate's. *Even:* the shorter column's
        last card stretches to the taller one's foot; the Low events card
        carries up to 77 px of empty surface under Pre-empted lows, and in No
        data the basal estimate's "No data" card stands 309 px tall.
-    2. **Low events from 768 to 1119 px** (`Vote2Across`, `Vote2Left` at a
-       1024 × 768 viewport; `A768`, `Vote2Left768` at 768). *Across* (drawn
-       default): the card spans the body under the summary, above the basal
+    2. **Low events from 768 to 1119 px** (a 1024 × 768 viewport and 768).
+       *Across* (locked): the card spans the body under the summary, above the basal
        estimate, as today's 768–1119 px row draws it; no blank column, 337 px
        to spare at 768, the same first screen at 1024 × 768; it changes width
        and place at 1120 px; and across 872 px at 1024 the Lows value sits
@@ -2127,8 +2169,9 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
       as its taller card's content" (`A1280Below`, `A1024`, `A768`);
     - *amended:* "the Low events card first in the insulin row" reads "the
       Low events card under the metrics in the left column from a 1120 px
-      viewport (from 768 to 1119 px as vote 2 settles), and on the phone the
-      first card after the summary" (`A1280`, `A1024`, `APhone`);
+      viewport, across the body under the summary from 768 to 1119 px, and on
+      the phone the first card after the summary" (`A1280`, `A1024`, `A768`,
+      `APhone`);
     - *amended:* "the phone's one column in proportion, Meal size then Low
       events then Insulin summary then Bolus review" reads "the phone's one
       column, the summary, then Low events, the basal estimate, Meal size, the
@@ -2156,19 +2199,50 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
       Snooze, and the Snoozed list's Restore (`Screens/Queue`);
     - a correction-factor Trial on Changes, with its before → after and its
       result pill (`Screens/Changes`).
-  - **The build piece**, after "locked", in `revise`: put the structure and
-    the voted options on `OverviewScreen`, from the mock's composition and
-    `OverviewRestructure.css`, through the live app's own Overview; move the
-    `Screens/Overview` plays to the amended list (Estimates, the row shapes,
-    Scrolled) and delete `Screens/Overview Restructure`; update the live
-    contract test only if a screen-model fact moves (none is expected); amend
-    §1.1's Overview row only if its wording names a place, §1.3's Overview
-    Default cell, the §1.3 Loading cell's order, and §4.2's placement lines
-    for GlucoseProfile, BasalCard, MealSizeCard, InsulinSummaryCard,
-    BolusReviewCard and LowEventsCard; take before and after renders through
-    the permitted offline QA serve at 1440 × 900, 1280 × 720, 1024 × 768, 768
-    and the phone. It leaves #694 open: the Insulin summary's and the Bolus
-    review's form is a later piece, pending the operator's answer.
+  - **The build piece** (#694's next piece, `revise` on the shipped
+    Overview), checked against this entry and nothing else:
+    1. Put layout A as locked on `OverviewScreen`: from a 1120 px viewport
+       (a 968 px body) the left column (the window switch and its date line,
+       the metrics, the Low events card) and the right (the glucose profile,
+       level with the switch, then the basal estimate), each stacking on its
+       own, every card 24 px under what precedes it and at its own content's
+       height; 24 px under the taller column, Meal size across the body at its
+       own height, then the Insulin summary and the Bolus review as halves,
+       24 px apart, one height, as tall as the taller one's content. From 768
+       to 1119 px: the switch and the metrics beside the profile, then the Low
+       events card, the basal estimate and Meal size each across the body,
+       then the halves. Phone: the summary, Low events, the basal estimate,
+       Meal size, the Insulin summary, the Bolus review. The metrics column
+       keeps `clamp(280px, 100% − 48px − 300px, 360px)` and its 48 px gap.
+       The mock's composition (`OverviewRestructure.stories.tsx`) and its
+       grid (`OverviewRestructure.css`) are the reference; move the CSS into
+       `OverviewScreen.css` and delete both mock files.
+    2. Keep every card, word, number, state and control exactly as today; the
+       Loading frame stays today's three full-width blocks; Stale and
+       Unavailable stay today's header.
+    3. Carry the mock's plays onto `Screens/Overview`, replacing the plays
+       the amended must-survive items retire (Estimates Desktop and Phone, the
+       insulin row's shapes in Tablet, Edge and Laptop, Scrolled): the first
+       screen at a 1280 × 720 viewport (both columns end inside it; not in
+       Stale); the order at 1440, 1280, 1120, 1024, 768 and the phone; the
+       24 px gaps; own content heights; the halves; Meal size in proportion on
+       the phone; nothing wrapping and the profile's legend one line from an
+       864 px viewport, only today's two wraps below it; the window switch
+       moving every card; No data, a window not yet read, Loading and Stale.
+    4. The live contract test changes only if a screen-model fact moves (none
+       is expected); the browser smoke must still draw each tab's primary
+       content.
+    5. Amend, in the same change: §1.1's Overview row only if it names a
+       place; §1.3's Overview Default cell and its Loading cell's order; and
+       §4.2's Desktop and Phone placement lines for GlucoseProfile, BasalCard,
+       MealSizeCard, InsulinSummaryCard, BolusReviewCard and LowEventsCard;
+       and the surfaces spec's placement requirements for the low events card
+       and the insulin cards, removing the mock's requirement.
+    6. Take before and after renders through the permitted offline QA serve
+       at 1440 × 900, 1280 × 720, 1120 × 720, 1024 × 768, 768 × 1024 and
+       390 × 844, synthetic stores only.
+    7. Leave #694 open: the Insulin summary's and the Bolus review's form is
+       a later piece, pending the operator's answer.
 
 ### 2.6 Deferred (not cut)
 Not built in the current screens. The engine still serves what each needs, and
@@ -2396,10 +2470,14 @@ unless noted. Loading is a skeleton of the component's own shape.
       the phone the card swipes to Snooze as a row does, sized for the card,
       and its chevron closes it to its row (§2.5, 2026-10-23).
     - Fields: `guidance.candidates[].acknowledgment.state` (`not_on_pump`).
-    - Fields: `analyze.basal[slot].current, recommended, estimate.value,
+    - Fields: the suggestion is `guidance.candidates[].action[].recommended`
+      of the action at the card's block start, the value a Done records
+      there; every other number is the pooled 30 d analysis's, the one that
+      suggestion is built from: `analyze.basal[slot].current, estimate.value,
       estimate.lo, hi, days, evidence.night_roster[].delivered_rate`;
-      `analyze.ic_blocks[].current_values, recommended, estimate.value, lo, hi,
-      evidence.counted_runs[].true_ic` and its length (ADR 523).
+      `analyze.ic_blocks[].current_values, estimate.value, lo, hi,
+      evidence.counted_runs[].true_ic` and its length (ADR 523; §2.5,
+      2026-12-10 #702).
     - Desktop: fills the detail pane up to 720 px.
 11. **EvidenceChart**: a setting's evidence, one row of dots against current
     and the estimate in its range: a basal night's delivered rate or an I:C
@@ -2412,8 +2490,10 @@ unless noted. Loading is a skeleton of the component's own shape.
     - The axis covers the marks, padded; it goes below 0 only when the range
       does. Every tick keeps its mark, but a tick label that would touch its
       neighbour is left out; the last, which carries the unit, always shows.
-    - Fields: `analyze.basal[slot].evidence.night_roster`;
-      `analyze.ic_blocks[].evidence.counted_runs[].true_ic`.
+    - Fields: the pooled 30 d analysis's
+      `analyze.basal[slot].evidence.night_roster`;
+      `analyze.ic_blocks[].evidence.counted_runs[].true_ic` (§2.5, 2026-12-10
+      #702).
     - Desktop: wider, same marks.
 
 **Overview**

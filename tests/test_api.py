@@ -113,12 +113,19 @@ def _candidate(client, parameter):
     return next(row for row in source["candidates"] if row["subject"] == "setting:" + parameter)
 
 
+def _token(source, subject):
+    """The state token ``subject``'s card is drawn with in the guidance read
+    ``source`` (ADR 702), which a Done, a Snooze or a Focus on it names."""
+    return next(row for row in source["candidates"] if row["subject"] == subject)["state_token"]
+
+
 def _done(client, subject):
     """Done on a Queue Setting card (#518), through the public route."""
     source = client.get("/api/guidance").json()
     return client.post("/api/plan/apply", json={
         "request_id": f"done-{time.time_ns()}", "input_revision": source["input_revision"],
-        "subject": subject, "analysis_generation": source["analysis_generation"]})
+        "subject": subject, "analysis_generation": source["analysis_generation"],
+        "state_token": _token(source, subject)})
 
 
 def _seed_ready_cell(path):
@@ -1784,7 +1791,8 @@ class CacheInvalidationTest(unittest.TestCase):
         import ciq_autotune.api as api_mod
         import ciq_autotune.watched_change as watched_mod
         self.client = _guidance_client(self, "behavioral-missed-meal")
-        self.client.get("/api/guidance")  # warm the independently computed source
+        # Warm the independently computed source, and read the card's token.
+        token = _token(self.client.get("/api/guidance").json(), "habit:missed_meal")
         calls = {"analyze": 0, "trials": 0}
 
         def counting(name, real):
@@ -1802,7 +1810,7 @@ class CacheInvalidationTest(unittest.TestCase):
             self.client.get("/api/verify/trials")
             self.assertEqual(calls, {"analyze": 1, "trials": 1})
             version = self.client.app.state.result_cache.version
-            r = self.client.post("/api/focus", json={"lever": "missed_meal"})
+            r = self.client.post("/api/focus", json={"lever": "missed_meal", "state_token": token})
             self.assertEqual(r.status_code, 200, r.text)
             self.assertEqual(self.client.app.state.result_cache.version, version + 1)
             self.client.get("/api/analyze", params={"window": 30})   # kept → hit

@@ -143,7 +143,10 @@ Two committed outputs, one generator, one ``--check``:
   started on its Late bolus cause through ``POST /api/focus``, and
   ``correction-collapse`` the ``pattern-correction-collapse`` case, whose
   collapsed Pattern serves a cause the engine will not focus; and the unsynced
-  store records its guidance disposition. Each Queue store's ``analyze`` holds
+  store records its guidance disposition. Each Queue store's ``analyze`` is the
+  pooled 30-day analysis the guidance is built from (ADR 702 rule 5), and each
+  Setting candidate holds its action rows, whose value at the card's block start
+  is the suggestion a Done records there. It holds
   each carb-ratio block the engine stages a move for, with the meal
   runs its estimate counts, for the I:C Setting card (ADR 523), and its Focus
   list with the served admission every Focus button follows (ADR 594). Each
@@ -637,7 +640,8 @@ def fixtures() -> dict:
         queue["meal-two-causes"] = _queue_store(two_causes_client)
         _post(two_causes_client, "/api/focus", {
             "pattern_key": TWO_CAUSES_PATTERN, "lever": TWO_CAUSES_PINNED_LEVER,
-            "outcome_window": {"start_min": 0, "end_min": 1440}})
+            "outcome_window": {"start_min": 0, "end_min": 1440},
+            "state_token": _token(_get(two_causes_client, "/api/guidance"), f"pattern:{TWO_CAUSES_PATTERN}")})
         queue["meal-two-causes-pinned"] = _queue_store(two_causes_client)
         queue["correction-collapse"] = _queue_store(_serve(_case_store(scratch, COLLAPSE_CASE)))
         queue["correction-collapse-ready"] = _queue_store(_serve(_collapse_ready_store(scratch)))
@@ -770,7 +774,8 @@ def _snooze(client: TestClient, *, pinned_pattern: str) -> dict:
     candidate = next(c for c in answer["candidates"] if c["kind"] == "pattern" and c["admitted"]
                      and not c["preference"]["set_aside"] and c["subject"] != f"pattern:{pinned_pattern}")
     response = client.put(f"/api/guidance/preferences/{candidate['subject']}",
-                          json={"generation": answer["analysis_generation"]})
+                          json={"generation": answer["analysis_generation"],
+                                "state_token": candidate["state_token"]})
     response.raise_for_status()
     after = next(c for c in _get(client, "/api/guidance")["candidates"] if c["subject"] == candidate["subject"])
     return {"subject": after["subject"], "title": after["title"],
@@ -801,7 +806,8 @@ def _snooze_all(client: TestClient) -> None:
     for candidate in answer["candidates"]:
         if candidate["admitted"] and not candidate["preference"]["set_aside"]:
             client.put(f"/api/guidance/preferences/{candidate['subject']}",
-                       json={"generation": answer["analysis_generation"]}).raise_for_status()
+                       json={"generation": answer["analysis_generation"],
+                             "state_token": candidate["state_token"]}).raise_for_status()
             answer = _get(client, "/api/guidance")
 
 
@@ -853,11 +859,11 @@ def _time_of_day(client: TestClient, days: int) -> dict:
 
 def _ic_blocks(analysis: dict) -> list[dict]:
     """``/api/analyze``'s carb-ratio blocks the engine stages a move for, trimmed to
-    what the I:C Setting card reads: the block, its programmed and recommended
-    ratios, its estimate, and the meal runs that estimate counts (ADR 523)."""
+    what the I:C Setting card reads: the block, its programmed ratio (its
+    suggestion is the guidance candidate's action, ADR 702 rule 5), its estimate, and the meal runs that estimate counts (ADR 523)."""
     return [
         {**{field: b[field] for field in
-            ("block_id", "start_min", "end_min", "current_values", "recommended")},
+            ("block_id", "start_min", "end_min", "current_values")},
          "estimate": {field: b["estimate"][field] for field in ("value", "lo", "hi")},
          "evidence": {"counted_runs": b["evidence"]["counted_runs"]}}
         for b in analysis["ic_blocks"] if b["asserts_move"]]
@@ -1114,12 +1120,18 @@ def _changes_store(client: TestClient) -> dict:
     }
 
 
+def _token(answer: dict, subject: str) -> str:
+    """The state token ``subject``'s card is served with, which a write on it names (ADR 702)."""
+    return next(c["state_token"] for c in answer["candidates"] if c["subject"] == subject)
+
+
 def _done(client: TestClient, subject: str) -> None:
     """The person presses Done on ``subject``'s Setting card (#518)."""
     answer = _get(client, "/api/guidance")
     _post(client, "/api/plan/apply", {"subject": subject, "request_id": f"done {subject}",
                                        "input_revision": answer["input_revision"],
-                                       "analysis_generation": answer["analysis_generation"]})
+                                       "analysis_generation": answer["analysis_generation"],
+                                       "state_token": _token(answer, subject)})
 
 
 def _unchanged_sync(database: pathlib.Path) -> None:
@@ -1490,6 +1502,7 @@ def _pin(client: TestClient) -> None:
         response = client.post("/api/focus", json={
             "pattern_key": candidate["pattern_key"],
             "outcome_window": {"start_min": 0, "end_min": 1440},
+            "state_token": candidate["state_token"],
         })
         if response.status_code == 200:
             return
@@ -1500,7 +1513,7 @@ def _pin_habit(client: TestClient) -> None:
     """Start a Focus on the first standalone habit the Queue holds (ADR 528)."""
     habit = next(c for c in _get(client, "/api/guidance")["candidates"]
                  if c["kind"] == "habit" and c["admitted"])
-    _post(client, "/api/focus", {"lever": habit["lever"]})
+    _post(client, "/api/focus", {"lever": habit["lever"], "state_token": habit["state_token"]})
 
 
 ROW_FIELDS = ("id", "kind", "title", "chips", "claimed_by", "lever", "parameter",
@@ -1512,7 +1525,8 @@ def _queue_store(client: TestClient) -> dict:
     """The Queue components' answers from one store, trimmed to what they read."""
     findings = _get(client, "/api/diagnose/findings")
     guidance = _get(client, "/api/guidance")
-    analyze = _get(client, "/api/analyze")
+    # The pooled analysis the guidance is built from, so the Setting card reads one analysis (ADR 702 rule 5).
+    analyze = _get(client, "/api/analyze", window=30, pool="true")
     trials = _get(client, "/api/verify/trials")
     focus = _get(client, "/api/focus")
     # A pattern that collapses to its one member is served as that member's
@@ -1540,6 +1554,12 @@ def _queue_store(client: TestClient) -> dict:
             "candidates": [
                 {"subject": c["subject"], "kind": c["kind"], "title": c["title"], "units": c["units"],
                  "priority": c["priority"], "admitted": c["admitted"],
+                 # The card's identity, which its writes name (ADR 702); an absent row has none.
+                 "state_token": c.get("state_token"),
+                 # A Setting's action rows, whose recommended value at the card's block start is the
+                 # suggestion the card prints and a Done records there (ADR 702 rule 5).
+                 "action": ([{field: a[field] for field in ("start_min", "end_min", "recommended")}
+                             for a in c["action"]] if c["kind"] == "setting" and c.get("action") else None),
                  "set_aside": c["preference"]["set_aside"],
                  "decided_at": (c.get("decision") or {}).get("decided_at"),
                  "acknowledgment": c.get("acknowledgment"),
@@ -1554,7 +1574,7 @@ def _queue_store(client: TestClient) -> dict:
         "analyze": {
             "basal": [
                 {**{field: b[field] for field in
-                    ("slot", "label", "current", "recommended", "estimate", "days")},
+                    ("slot", "label", "current", "estimate", "days")},
                  "evidence": {"night_roster": [
                      {field: night[field] for field in ("date", "delivered_rate", "programmed_rate")}
                      for night in b["evidence"]["night_roster"]

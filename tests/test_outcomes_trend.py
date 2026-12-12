@@ -1332,39 +1332,31 @@ class FocusApiTest(unittest.TestCase):
         from scripts.qa_e2e_cases import QA_CASES, materialize_case
         database = tempfile.NamedTemporaryFile(suffix=".sqlite")
         self.addCleanup(database.close)
+        # A standalone habit the engine admits is its own pinnable card (ADR 528).
+        # A habit a Pattern owns has no card of its own, so it is pinned as that
+        # Pattern's cause, never by its lever alone (ADR 702).
         with Store.open(database.name) as store:
-            materialize_case(store, next(c for c in QA_CASES if c.name == "behavioral-late-bolus"))
-            # Repeat the manufactured rising meal on otherwise empty days
-            # so the actual classifier supplies a supported late-bolus action.
-            meal = next(b for b in store.bolus_events() if b.t.date().isoformat() == "2024-05-24")
-            readings = store.cgm_readings("2024-05-24", "2024-05-25")
-            for days in range(5, 19):
-                shift = timedelta(days=days)
-                store.upsert_cgm([{"EventDateTime": (r.t - shift).isoformat(),
-                                  "Readings (CGM / BGM)": r.bg, "Description": "Synthetic EGV"}
-                                 for r in readings])
-                # A sustained post-meal high gives this timing pattern a real
-                # measured impact; no classifier or admission verdict is set.
-                store.upsert_cgm([{"EventDateTime": (meal.t - shift + timedelta(minutes=m)).isoformat(),
-                                  "Readings (CGM / BGM)": 240, "Description": "Synthetic EGV"}
-                                 for m in range(30, 151, 5)])
-                store.upsert_bolus([{"seq_num": 900000 + days,
-                    "request_time": (meal.t - shift).isoformat(), "completion": "Completed",
-                    "description": "Synthetic repeated rising meal",
-                    "insulin": meal.insulin, "requested_insulin": meal.insulin,
-                    "carbs": meal.carbs, "carb_ratio": meal.carb_ratio,
-                    "isf": meal.isf, "target_bg": meal.target_bg}])
+            materialize_case(store, next(c for c in QA_CASES if c.name == "behavioral-missed-meal"))
         self.client = TestClient(create_app(db_path=database.name, token="", enable_fetch_loop=False))
 
+    def pin(self, lever, client=None):
+        """A Focus on ``lever``'s own card, naming the token it is served with (ADR 702),
+        or another card's when it has none."""
+        client = client or self.client
+        candidates = client.get("/api/guidance").json()["candidates"]
+        token = next((row["state_token"] for row in candidates if row["subject"] == f"habit:{lever}"),
+                     "no-served-card")
+        return client.post("/api/focus", json={"lever": lever, "state_token": token})
+
     def test_pin_list_resolve_roundtrip(self):
-        r = self.client.post("/api/focus", json={"lever": "late_bolus"})
+        r = self.pin("missed_meal")
         self.assertEqual(r.status_code, 200, r.text)
         fid = r.json()["id"]
         self.assertEqual(r.json()["status"], "active")
 
         listing = self.client.get("/api/focus").json()
-        self.assertEqual(listing["focuses"][0]["lever"], "late_bolus")
-        self.assertIn("late_bolus", listing["pinnable"])
+        self.assertEqual(listing["focuses"][0]["lever"], "missed_meal")
+        self.assertIn("missed_meal", listing["pinnable"])
         self.assertNotIn("isf", listing["pinnable"])
 
         r = self.client.post(f"/api/focus/{fid}/resolve")
@@ -1380,19 +1372,21 @@ class FocusApiTest(unittest.TestCase):
             with Store.open(database.name):
                 pass
             client = TestClient(create_app(db_path=database.name, token="", enable_fetch_loop=False))
-            response = client.post("/api/focus", json={"lever": "late_bolus"})
-            self.assertEqual(response.status_code, 409, response.text)
-            self.assertEqual(response.json()["detail"], "ineligible_source")
+            response = self.pin("late_bolus", client)
+            # No card is served, so there is no suggestion to Focus on (ADR 702).
+            self.assertEqual(response.status_code, 412, response.text)
+            self.assertEqual(response.json()["detail"]["code"], "superseded_suggestion")
             self.assertEqual(client.get("/api/focus").json()["focuses"], [])
 
     def test_non_behavioral_lever_rejected(self):
-        r = self.client.post("/api/focus", json={"lever": "isf"})
+        r = self.pin("isf")
         self.assertEqual(r.status_code, 400)
 
     def test_second_active_pin_rejected(self):
-        self.assertEqual(self.client.post("/api/focus", json={"lever": "late_bolus"}).status_code, 200)
-        r = self.client.post("/api/focus", json={"lever": "missed_meal"})
+        self.assertEqual(self.pin("missed_meal").status_code, 200)
+        r = self.pin("late_bolus")
         self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.json()["detail"], "occupied_admission")
 
     def test_resolve_missing_focus_is_404(self):
         self.assertEqual(self.client.post("/api/focus/999/resolve").status_code, 404)

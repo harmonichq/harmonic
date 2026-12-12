@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
-import { causes, focusable, pattern, patternStore } from '../../queue-model';
+import { causes, focusable, pattern, patternStore, ranking } from '../../queue-model';
 import { ServedAfter } from '../../served-variants';
 import { historyRouter } from '../../history-router';
 import { expectTitlePrinted } from '../../title-check';
@@ -213,7 +213,9 @@ const started = (layout: 'phone' | 'desktop'): Story => {
       const pinned = causes(patternStore('drill_down_pinned').store, patternStore('drill_down_pinned').pattern);
       await expect(pinned.find((c) => c.pinned)!.lever).toBe(expected[0].lever);
       await userEvent.click(within(cards(canvasElement)[0]).getByRole('button', { name: 'Focus' }));
-      await waitFor(() => expect(pin).toHaveBeenCalledWith(args.open, expected[0].lever));
+      // The Focus names the card it was started on by the token that card was drawn with (ADR 702).
+      const token = ranking(args.store!).find((item) => item.subject === args.open)!.token;
+      await waitFor(() => expect(pin).toHaveBeenCalledWith(args.open, expected[0].lever, token));
       await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent('Focus started'));
       const pills = cards(canvasElement).map((card) => card.querySelector('.ui-pcard__head [data-state="focus"]') !== null);
       await expect(pills).toEqual(pinned.map((c) => c.pinned));

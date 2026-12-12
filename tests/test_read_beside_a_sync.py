@@ -132,9 +132,15 @@ class ReadBesideASyncTest(unittest.TestCase):
         guidance = served[("/api/guidance", ())]
         self.assertNotEqual(guidance["analysis_generation"],
                             before[("/api/guidance", ())]["analysis_generation"])
-        subject = guidance["candidates"][0]["subject"]
+        # Its candidates carry the tokens of the suggestions they are (ADR 702): the
+        # predecessor's, which no write since has changed.
+        tokens = [(row["subject"], row.get("state_token")) for row in guidance["candidates"]]
+        self.assertTrue(all(token for _subject, token in tokens), tokens)
+        self.assertEqual(tokens, [(row["subject"], row["state_token"])
+                                  for row in before[("/api/guidance", ())]["candidates"]])
+        subject, token = tokens[0]
         snooze = client.put(f"/api/guidance/preferences/{subject}",
-                            json={"generation": guidance["analysis_generation"]})
+                            json={"generation": guidance["analysis_generation"], "state_token": token})
         self.assertEqual(snooze.status_code, 409, snooze.text)
 
     def test_with_the_warm_worker_running_the_current_answers_land_once_the_sync_ends(self):

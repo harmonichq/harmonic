@@ -252,9 +252,10 @@ jobs:
       # earlier release (#554), Day findings of five kinds, a queued carb ratio,
       # a Pattern served as its habit whose count its habit's own count would
       # understate, a standalone habit's card pinned into a Focus and ended, a
-      # Pattern that keeps its row with two causes, and Day's Prompts asked for
-      # their last day only.
-      - name: Contract-test the live adapter on active Trials, Day findings, a queued I:C, a collapsed Pattern, a two-cause Pattern and the Prompts' day
+      # Pattern that keeps its row with two causes, Day's Prompts asked for
+      # their last day only, and a basal slot reprogrammed inside the window
+      # whose card prints the value its Done records (ADR 702).
+      - name: Contract-test the live adapter on active Trials, Day findings, a queued I:C, a collapsed Pattern, a two-cause Pattern, the Prompts' day and an edited basal slot
         run: |
           uv run python scripts/smoke_app.py --case c3-trial --then node --test frontend/ui/app/live.contract.test.mjs
           uv run python scripts/smoke_app.py --case c3-ic-trial --then node --test frontend/ui/app/live.contract.test.mjs
@@ -264,6 +265,7 @@ jobs:
           uv run python scripts/smoke_app.py --case behavioral-missed-meal --then node --test frontend/ui/app/live.contract.test.mjs
           uv run python scripts/smoke_app.py --case pattern-meal-two-causes --then node --test frontend/ui/app/live.contract.test.mjs
           uv run python scripts/smoke_app.py --case prompt-last-day --then node --test frontend/ui/app/live.contract.test.mjs
+          uv run python scripts/smoke_app.py --case basal-lower-after-edit --then node --test frontend/ui/app/live.contract.test.mjs
 
   docker-pr:
     name: build + smoke-test image

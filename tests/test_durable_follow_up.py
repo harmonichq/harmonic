@@ -227,10 +227,12 @@ class DurableApiTest(unittest.TestCase):
         self.assertEqual(after.json()['selected']['original']['late_conclusion'], saved['late_conclusion'])
 
     def test_pattern_focus_post_saves_scope_and_rejects_invalid_or_stale_navigation(self):
+        from tests.test_api import _token
         source = self.seed_case('behavioral-split-meal')
         body = {'request_id': 'scoped-pattern-pin', 'input_revision': source['input_revision'],
                 'subject': 'pattern:highs_after_meals',
                 'analysis_generation': source['analysis_generation'],
+                'state_token': _token(source, 'pattern:highs_after_meals'),
                 'pattern_key': 'highs_after_meals', 'lever': 'carb_undercount',
                 'outcome_window': {'start_min': 0, 'end_min': 1440}}
         absent = self.client.post('/api/focus', headers=self.headers,
@@ -261,14 +263,70 @@ class DurableApiTest(unittest.TestCase):
     def _pattern_pin(self, case, pattern_key, request_id, lever=None):
         source = self.seed_case(case) if case else self.client.get(
             '/api/guidance', headers=self.headers).json()
+        from tests.test_api import _token
         body = {'request_id': request_id, 'input_revision': source['input_revision'],
                 'subject': f'pattern:{pattern_key}',
                 'analysis_generation': source['analysis_generation'],
+                'state_token': _token(source, f'pattern:{pattern_key}'),
                 'pattern_key': pattern_key,
                 'outcome_window': {'start_min': 0, 'end_min': 1440}}
         if lever is not None:
             body['lever'] = lever
         return body, self.client.post('/api/focus', headers=self.headers, json=body)
+
+    def _focuses(self):
+        return self.client.get('/api/focus', headers=self.headers).json()['focuses']
+
+    def test_a_pattern_focus_records_only_the_card_it_was_pressed_on(self):
+        # ADR 702: a Focus names its card's state token; one naming another
+        # suggestion, or none, records nothing, durable or not.
+        source = self.seed_case('pattern-meal-two-causes')
+        tokens = {row['subject']: row.get('state_token') for row in source['candidates']}
+        other = next(token for subject, token in tokens.items()
+                     if subject != 'pattern:highs_after_meals' and token)
+        durable = {'request_id': 'superseded-pin', 'input_revision': source['input_revision'],
+                   'subject': 'pattern:highs_after_meals',
+                   'analysis_generation': source['analysis_generation']}
+        scope = {'pattern_key': 'highs_after_meals', 'lever': 'late_bolus',
+                 'outcome_window': {'start_min': 0, 'end_min': 1440}}
+        for body in ({**durable, **scope}, scope):
+            refused = self.client.post('/api/focus', headers=self.headers, json={**body, 'state_token': other})
+            self.assertEqual(refused.status_code, 412, refused.text)
+            self.assertEqual(refused.json()['detail']['code'], 'superseded_suggestion')
+            missing = self.client.post('/api/focus', headers=self.headers,
+                                       json={**body, 'request_id': 'no-token'} if 'request_id' in body else body)
+            self.assertEqual(missing.status_code, 422, missing.text)
+        self.assertEqual(self._focuses(), [])
+        # A habit the Pattern owns has no candidate of its own, so its pin is
+        # refused, never recorded against the Pattern (guidance.py, candidates).
+        self.assertNotIn('habit:late_bolus', tokens)
+        owned = self.client.post('/api/focus', headers=self.headers, json={
+            **durable, 'request_id': 'owned-habit', 'subject': 'habit:late_bolus', 'lever': 'late_bolus',
+            'state_token': tokens['pattern:highs_after_meals']})
+        self.assertEqual(owned.status_code, 412, owned.text)
+        self.assertEqual(self._focuses(), [])
+        pinned = self.client.post('/api/focus', headers=self.headers, json={
+            **durable, **scope, 'request_id': 'current-pin', 'state_token': tokens['pattern:highs_after_meals']})
+        self.assertEqual(pinned.status_code, 200, pinned.text)
+        context = pinned.json()['record']['decision_context']
+        self.assertEqual(context['subjects'], ['pattern:highs_after_meals'])
+
+    def test_a_habit_focus_records_only_the_card_it_was_pressed_on(self):
+        source = self.seed_case('behavioral-missed-meal')
+        tokens = {row['subject']: row.get('state_token') for row in source['candidates']}
+        body = {'request_id': 'superseded-habit', 'input_revision': source['input_revision'],
+                'lever': 'missed_meal', 'subject': 'habit:missed_meal',
+                'analysis_generation': source['analysis_generation']}
+        refused = self.client.post('/api/focus', headers=self.headers,
+                                   json={**body, 'state_token': tokens['pattern:highs_after_meals']})
+        self.assertEqual(refused.status_code, 412, refused.text)
+        for missing in (body, {'lever': 'missed_meal'}):
+            self.assertEqual(self.client.post('/api/focus', headers=self.headers, json=missing).status_code, 422)
+        self.assertEqual(self._focuses(), [])
+        pinned = self.client.post('/api/focus', headers=self.headers, json={
+            **body, 'request_id': 'current-habit', 'state_token': tokens['habit:missed_meal']})
+        self.assertEqual(pinned.status_code, 200, pinned.text)
+        self.assertEqual(pinned.json()['record']['decision_context']['subjects'], ['habit:missed_meal'])
 
     def _served_pinnable(self, row_id, field):
         row = next(row for row in self.client.get(
@@ -635,9 +693,11 @@ class DurableApiTest(unittest.TestCase):
         return self.client.get("/api/guidance", headers=self.headers).json()
 
     def test_apply_retry_pending_withdrawal_and_source_conflicts(self):
+        from tests.test_api import _token
         source = self.seed_case("basal-raise")
         body = {"request_id": "apply", "input_revision": source["input_revision"],
-                "subject": "setting:basal_rate", "analysis_generation": source["analysis_generation"]}
+                "subject": "setting:basal_rate", "analysis_generation": source["analysis_generation"],
+                "state_token": _token(source, "setting:basal_rate")}
         bad = self.client.post("/api/plan/apply", headers=self.headers,
                                json={**body, "request_id": "stale", "analysis_generation": "stale"})
         self.assertEqual(bad.status_code, 409)
@@ -698,9 +758,11 @@ class DurableApiTest(unittest.TestCase):
         from datetime import datetime
         from unittest.mock import patch
         from tests.test_scenario_engine import cgm_ramp
+        from tests.test_api import _token
         source = self.seed_case("behavioral-missed-meal")
         body = {"request_id": "pin", "input_revision": source["input_revision"], "lever": "missed_meal",
-                "subject": "habit:missed_meal", "analysis_generation": source["analysis_generation"]}
+                "subject": "habit:missed_meal", "analysis_generation": source["analysis_generation"],
+                "state_token": _token(source, "habit:missed_meal")}
         with patch("ciq_autotune.api.wall_clock_now", return_value=datetime(2024, 5, 30, 23, 59)):
             response = self.client.post("/api/focus", headers=self.headers, json=body)
         self.assertEqual(response.status_code, 200, response.text)

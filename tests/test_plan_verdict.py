@@ -84,10 +84,12 @@ class PlanCase(unittest.TestCase):
 
     def record_plan(self):
         """Done on the basal card, through the public route."""
+        from tests.test_api import _token
         guidance = self.get("/api/guidance")
         response = self.client.post("/api/plan/apply", headers=self.headers, json={
             "request_id": f"apply-{time.time_ns()}", "input_revision": guidance["input_revision"],
-            "subject": "setting:basal_rate", "analysis_generation": guidance["analysis_generation"]})
+            "subject": "setting:basal_rate", "analysis_generation": guidance["analysis_generation"],
+            "state_token": _token(guidance, "setting:basal_rate")})
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()["record"]
 

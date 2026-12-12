@@ -2018,7 +2018,8 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
         The Overview's profiles, Meal size, low events and insulin cards and outcomes
         first — a few seconds for every window it switches between — then the Queue
         and Changes — the findings and guidance snapshot under them all, the
-        analysis, the case files, the Trial roster — then the Overview's other two
+        analysis, the case files, the Trial roster and its active change's detail
+        — then the Overview's other two
         analyses, the heaviest shapes, then the Day screen's navigator and its
         latest two days.
         After a write each of them answers from its predecessor until it is warm,
@@ -2042,6 +2043,15 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
                     timeline_endpoint(start=day, end=day + timedelta(days=1))
             return warm
 
+        def active_change():
+            """The detail the Changes tab reads beside the roster: the change its
+            admission names active, when the roster lists it (#707)."""
+            roster = verify_trials_endpoint()
+            kind, identity = roster["admission"]["active_kind"], roster["admission"]["active_id"]
+            rows = {"trial": roster["trials"], "focus": roster["focuses"]}.get(kind, ())
+            if any(row["id"] == identity for row in rows):
+                verify_trials_endpoint(selected=str(identity), kind=kind, assessment="retained")
+
         return (
             # The Overview's lighter reads, at every window it switches between: its
             # glucose profiles, its Meal size card, its insulin cards and its low
@@ -2061,6 +2071,7 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
             ("analyze", lambda: analyze_endpoint(window=30, ignore_changes=False, pool=False)),
             ("finding-case-file", lambda: case_files()),
             ("verify-trials", lambda: verify_trials_endpoint()),
+            ("verify-trials-active", active_change),
             # The analysis behind the Overview's ISF and basal cards at its other windows.
             *((f"analyze-{days}", lambda days=days: analyze_endpoint(
                 window=days, ignore_changes=False, pool=False))

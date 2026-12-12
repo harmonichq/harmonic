@@ -30,21 +30,15 @@
 .ui-overview__halves { display: grid; gap: 24px; align-items: stretch; }
 .ui-overview--desktop .ui-overview__halves { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
-/* Vote 1, even: each column's last card reaches the taller column's foot. */
-.ui-overview__top--even { align-items: stretch; }
-.ui-overview__top--even > .ui-overview__right > .ui-scard { flex: 1 1 auto; }
-
-/* Narrower than a 968 px body (a 1120 px viewport), the basal estimate leaves
-   the right column and spans the body beneath the top's columns, above Meal
-   size. Vote 2, `left`: the Low events card stays under the metrics; `across`:
-   it spans the body too, under the summary and above the basal estimate. */
+/* Narrower than a 968 px body (a 1120 px viewport), the right column's
+   wrapper gives its parts to the grid: the profile beside the metrics, then
+   the Low events card and the basal estimate each across the body, above Meal
+   size (§2.5 2026-12-10 #694, vote 2 locked across). */
 @container overview-body (max-width: 967.98px) {
   .ui-overview__right { display: contents; }
-  .ui-overview__top .ui-overview__profile { grid-column: 2; grid-row: 1 / span 2; }
+  .ui-overview__top .ui-overview__profile { grid-column: 2; grid-row: 1; }
+  .ui-overview__top > .ui-low-events { grid-column: 1 / -1; }
   .ui-overview__right > .ui-scard { grid-column: 1 / -1; grid-row: 3; }
-  .ui-overview__top--across .ui-overview__profile { grid-row: 1; }
-  .ui-overview__top--across > .ui-low-events { grid-column: 1 / -1; }
-  .ui-overview__top--even > .ui-overview__right > .ui-scard { flex: none; }
 }
 
 /* Phone: one column, the summary, then Low events, the basal estimate, Meal

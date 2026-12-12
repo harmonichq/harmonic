@@ -128,22 +128,26 @@ halves 296; the phone 358.
 The two parts the structure narrows hold: the Low events card loses nothing it
 needs at any band from 1120 (81 px), and the basal estimate at 712 px keeps 263
 px over its 90-day marks. The only new tight spot is vote 2's "left" at 768,
-1 px, which the drawn default avoids. Everything negative is today's, at
+1 px, which the locked option avoids. Everything negative is today's, at
 today's widths.
 
-## The votes
+## The votes, locked 2026-12-12
 
-Both are drawn both ways and both stories stay until Connor says "locked". The
-drawn default of each is the coordinating session's call, pending his.
+Connor locked layout A "as drawn": "go for it" (2026-12-12), answering "Say
+'locked' to lock layout A as drawn, or tell me what to change". The drawn
+defaults were own height and across, so both are his lock. History: on
+2026-12-10 both were drawn both ways as votes pending, the drawn default of
+each the coordinating session's call; with the lock, the stories of the
+options not chosen were deleted, with the CSS only they used.
 
-1. **The columns' feet.** Own height (drawn default), ragged by up to 77 px at
-   90 d; or even, the shorter column's last card stretched, its surface empty
-   under its last row.
-2. **Low events from 768 to 1119 px.** Across the body under the summary,
-   above the basal estimate (drawn default), as today's 768–1119 px row
-   already draws it: 337 px of slack at 768, but at 1024 the Lows value sits
-   about 760 px from its label, and the card changes width and place at
-   1120 px. Or left, under the metrics: the right column blank under the
+1. **The columns' feet: own height** (locked). Ragged by up to 77 px at 90 d.
+   Not chosen: even, the shorter column's last card stretched, its surface
+   empty under its last row.
+2. **Low events from 768 to 1119 px: across** (locked). The body's width under
+   the summary, above the basal estimate, as today's 768–1119 px row already
+   draws it: 337 px of slack at 768, but at 1024 the Lows value sits about
+   760 px from its label, and the card changes width and place at 1120 px.
+   Not chosen: left, under the metrics, the right column blank under the
    profile (298 px at 1024, 288 at 768) and 1 px of slack at 768. Considered
    and not drawn: the card in the right column under the profile, 9 px of
    slack at 768 and a change of sides at 1120 px.

@@ -12,8 +12,9 @@ page with the summary as its first screenful. Changing that reopens the lock
 words). The structure step drew three structures from the shipped cards, and
 Connor chose A, two columns to the fold: "I don't care. Maybe A." (2026-12-10).
 This change is the lock step: the structure drawn properly in the component
-library, the lock entry, and renders for Connor to vote on and say "locked". A
-later piece of #694 builds it on the screen.
+library, the lock entry, and renders for Connor to vote on and say "locked".
+He locked it as drawn on 2026-12-12: "go for it". A later piece of #694 builds
+it on the screen.
 
 ## What changes
 
@@ -21,16 +22,16 @@ later piece of #694 builds it on the screen.
   `docs/design/recommendations-redesign.md`, "2026-12-10 — the Overview
   restructured to read at a glance on a laptop (#694)": the approved
   structure with Connor's words, its rules, its bands, its states, what was
-  measured, what it cannot fit, the two votes pending, the must-survive list
+  measured, what it cannot fit, the two votes and their lock, the must-survive list
   restated with each amended item marked and its old wording kept, and what
-  the build piece must do. The header gains no locked line until "locked".
+  the build piece must do, and the header's locked line.
 - **The lock mock in the component library.** `Screens/Overview Restructure`
   (`frontend/ui/screens/Overview/OverviewRestructure.stories.tsx` and
   `OverviewRestructure.css`): the shipped cards, unchanged, composed in
   structure A and framed as the app frames the Overview, at 1440 × 900,
   1280 × 720, 1120 × 720, 1024 × 768, 768 × 1024 and the phone, populated at
   14, 30 and 90 days, No data, a window not yet read, Loading and Stale; each
-  vote drawn both ways. Plays assert the first screen at 1280 × 720, that
+  vote's chosen option drawn (the others deleted at the lock). Plays assert the first screen at 1280 × 720, that
   nothing wraps, that the document is no taller than the frame, the order at
   each band, and the window switch moving every card together. Every printed
   number keeps its source (precheck rule (e)).

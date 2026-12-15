@@ -5,7 +5,7 @@
 Connor asked (#694) for an Overview a wearer reads without scrolling on a
 laptop, and locked layout A as drawn on 2026-12-12: "go for it"
 (`docs/design/recommendations-redesign.md`, §2.5 2026-12-10 #694; ADR 694 in
-`openspec/changes/overview-restructure-lock/design.md`). The lock drew it as a
+`openspec/changes/archive/2026-12-15-overview-restructure-lock/design.md`). The lock drew it as a
 mock in the component library and left the shipped screen alone. This change
 is the lock's build piece: the `revise` work order on the shipped Overview,
 checked against that entry and nothing else. It makes no decision of its own,

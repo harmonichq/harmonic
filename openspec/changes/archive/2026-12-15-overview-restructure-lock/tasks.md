@@ -20,4 +20,4 @@
 - [ ] 3.1 The ui-craft cold critique: a fresh read-only reviewer given only the lock entry and the renders, reporting violations of the lock, the design-rules bans and a persona walk; its confirmed findings fixed and the plays re-run — dispatched by the coordinating session
 - [x] 3.2 The renders to Connor with the two votes; his answers echoed back and applied, the options not chosen and their stories deleted, the renders re-taken — he locked layout A "as drawn" ("go for it", 2026-12-12), so the drawn defaults stand: own height and across; `Vote1Even`, `Vote2Left` and `Vote2Left768` deleted, and `Vote1Own` and `Vote2Across`, which drew the same as `A1280Window90` and `A1024`
 - [x] 3.3 After "locked": the header's locked line quoting him, with the commit; the build named as #694's next piece — the header's line "Overview restructure locked 2026-12-12" at `a9de56bb`, and the entry's build-piece duties written to stand as a separate build order
-- [ ] 3.4 The full pull-request gate (AGENTS.md) once, on the commit that will be pushed
+- [x] 3.4 The full pull-request gate (AGENTS.md) once, on the commit that will be pushed

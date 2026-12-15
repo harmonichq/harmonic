@@ -2049,7 +2049,7 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
     a later piece, pending the operator's answer, and building this lock does
     not close #694.
   - **The rules** (ADR 694,
-    `openspec/changes/overview-restructure-lock/design.md`):
+    `openspec/changes/archive/2026-12-15-overview-restructure-lock/design.md`):
     1. Only places move. Every card, the metrics, the glucose profile and the
        window switch draw as today: no new number, word, advice, control or
        state, and no card's form changes. One width follows from the place:

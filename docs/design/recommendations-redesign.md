@@ -2007,7 +2007,7 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
   pooled one, and prints as its suggestion the action's value at its block
   start, the value a Done records there. Its layout, states and words are
   unchanged; the Overview's 30 d basal estimate keeps its unpooled read
-  (ADR 702, `openspec/changes/queue-writes-name-the-drawn-card/design.md`).
+  (ADR 702, `openspec/changes/archive/2026-12-15-queue-writes-name-the-drawn-card/design.md`).
   §4.2 entries 10 and 11 read as built. Their Fields sentences were, before
   this entry: SettingCard, "`analyze.basal[slot].current, recommended,
   estimate.value, estimate.lo, hi, days,

@@ -109,4 +109,4 @@
 
 ## 4. Close
 
-- [ ] 4.1 After piece 3 merges: archive the change and roll its deltas into `openspec/specs/` in the one documentation-only pull request
+- [x] 4.1 After piece 3 merges: archive the change and roll its deltas into `openspec/specs/` in the one documentation-only pull request

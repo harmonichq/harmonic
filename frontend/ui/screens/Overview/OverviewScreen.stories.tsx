@@ -1,35 +1,40 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
+import { serve, type Answers } from '../../answers';
 import { expectDirections } from '../../direction-check';
+import { fixtures } from '../../fixtures';
 import { expectHoursApart } from '../../hours-check';
+import type { Window } from '../../overview-model';
 import { expectTabBarEnds } from '../../tabbar-check';
 import { expectAtPaneTop, expectHeaderEmpty } from '../../title-check';
 import { OverviewScreen, type OverviewScreenProps } from './OverviewScreen';
 
-// The Overview screen in each state §1.3 lists, at phone (390) and desktop
-// (1440), every value the simulated wearer's served answer:
-// - Default: 14 d selected, its changes against the 14 days before it; 30 d
-//   selected against the 30 days before; 90 d selected, whose previous 90 days
-//   the 84-day history does not reach: the span alone, no changes.
+// The Overview screen in each state §1.3 lists, every value the simulated
+// wearer's served answer, laid out as locked on 2026-12-12 (§2.5 2026-12-10
+// #694, ADR 694; the stories keep the lock's names):
+// - The bands, at 14 d: A1440, A1280, A1120 (the 968 px body where the layout
+//   changes shape), Tablet1180, Edge1119, A1024, Tablet820, A768 and APhone.
+//   From a 1120 px viewport two columns to the fold, left the window switch,
+//   the metrics and the Low events card, right the glucose profile and the
+//   basal estimate; then Meal size across, then the Insulin summary and the
+//   Bolus review as halves. From 768 to 1119 px the switch and the metrics
+//   beside the profile, the Low events card, the basal estimate and Meal size
+//   each across the body, then the halves. Phone: the summary, Low events, the
+//   basal estimate, Meal size, the Insulin summary, the Bolus review.
+// - A1280Below: the page scrolled to its end at 1280 × 720.
+// - 30 d against the 30 days before; 90 d, whose previous 90 days the 84-day
+//   history does not reach: the span alone, no changes (A1280Window30,
+//   A1280Window90, Window30Phone, Window90Phone).
+// - Choosing 30 d moves every card together (A1280Choose30, APhoneChoose30).
 // - No data: the unsynced store, which serves every metric as null.
-// - Loading, and Unavailable; Stale, the last answers under Unavailable.
-// - Tablet: the default at 768, 820, 1024 and 1180 px, desktop's structure,
-//   the profile's five hours apart; and at 1119, 1120 and 1280 px, the
-//   edges and the laptop of the insulin row's two shapes.
-// Plays per size: choosing 30 d shows that window's metrics, profile, basal
-// estimate, Meal size, Low events and insulin cards; each window's date line
-// and changes name the period before it, or none; and the page scrolls as one,
-// the summary first, the basal estimate below (ADR 523), then the Meal size
-// card (ADR 501), then the Low events card (ADR 692), the Insulin summary and
-// the Bolus review (ADR 634). On desktop the basal estimate and Meal size each
-// span a row of its own, both rows one height, and the insulin row follows
-// them, the Low events card first: from a 968 px body (a 1120 px viewport)
-// three across, one height, as tall as the tallest one's content; narrower, the
-// Low events card across the row at its own content's height, above the two
-// insulin cards, one height with each other. On the phone they keep their
-// proportions, in that order (§2.5, 2026-10-20 #564; 2026-10-26 #634;
-// 2026-12-10 #692). At 90 d the basal card marks the slots the engine stages a
-// move for.
+// - Reading: a window not yet read, every card its skeleton.
+// - Loading, today's three blocks; Unavailable; Stale, the last answers under
+//   Unavailable and Retry.
+// Every card stands 24 px under what precedes it at its own content's height,
+// nothing wraps and the profile's legend is one line from an 864 px viewport
+// (below it only the two wraps today's Overview already had), the screen is
+// the frame's height, and only the pane or the page scrolls. At 90 d the basal
+// card marks the slots the engine stages a move for.
 const meta: Meta<typeof OverviewScreen> = {
   title: 'Screens/Overview',
   component: OverviewScreen,
@@ -37,20 +42,182 @@ const meta: Meta<typeof OverviewScreen> = {
 export default meta;
 
 type Story = StoryObj<typeof OverviewScreen>;
+type Play = NonNullable<Story['play']>;
 
-const FRAMES = {
-  phone: { width: 390, height: 844, padding: 0 },
-  desktop: { width: 1440, height: 900, padding: 0 },
-} as const;
+const box = (el: Element) => el.getBoundingClientRect();
+const el = (root: HTMLElement, selector: string) => root.querySelector<HTMLElement>(selector)!;
+const CARDS = ['ui-low-events', 'ui-basal', 'ui-meal-size', 'ui-insulin-summary', 'ui-bolus-review'] as const;
+/** Each card by its class; the basal estimate, which has none of its own, by its title. */
+const card = (root: HTMLElement, name: (typeof CARDS)[number]) => (name === 'ui-basal'
+  ? [...root.querySelectorAll<HTMLElement>('.ui-scard')].find((c) => c.querySelector('h2')?.textContent === 'Basal estimate')!
+  : el(root, `.${name}`));
+/** How tall a card's own content is: its last child's foot and the card's
+ *  bottom padding, whatever height the grid stretched it to. */
+const contentHeight = (c: Element) => [...c.children].at(-1)!.getBoundingClientRect().bottom - box(c).top + 16;
+/** The 24 px between two parts, the second below (or beside) the first. */
+const GAP = 24;
+const gap = async (after: number, before: number) => expect(Math.abs(after - before - GAP)).toBeLessThan(0.5);
 
-const story = (layout: 'phone' | 'desktop', args: Omit<OverviewScreenProps, 'layout'>): Story => ({
-  args: { ...args, layout },
-  parameters: { frame: FRAMES[layout] },
-});
+/** A line box per text: rects that overlap vertically are one line. */
+const lines = (target: Node) => {
+  const range = document.createRange();
+  range.selectNodeContents(target);
+  let count = 0;
+  let bottom = -Infinity;
+  for (const r of [...range.getClientRects()].filter((r) => r.width > 0).sort((a, b) => a.top - b.top)) {
+    if (r.top >= bottom - 2) count += 1;
+    bottom = Math.max(bottom, r.bottom);
+  }
+  return count;
+};
+/** What wraps in the summary and the cards, outside the charts' drawings: any
+ *  line of text, a box that holds only text and inline elements (a title with
+ *  its slot, a value with its unit, a label), on more than one line. */
+const inline = (node: Element) => getComputedStyle(node).display.startsWith('inline');
+const wrapped = (root: HTMLElement) => [...el(root, '.ui-overview__body').querySelectorAll<HTMLElement>('*')]
+  .filter((node) => !node.closest('svg') && !inline(node) && node.checkVisibility()
+    && getComputedStyle(node).display !== 'contents' && node.textContent!.trim()
+    && [...node.children].every(inline) && lines(node) > 1)
+  .map((node) => node.textContent);
+/** How many rows a legend's keys take. */
+const rows = (legend: Element) => new Set([...legend.children].map((key) => Math.round(box(key).top))).size;
+
+/** Two wraps today's Overview already has, at the same widths, which the
+ *  restructure neither causes nor cures: the time-in-ranges bar's band labels,
+ *  where the metrics column is under 285 px (a viewport under 785 px); and the
+ *  glucose profile's legend, two rows where the profile is under 304 px (a
+ *  viewport under 864 px). */
+const TODAYS_WRAPS = ['54–69', '70–180', '181–250'];
+const LEGEND_ONE_ROW = 864;
+
+/** The app's frame: the screen is the frame's height, the document no taller,
+ *  and the pane or the page the one thing that scrolls. Nothing wraps, and the
+ *  profile's legend is one row, from an 864 px viewport; below it, at most
+ *  today's band labels in a narrow metrics column, and the legend in two rows. */
+const framed: Play = async ({ canvasElement }) => {
+  // Measured with the app's own font loaded, never its wider fallback.
+  await document.fonts.ready;
+  const screen = el(canvasElement, '.ui-overview');
+  const shot = canvasElement.closest<HTMLElement>('[data-shot]') ?? el(canvasElement, '[data-shot]');
+  await expect(Math.round(box(screen).height)).toBe(Math.round(box(shot).height));
+  await expect(document.documentElement.scrollHeight)
+    .toBeLessThanOrEqual(Math.max(innerHeight, Math.round(box(shot).bottom)));
+  const metrics = canvasElement.querySelector('.ui-overview__metrics');
+  const narrowMetrics = metrics !== null && box(metrics).width < 285 && metrics.querySelector('.ui-tir') !== null;
+  // At most the allowed wraps, never exactly them: with other fonts the band labels fit.
+  const allowed = narrowMetrics ? TODAYS_WRAPS : [];
+  await expect(wrapped(canvasElement).filter((text) => !allowed.includes(text!))).toEqual([]);
+  const legend = canvasElement.querySelector('.ui-profile__legend');
+  if (legend) await expect(rows(legend)).toBeLessThanOrEqual(box(shot).width >= LEGEND_ONE_ROW ? 1 : 2);
+};
+
+/** The Insulin summary and the Bolus review: halves side by side, 24 px apart
+ *  and 24 px under Meal size, one height, as tall as the taller one's content. */
+const halves = async (root: HTMLElement) => {
+  const [meals, summary, review] = (['ui-meal-size', 'ui-insulin-summary', 'ui-bolus-review'] as const)
+    .map((name) => card(root, name));
+  const [m, s, r] = [meals, summary, review].map(box);
+  await expect(Math.round(s.top)).toBe(Math.round(r.top));
+  await gap(s.top, m.bottom);
+  await gap(r.left, s.right);
+  await expect(Math.abs(s.width - r.width)).toBeLessThan(0.5);
+  await expect(Math.abs(s.height - r.height)).toBeLessThan(0.5);
+  await expect(Math.abs(s.height - Math.max(contentHeight(summary), contentHeight(review)))).toBeLessThan(0.5);
+};
+
+/** Desktop from a 968 px body: the two columns, left the switch, the metrics and
+ *  Low events, right the profile and the basal estimate, each card 24 px under
+ *  what precedes it; then Meal size across at its own content's height, 24 px
+ *  under the taller column, then the halves; each column's last card at its
+ *  own content's height. `fold`: both columns end inside the pane's first
+ *  screen, no card of theirs cut. */
+const wide = (fold: boolean): Play => async (context) => {
+  await framed(context);
+  const root = context.canvasElement;
+  const [control, metrics, profileBox] = ['.ui-overview__control', '.ui-overview__metrics', '.ui-overview__profile']
+    .map((s) => box(el(root, s)));
+  const [low, basal, meals] = (['ui-low-events', 'ui-basal', 'ui-meal-size'] as const).map((name) => box(card(root, name)));
+  await expect(metrics.top).toBeGreaterThan(control.bottom);
+  await gap(low.top, metrics.bottom);
+  await expect(Math.abs(low.left - control.left)).toBeLessThan(0.5);
+  await expect(profileBox.left).toBeGreaterThan(low.right);
+  await expect(Math.abs(profileBox.top - control.top)).toBeLessThan(0.5);
+  await gap(basal.top, profileBox.bottom);
+  await expect(Math.abs(basal.left - profileBox.left)).toBeLessThan(0.5);
+  await gap(meals.top, Math.max(low.bottom, basal.bottom));
+  await expect(Math.abs(meals.left - low.left)).toBeLessThan(0.5);
+  await expect(Math.abs(meals.right - basal.right)).toBeLessThan(0.5);
+  await expect(Math.abs(meals.height - contentHeight(card(root, 'ui-meal-size')))).toBeLessThan(0.5);
+  for (const name of ['ui-low-events', 'ui-basal'] as const) {
+    await expect(Math.abs(box(card(root, name)).height - contentHeight(card(root, name)))).toBeLessThan(0.5);
+  }
+  await halves(root);
+  if (fold) {
+    await expect(Math.max(low.bottom, basal.bottom)).toBeLessThanOrEqual(box(el(root, '[data-scroll="page"]')).bottom);
+  }
+};
+
+/** From 768 to 1119 px: the switch and the metrics beside the profile, the
+ *  basal estimate across the body beneath them, above Meal size and the halves,
+ *  each 24 px under what precedes it, and the Low events card across the body
+ *  under the summary, above the basal estimate. The profile draws
+ *  its five hours apart (#650). `fold`: the summary and the Low events card end
+ *  inside the pane's first screen. */
+const narrowed = (fold = false): Play => async (context) => {
+  await framed(context);
+  const root = context.canvasElement;
+  const body = box(el(root, '.ui-overview__body'));
+  const [metrics, profileBox] = ['.ui-overview__metrics', '.ui-overview__profile'].map((s) => box(el(root, s)));
+  const [low, basal, meals] = (['ui-low-events', 'ui-basal', 'ui-meal-size'] as const).map((name) => box(card(root, name)));
+  await expect(profileBox.left).toBeGreaterThan(metrics.right);
+  await expect(Math.abs(profileBox.top - box(el(root, '.ui-overview__control')).top)).toBeLessThan(0.5);
+  await gap(low.top, Math.max(metrics.bottom, profileBox.bottom));
+  await expect(Math.abs(low.width - body.width)).toBeLessThan(0.5);
+  await gap(basal.top, Math.max(low.bottom, profileBox.bottom));
+  await expect(Math.abs(basal.width - body.width)).toBeLessThan(0.5);
+  await gap(meals.top, basal.bottom);
+  await halves(root);
+  await expect(await expectHoursApart(root)).toHaveLength(5);
+  if (fold) {
+    await expect(Math.max(low.bottom, profileBox.bottom)).toBeLessThanOrEqual(box(el(root, '[data-scroll="page"]')).bottom);
+  }
+};
+
+/** Phone: one column, the summary, then Low events, the basal estimate, Meal
+ *  size, the Insulin summary, the Bolus review, each 24 px under the last, one
+ *  width; Meal size in proportion with the basal estimate (#559). The summary
+ *  is the page's first screenful: the profile ends inside it. The tab bar
+ *  ends the screen: 64 px above the device's inset (§2.5, 2026-10-19). */
+const stacked: Play = async (context) => {
+  await framed(context);
+  const root = context.canvasElement;
+  await expect(box(el(root, '.ui-overview__profile')).bottom)
+    .toBeLessThanOrEqual(box(el(root, '[data-scroll="page"]')).bottom);
+  const order = [box(el(root, '.ui-overview__profile')), ...CARDS.map((name) => box(card(root, name)))];
+  for (let i = 1; i < order.length; i += 1) {
+    await gap(order[i].top, order[i - 1].bottom);
+    await expect(Math.abs(order[i].width - order[0].width)).toBeLessThan(0.5);
+  }
+  await expect(box(card(root, 'ui-meal-size')).height).toBeLessThanOrEqual(box(card(root, 'ui-basal')).height * 1.4);
+  await expectTabBarEnds(root);
+};
+
+/** The page scrolls as one: scrolled to its end, the last card, the Bolus
+ *  review, is in view. */
+const scrolledToEnd = async (root: HTMLElement) => {
+  const pane = el(root, '[data-scroll="page"]');
+  pane.scrollTop = pane.scrollHeight;
+  await new Promise(requestAnimationFrame);
+  const cards = root.querySelectorAll('.ui-scard');
+  await expect(cards[cards.length - 1].classList.contains('ui-bolus-review')).toBe(true);
+  const review = box(card(root, 'ui-bolus-review'));
+  await expect(review.top).toBeGreaterThanOrEqual(box(pane).top);
+  await expect(review.bottom).toBeLessThanOrEqual(box(pane).bottom);
+};
 
 /** The window's date line, and its changes, compare with the period before it
  *  when that period has data, and otherwise show the span alone. */
-const comparesWith = (window: '14' | '30' | '90', previous: boolean): Story['play'] => async ({ canvasElement }) => {
+const comparesWith = (window: Window, previous: boolean): Play => async ({ canvasElement }) => {
   const line = canvasElement.querySelector('.ui-overview__period')!;
   await expect(line.querySelector(`[data-source="outcomes.${window}.span_start"]`)).not.toBeNull();
   await expect(line.textContent!.includes('vs previous')).toBe(previous);
@@ -61,260 +228,146 @@ const comparesWith = (window: '14' | '30' | '90', previous: boolean): Story['pla
     .toBe(previous ? 6 : 0);
 };
 
-// The tab bar ends the screen: 64 px above the device's inset (§2.5, 2026-10-19).
-// The nav's selected Overview names the screen, so its header draws nothing and
-// the window switch starts the page (§2.5, 2026-10-20).
-export const DefaultPhone: Story = {
-  ...story('phone', { store: 'wearer' }),
-  play: async (context) => {
-    await comparesWith('14', true)!(context);
-    await expectTabBarEnds(context.canvasElement);
-    await expectHeaderEmpty(context.canvasElement, 'Overview');
-  },
+/** Every card says No data, and the summary its dashes. */
+const noData: Play = async (context) => {
+  await framed(context);
+  const root = context.canvasElement;
+  await expect(CARDS.map((name) => card(root, name).querySelector('.ui-scard__none')?.textContent))
+    .toEqual(CARDS.map(() => 'No data'));
 };
-export const DefaultDesktop: Story = {
-  ...story('desktop', { store: 'wearer' }),
-  play: async (context) => {
-    await comparesWith('14', true)!(context);
-    await expectHeaderEmpty(context.canvasElement, 'Overview');
-    await expectAtPaneTop(context.canvasElement.querySelector<HTMLElement>('.ui-overview__body')!);
-  },
-};
-/** How tall a card's own content is: its last child's foot and the card's
- *  bottom padding, whatever height the grid stretched it to. */
-const contentHeight = (card: Element) =>
-  [...card.children].at(-1)!.getBoundingClientRect().bottom - card.getBoundingClientRect().top + 16;
 
-/** The insulin row's shape (§2.5 2026-12-10 #692, ADR 692): the Low events card
- *  first, then the Insulin summary and the Bolus review, `three` side by side,
- *  one top, one width and one height, the row no taller than the tallest one's
- *  content; or `spanning`, the Low events card across the row at its own
- *  content's height, above the two insulin cards side by side, one height with
- *  each other. No title, row label, value or header in the row on more than
- *  one line; the screen the frame's height, the document no taller, and the
- *  pane the one scroller. */
-type Row = 'three' | 'spanning';
-const row = (shape: Row): Story['play'] => async ({ canvasElement }) => {
-  // Measured with the app's own font loaded, never its wider fallback.
-  await document.fonts.ready;
-  const insulin = canvasElement.querySelector('.ui-overview__insulin')!;
-  const cards = [...insulin.children];
-  await expect(cards.map((card) => card.className)).toEqual([
-    'ui-scard ui-low-events', 'ui-scard ui-insulin-summary', 'ui-scard ui-bolus-review']);
-  const [card, summary, review] = cards.map((child) => child.getBoundingClientRect());
-  if (shape === 'three') {
-    await expect([summary.top, review.top].map(Math.round)).toEqual([Math.round(card.top), Math.round(card.top)]);
-    await expect(card.right).toBeLessThan(summary.left);
-    await expect(summary.right).toBeLessThan(review.left);
-    for (const box of [summary, review]) {
-      await expect(Math.abs(box.width - card.width)).toBeLessThan(0.5);
-      await expect(Math.abs(box.height - card.height)).toBeLessThan(0.5);
-    }
-    await expect(card.height).toBeLessThanOrEqual(Math.max(...cards.map(contentHeight)) + 0.5);
-  } else {
-    await expect(card.bottom).toBeLessThan(summary.top);
-    await expect(Math.round(summary.top)).toBe(Math.round(review.top));
-    await expect(review.left).toBeGreaterThan(summary.right);
-    await expect(Math.round(card.width)).toBe(Math.round(review.right - summary.left));
-    await expect(Math.abs(card.height - contentHeight(cards[0]))).toBeLessThan(0.5);
-    await expect(Math.abs(summary.width - review.width)).toBeLessThan(0.5);
-    await expect(Math.abs(summary.height - review.height)).toBeLessThan(0.5);
+/** A window not read yet: the profile's and every card's skeleton. */
+const reading: Play = async (context) => {
+  await framed(context);
+  const root = context.canvasElement;
+  await expect(root.querySelector('.ui-overview__profile .ui-skeleton')).not.toBeNull();
+  await expect(CARDS.map((name) => card(root, name).getAttribute('aria-busy'))).toEqual(CARDS.map(() => 'true'));
+};
+
+/** Stale (§2.5, 2026-10-14): the last answers, every card's among them, under
+ *  Unavailable and Retry; Meal size keeps drawing its whiskers. */
+const stale: Play = async (context) => {
+  await framed(context);
+  const root = context.canvasElement;
+  await expect(within(root).getByRole('button', { name: 'Retry' })).not.toBeNull();
+  for (const part of ['time_of_day', 'meal_size', 'insulin', 'low_events']) {
+    await expect(root.querySelector(`[data-source^="overview.wearer.${part}.14."]`)).not.toBeNull();
   }
-  // A line box per text: rects that overlap vertically are one line.
-  const lines = (el: Element) => {
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    let count = 0;
-    let bottom = -Infinity;
-    for (const r of [...range.getClientRects()].filter((r) => r.width > 0).sort((a, b) => a.top - b.top)) {
-      if (r.top >= bottom - 2) count += 1;
-      bottom = Math.max(bottom, r.bottom);
-    }
-    return count;
-  };
-  const texts = [...insulin.querySelectorAll('h2, [role="rowheader"], [role="columnheader"], [role="cell"]')]
-    .filter((el) => el.textContent!.trim());
-  await expect(texts.filter((el) => lines(el) > 1).map((el) => el.textContent)).toEqual([]);
-  const screen = canvasElement.querySelector('.ui-overview')!;
-  const shot = canvasElement.closest<HTMLElement>('[data-shot]') ?? canvasElement.querySelector<HTMLElement>('[data-shot]')!;
-  await expect(Math.round(screen.getBoundingClientRect().height)).toBe(Math.round(shot.getBoundingClientRect().height));
-  await expect(document.documentElement.scrollHeight)
-    .toBeLessThanOrEqual(Math.max(innerHeight, Math.round(shot.getBoundingClientRect().bottom)));
-  const scroller = canvasElement.querySelector<HTMLElement>('[data-scroll="page"]')!;
-  await expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
+  await expect(root.querySelectorAll('.ui-meal-size [data-whisker]').length).toBeGreaterThan(0);
 };
 
-/** The default on desktop's structure at `width` × `height`, with the row's shape. */
-const framed = (width: number, height: number, shape: Row, play?: Story['play']): Story => ({
-  ...story('desktop', { store: 'wearer' }),
-  parameters: { frame: { width, height, padding: 0 } },
-  play: async (context) => {
-    await document.fonts.ready;
-    await play?.(context);
-    await row(shape)!(context);
-  },
-});
-// A tablet draws desktop's structure, the metrics beside the profile, and
-// the profile draws all five of its hours apart from 768 px up (#650).
-const tablet = (width: number, shape: Row): Story => framed(width, 1024, shape, async ({ canvasElement }) => {
-  const metrics = canvasElement.querySelector('.ui-overview__metrics')!.getBoundingClientRect();
-  const profile = canvasElement.querySelector('.ui-profile')!.getBoundingClientRect();
-  await expect(profile.left).toBeGreaterThan(metrics.right);
-  await expect(profile.top).toBeLessThan(metrics.bottom);
-  await expect(await expectHoursApart(canvasElement)).toHaveLength(5);
-});
-export const Tablet768 = tablet(768, 'spanning');
-export const Tablet820 = tablet(820, 'spanning');
-export const Tablet1180 = tablet(1180, 'three');
-export const Tablet1024 = framed(1024, 768, 'spanning');
-// A story frame draws no scrollbar gutter, so Edge1120 pins the 968 px body a 1120 px viewport gives with
-// overlay scrollbars; with a classic scrollbar the app switches about 15 px later (ADR 692, the row).
-export const Edge1120 = framed(1120, 900, 'three');
-export const Edge1119 = framed(1119, 900, 'spanning');
-export const Laptop1280 = framed(1280, 720, 'three');
-export const Window30Phone: Story = { ...story('phone', { store: 'wearer', window: '30' }), play: comparesWith('30', true) };
-export const Window30Desktop: Story = {
-  ...story('desktop', { store: 'wearer', window: '30' }), play: comparesWith('30', true),
-};
-export const Window90Phone: Story = { ...story('phone', { store: 'wearer', window: '90' }), play: comparesWith('90', false) };
-export const Window90Desktop: Story = {
-  ...story('desktop', { store: 'wearer', window: '90' }), play: comparesWith('90', false),
-};
-/** No readings: every card says No data, the basal estimate, Meal size, Low events and the two insulin cards. */
-const noData: Story['play'] = async ({ canvasElement }) => {
-  const cards = [...canvasElement.querySelectorAll('.ui-overview__estimates > .ui-scard, .ui-overview__insulin > .ui-scard')];
-  await expect(cards.map((card) => card.querySelector('.ui-scard__none')?.textContent))
-    .toEqual(['No data', 'No data', 'No data', 'No data', 'No data']);
-};
-export const NoDataPhone: Story = { ...story('phone', { store: 'wearer-unsynced' }), play: noData };
-export const NoDataDesktop: Story = { ...story('desktop', { store: 'wearer-unsynced' }), play: noData };
-export const LoadingPhone = story('phone', { store: 'wearer', state: 'loading' });
-export const LoadingDesktop = story('desktop', { store: 'wearer', state: 'loading' });
-export const UnavailablePhone = story('phone', { store: 'wearer', state: 'unavailable' });
-export const UnavailableDesktop = story('desktop', { store: 'wearer', state: 'unavailable' });
-// Stale (§2.5, 2026-10-14): the last answers, kept on screen under Unavailable
-// and Retry, when reading them again failed.
-// The Meal size card keeps drawing its last answer, as every card does, the
-// Low events card among them (#692).
-const stale: Story['play'] = async ({ canvasElement }) => {
-  await expect(canvasElement.querySelector('[data-source^="overview.wearer.meal_size.14."]')).not.toBeNull();
-  await expect(canvasElement.querySelectorAll('.ui-meal-size [data-whisker]').length).toBeGreaterThan(0);
-  await expect(canvasElement.querySelector('.ui-low-events [data-source^="overview.wearer.low_events.14."]'))
-    .not.toBeNull();
-};
-export const StalePhone: Story = { ...story('phone', { store: 'wearer', state: 'stale' }), play: stale };
-export const StaleDesktop: Story = { ...story('desktop', { store: 'wearer', state: 'stale' }), play: stale };
-
-/** The page scrolls as one: the summary fills the first screen (the profile
- *  ends inside it), the basal estimate, Meal size and the insulin cards follow,
- *  and scrolled to the end the last of them, the Bolus review, is in view. */
-const scrolled: Story['play'] = async ({ canvasElement }) => {
-  await document.fonts.ready;
-  const page = canvasElement.querySelector<HTMLElement>('[data-scroll="page"]')!;
-  const top = page.getBoundingClientRect();
-  const profile = canvasElement.querySelector('.ui-overview__profile')!.getBoundingClientRect();
-  await expect(profile.bottom).toBeLessThanOrEqual(top.bottom);
-  page.scrollTop = page.scrollHeight;
-  await new Promise(requestAnimationFrame);
-  const cards = canvasElement.querySelectorAll('.ui-scard');
-  await expect(cards[cards.length - 1].classList.contains('ui-bolus-review')).toBe(true);
-  const card = cards[cards.length - 1].getBoundingClientRect();
-  await expect(card.top).toBeGreaterThanOrEqual(top.top);
-  await expect(card.bottom).toBeLessThanOrEqual(top.bottom);
-};
-
-export const ScrolledPhone: Story = { ...story('phone', { store: 'wearer' }), play: scrolled };
-export const ScrolledDesktop: Story = { ...story('desktop', { store: 'wearer' }), play: scrolled };
-
-/** On desktop the basal estimate spans the first row of the cards and the Meal
- *  size card the second, so no row is half empty, and both are one height,
- *  which the basal estimate sets: the Meal size card's content fits inside it
- *  (#559; §2.5, 2026-10-20 #564). The Low events card and the insulin cards
- *  share the row after them, at 1440 three side by side, one height with each
- *  other and as tall as the tallest one's content, so it stretches neither
- *  them nor the rows above (§2.5, 2026-10-26 #634; 2026-12-10 #692). */
-const oneHeight: Story['play'] = async ({ canvasElement }) => {
-  await document.fonts.ready;
-  const grid = canvasElement.querySelector('.ui-overview__estimates')!;
-  const cards = [...grid.querySelectorAll(':scope > .ui-scard')];
-  await expect(cards.map((card) => card.classList.contains('ui-meal-size'))).toEqual([false, true]);
-  const [basal, meals] = cards.map((card) => card.getBoundingClientRect());
-  for (const card of [basal, meals]) {
-    await expect(Math.abs(card.width - grid.getBoundingClientRect().width)).toBeLessThan(0.5);
-  }
-  await expect(meals.top).toBeGreaterThan(basal.bottom);
-  await expect(Math.abs(basal.height - meals.height)).toBeLessThan(0.5);
-  await expect(contentHeight(cards[1])).toBeLessThanOrEqual(contentHeight(cards[0]) + 0.5);
-  const insulin = [...canvasElement.querySelectorAll('.ui-overview__insulin > .ui-scard')];
-  await expect(insulin.map((card) => card.className)).toEqual([
-    'ui-scard ui-low-events', 'ui-scard ui-insulin-summary', 'ui-scard ui-bolus-review']);
-  const [low, summary, review] = insulin.map((card) => card.getBoundingClientRect());
-  await expect(low.top).toBeGreaterThan(meals.bottom);
-  for (const box of [summary, review]) {
-    await expect(Math.abs(box.top - low.top)).toBeLessThan(0.5);
-    await expect(Math.abs(box.width - low.width)).toBeLessThan(0.5);
-    await expect(Math.abs(box.height - low.height)).toBeLessThan(0.5);
-  }
-  await expect(summary.left).toBeGreaterThan(low.right);
-  await expect(review.left).toBeGreaterThan(summary.right);
-  await expect(low.height).toBeLessThanOrEqual(Math.max(...insulin.map(contentHeight)) + 0.5);
-};
-/** #559: on the phone the Meal size card keeps the basal estimate's proportions;
- *  the Low events card, the Insulin summary and the Bolus review follow it, in
- *  that order, each card under the one before (#634, #692). */
-const inProportion: Story['play'] = async ({ canvasElement }) => {
-  await document.fonts.ready;
-  const [basal, meals] = [...canvasElement.querySelectorAll('.ui-overview__estimates > .ui-scard')];
-  await expect(meals.getBoundingClientRect().height).toBeLessThanOrEqual(basal.getBoundingClientRect().height * 1.4);
-  const cards = [...canvasElement.querySelectorAll('.ui-scard')];
-  await expect(cards.slice(1).map((card) => card.className)).toEqual([
-    'ui-scard ui-meal-size', 'ui-scard ui-low-events', 'ui-scard ui-insulin-summary', 'ui-scard ui-bolus-review']);
-  const boxes = cards.map((card) => card.getBoundingClientRect());
-  for (let i = 1; i < boxes.length; i += 1) {
-    await expect(boxes[i].top).toBeGreaterThan(boxes[i - 1].bottom);
-    await expect(Math.abs(boxes[i].width - boxes[0].width)).toBeLessThan(0.5);
-  }
-};
-export const EstimatesDesktop: Story = {
-  ...story('desktop', { store: 'wearer' }),
-  play: async (context) => {
-    await oneHeight!(context);
-    await row('three')!(context);
-  },
-};
-export const EstimatesPhone: Story = { ...story('phone', { store: 'wearer' }), play: inProportion };
-
-/** Choosing 30 d shows that window's metrics, glucose profile, basal estimate, Meal size, Low events and insulin
- *  cards. */
-const choose30: Story['play'] = async ({ canvasElement }) => {
-  const canvas = within(canvasElement);
-  const at = (path: string) => canvasElement.querySelector(`[data-source^="${path}"]`);
+/** Choosing 30 d moves everything together: the metrics, the profile, the
+ *  basal estimate, Meal size (#565), Low events (#692) and the insulin cards
+ *  (#634). */
+const choose30: Play = async (context) => {
+  const root = context.canvasElement;
+  const at = (path: string) => root.querySelector(`[data-source^="${path}"]`);
   // The basal estimate prints no served value, so its drawing is compared:
   // the 14 and 30 d windows serve different estimates.
-  const basal = () => canvasElement.querySelector('.ui-overview__estimates > .ui-scard:not(.ui-meal-size)')!.innerHTML;
+  const basal = () => card(root, 'ui-basal').innerHTML;
   const basal14 = basal();
-  await expect(at('overview.wearer.time_of_day.14.')).not.toBeNull();
-  await expect(at('overview.wearer.meal_size.14.')).not.toBeNull();
-  await expect(at('overview.wearer.insulin.14.')).not.toBeNull();
-  await expect(at('overview.wearer.low_events.14.')).not.toBeNull();
-  await userEvent.click(canvas.getByRole('button', { name: '30 d' }));
-  await expect(canvas.getByRole('button', { name: '30 d' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(canvasElement.querySelector('[data-source="outcomes.30.metrics.tir"]')).not.toBeNull();
-  await expect(at('overview.wearer.time_of_day.30.')).not.toBeNull();
-  await expect(at('overview.wearer.time_of_day.14.')).toBeNull();
-  const basalCard = canvasElement.querySelector('.ui-overview__estimates > .ui-scard:not(.ui-meal-size)')!;
-  await expect(basalCard.getAttribute('aria-busy')).toBeNull();
+  for (const part of ['time_of_day', 'meal_size', 'insulin', 'low_events']) {
+    await expect(at(`overview.wearer.${part}.14.`)).not.toBeNull();
+  }
+  await userEvent.click(within(root).getByRole('button', { name: '30 d' }));
+  await expect(within(root).getByRole('button', { name: '30 d' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(root.querySelector('[data-source="outcomes.30.metrics.tir"]')).not.toBeNull();
+  for (const part of ['time_of_day', 'meal_size', 'insulin', 'low_events']) {
+    await expect(at(`overview.wearer.${part}.30.`)).not.toBeNull();
+    await expect(at(`overview.wearer.${part}.14.`)).toBeNull();
+  }
+  await expect(card(root, 'ui-basal').getAttribute('aria-busy')).toBeNull();
   await expect(basal()).not.toBe(basal14);
-  // The Meal size card follows the window, as the basal estimate does (#565).
-  await expect(at('overview.wearer.meal_size.30.')).not.toBeNull();
-  await expect(at('overview.wearer.meal_size.14.')).toBeNull();
-  // The insulin cards follow it too (#634).
-  await expect(at('overview.wearer.insulin.30.')).not.toBeNull();
-  await expect(at('overview.wearer.insulin.14.')).toBeNull();
-  // And the Low events card (#692).
-  await expect(at('overview.wearer.low_events.30.')).not.toBeNull();
-  await expect(at('overview.wearer.low_events.14.')).toBeNull();
+  await framed(context);
 };
 
-export const ChooseWindowPhone: Story = { ...story('phone', { store: 'wearer' }), play: choose30 };
-export const ChooseWindowDesktop: Story = { ...story('desktop', { store: 'wearer' }), play: choose30 };
+/** The frame and the args; each story names its play itself, so the indexer tags it "play-fn". */
+const at = (width: number, height: number, args: Omit<OverviewScreenProps, 'layout'>): Story => ({
+  args: { layout: width < 768 ? 'phone' : 'desktop', ...args },
+  parameters: { frame: { width, height, padding: 0 } },
+});
+const wearer = { store: 'wearer' } as const;
+
+/** The answers a window not yet read leaves out: its profile, its basal
+ *  estimate, Meal size, the Low events card and the insulin cards, as the live
+ *  adapter holds none of them until the window's reads land. Served for the
+ *  one story, then the fixtures again. */
+const PER_WINDOW = ['time_of_day', 'analyze', 'meal_size', 'low_events', 'insulin'] as const;
+const unread = (window: Window) => () => {
+  const parts = fixtures.overview.wearer as unknown as Record<string, Record<string, unknown>>;
+  const wearerUnread = { ...parts };
+  for (const part of PER_WINDOW) {
+    wearerUnread[part] = Object.fromEntries(Object.entries(parts[part]).filter(([w]) => w !== window));
+  }
+  serve({ ...fixtures, overview: { ...fixtures.overview, wearer: wearerUnread } } as unknown as Answers);
+  return () => serve(fixtures);
+};
+
+// The bands, populated at 14 d. The nav's selected Overview names the screen,
+// so its header draws nothing and the window switch starts the page (§2.5,
+// 2026-10-20).
+export const A1440: Story = {
+  ...at(1440, 900, wearer),
+  play: async (context) => {
+    await wide(true)(context);
+    await comparesWith('14', true)(context);
+    await expectHeaderEmpty(context.canvasElement, 'Overview');
+    await expectAtPaneTop(el(context.canvasElement, '.ui-overview__body'));
+  },
+};
+export const A1280: Story = { ...at(1280, 720, wearer), play: wide(true) };
+// A story frame draws no scrollbar gutter, so A1120 pins the 968 px body a 1120 px viewport gives with
+// overlay scrollbars; with a classic scrollbar the app switches about 15 px later (ADR 692, ADR 694).
+export const A1120: Story = { ...at(1120, 720, wearer), play: wide(true) };
+export const Tablet1180: Story = { ...at(1180, 1024, wearer), play: wide(true) };
+export const Edge1119: Story = { ...at(1119, 900, wearer), play: narrowed() };
+export const A1024: Story = { ...at(1024, 768, wearer), play: narrowed(true) };
+export const Tablet820: Story = { ...at(820, 1024, wearer), play: narrowed() };
+export const A768: Story = { ...at(768, 1024, wearer), play: narrowed() };
+export const APhone: Story = {
+  ...at(390, 844, wearer),
+  play: async (context) => {
+    await stacked(context);
+    await comparesWith('14', true)(context);
+    await expectHeaderEmpty(context.canvasElement, 'Overview');
+    await scrolledToEnd(context.canvasElement);
+  },
+};
+// The page below the fold at 1280 × 720: Meal size and the two halves.
+export const A1280Below: Story = {
+  ...at(1280, 720, wearer),
+  play: async (context) => {
+    await wide(false)(context);
+    await scrolledToEnd(context.canvasElement);
+  },
+};
+// The other windows: 30 d with its changes, 90 d with none.
+export const A1280Window30: Story = {
+  ...at(1280, 720, { ...wearer, window: '30' }),
+  play: async (context) => {
+    await wide(true)(context);
+    await comparesWith('30', true)(context);
+  },
+};
+export const A1280Window90: Story = {
+  ...at(1280, 720, { ...wearer, window: '90' }),
+  play: async (context) => {
+    await wide(true)(context);
+    await comparesWith('90', false)(context);
+  },
+};
+export const Window30Phone: Story = { ...at(390, 844, { ...wearer, window: '30' }), play: comparesWith('30', true) };
+export const Window90Phone: Story = { ...at(390, 844, { ...wearer, window: '90' }), play: comparesWith('90', false) };
+export const A1280Choose30: Story = { ...at(1280, 720, wearer), play: choose30 };
+export const APhoneChoose30: Story = { ...at(390, 844, wearer), play: choose30 };
+// The states.
+export const A1280NoData: Story = { ...at(1280, 720, { store: 'wearer-unsynced' }), play: noData };
+export const APhoneNoData: Story = { ...at(390, 844, { store: 'wearer-unsynced' }), play: noData };
+export const A1280Reading: Story = { ...at(1280, 720, wearer), beforeEach: unread('14'), play: reading };
+export const APhoneReading: Story = { ...at(390, 844, wearer), beforeEach: unread('14'), play: reading };
+export const A1280Loading: Story = { ...at(1280, 720, { ...wearer, state: 'loading' }), play: framed };
+export const APhoneLoading: Story = { ...at(390, 844, { ...wearer, state: 'loading' }), play: framed };
+export const UnavailableDesktop = at(1440, 900, { ...wearer, state: 'unavailable' });
+export const UnavailablePhone = at(390, 844, { ...wearer, state: 'unavailable' });
+export const A1280Stale: Story = { ...at(1280, 720, { ...wearer, state: 'stale' }), play: stale };
+export const APhoneStale: Story = { ...at(390, 844, { ...wearer, state: 'stale' }), play: stale };

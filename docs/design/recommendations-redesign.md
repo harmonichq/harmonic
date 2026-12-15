@@ -165,7 +165,7 @@ Each row lists a screen's states. Labels only; no state uses prose.
 | Queue · setting detail | current → estimate, range, n, chart | — | Chart skeleton | Unavailable | — (no queued ISF, §2.5 2026-10-20 #564) |
 | Changes | The current Trial (head, trace, ranges, Mean/GMI/CV, Basal vs Pump profile) or Focus, then the Previous row with its count | "No active change" label; no Previous row at 0 | Skeleton | Unavailable + Retry | Maturing, every module as its data forms, each glucose module with its Readings, each Δ green or red by its direction (§2.5, 2026-10-19, colour shows direction); first hours (an empty after: Meals after 0, each after blank) (§2.5, 2026-10-19); Matured (result pill); a carb ratio Trial (Meals before / after; its trace meal by meal under three meals); a whole-profile switch (each setting it moved); **End** (Focus: anytime; Trial: once matured) → confirm sheet → ended; Waiting for pump rows after a Done, between the current change and Previous (§2.5) |
 | Changes · Previous | Every previous change, newest first, no cutoff: setting and block, date, before → after per setting, the result where one was saved | Not reachable (the row is hidden at 0) | — | Unavailable + Retry | The change just ended, without its result until End is saved (§2.5, 2026-10-25) |
-| Overview | 14 d selected; one scrolling page, the summary (window switch, date span, In range, metrics, glucose profile) its first screenful, the basal estimate below, then Meal size, then the insulin row, the Low events card first, then the Insulin summary and Bolus review, populated (§2.5, 2026-10-19; 2026-10-20 #564; 2026-10-26 #634; 2026-12-10 #692) | "No data" label per window, in the basal estimate when none is served, in Meal size when no meal is counted, in the Low events card when the window holds no reading, and in the Insulin summary and Bolus review when the window holds no day with delivery | Skeleton; a window not yet read shows its profile's and the basal estimate's skeletons; Meal size, the Low events card, the Insulin summary and the Bolus review their skeletons until read | Unavailable + Retry | 30 d / 90 d selected; a previous period without data (the span alone, no changes); Meal size with a size of one meal, or of none ("–"), or with no At 3 h ("–"), and an At 3 h read from fewer than its size's meals ("n of N") (§2.5, 2026-10-20 #602); the Low events card not watched ("–" for Carbs eaten, No carbs, Not sure and Pre-empted lows), and with no change against a previous window partly recorded or with no Low count (§2.5, 2026-12-10 #692) |
+| Overview | 14 d selected; one scrolling page, populated: on desktop from a 1120 px viewport two columns to the fold, the window switch, date span, In range and metrics, then the Low events card on the left, the glucose profile, then the basal estimate on the right, and beneath both Meal size across, then the Insulin summary and Bolus review as halves; from 768 to 1119 px the summary (window switch, date span, In range and metrics beside the glucose profile), then the Low events card, the basal estimate and Meal size each across, then the halves; on the phone the summary its first screenful, then the Low events card, the basal estimate, Meal size, the Insulin summary and Bolus review (§2.5, 2026-10-19; 2026-10-20 #564; 2026-10-26 #634; 2026-12-10 #692; 2026-12-10 #694) | "No data" label per window, in the basal estimate when none is served, in Meal size when no meal is counted, in the Low events card when the window holds no reading, and in the Insulin summary and Bolus review when the window holds no day with delivery | Skeleton, three full-width blocks; a window not yet read shows its profile's skeleton and each card's, the Low events card, the basal estimate, Meal size, the Insulin summary and the Bolus review, until read (§2.5, 2026-12-10 #694) | Unavailable + Retry | 30 d / 90 d selected; a previous period without data (the span alone, no changes); Meal size with a size of one meal, or of none ("–"), or with no At 3 h ("–"), and an At 3 h read from fewer than its size's meals ("n of N") (§2.5, 2026-10-20 #602); the Low events card not watched ("–" for Carbs eaten, No carbs, Not sure and Pre-empted lows), and with no change against a previous window partly recorded or with no Low count (§2.5, 2026-12-10 #692) |
 | Day | Latest day with data | "No data" for a day without readings | Chart skeleton | Unavailable + Retry | Stepping to the next or previous day (skeleton) (§2.5, 2026-10-23); mid-swipe, the adjacent day beside it (§2.5, 2026-10-23, the Day swipe follows the finger); month dropped down from the header's day; desktop: the selected week as a ribbon; the Lows row when its count > 0, and under it the Rises row when its count > 0 (§2.5, 2026-10-14 Rises) |
 | Day · Prompts | One prompt of the row's kind, a Low or a Rise, "n / N" among that kind, titled Lows or Rises | Not reachable (the row is hidden at 0) | — | Not saved + Retry | Yes → grams field and keyboard; mid-swipe Not sure; a Rise: Yes · No and Not sure, no False low |
 | Day · Log carbs | Grams field focused, Time = now | — | — | Not saved + Retry, in the bar (§2.5, 2026-10-25) | Time edited |
@@ -2244,6 +2244,10 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
     7. Leave #694 open: the Insulin summary's and the Bolus review's form is
        a later piece, pending the operator's answer.
 
+    Built by #694's piece 2 (`openspec/changes/overview-restructure-build/`):
+    the mock is deleted, and the stories this entry names run on
+    `Screens/Overview` under the same names.
+
 ### 2.6 Deferred (not cut)
 Not built in the current screens. The engine still serves what each needs, and
 nothing is removed from the engine or the fixtures for them.
@@ -2505,7 +2509,10 @@ unless noted. Loading is a skeleton of the component's own shape.
       skeleton).
     - Fields: `time_of_day[days].window.data_days`, `pooled.bins[]` (median,
       p10, p90), `pooled.meals`, `target_range`.
-    - Desktop: full pane width.
+    - Desktop: from a 1120 px viewport the right column's first part, level
+      with the window switch, above the BasalCard (560 px at 1120, 712 px from
+      1272); from 768 to 1119 px beside the metrics (§2.5, 2026-12-10 #694).
+    - Phone: under the metrics, the summary's last part.
 13. **TimeInRangeBar**: five AGP bands, each labelled; 70–180 labelled
     "In range".
     - States: each window.
@@ -2550,9 +2557,11 @@ unless noted. Loading is a skeleton of the component's own shape.
       (its skeleton).
     - Fields: `analyze.basal[].slot, current, estimate.value, lo, hi,
       asserts_move, direction`, read from `/api/analyze?window=N`.
-    - Desktop: the Overview's full width, the first row of its cards, at the
-      height every row of the cards shares.
-    - Phone: under the summary, in proportion with Meal size.
+    - Desktop: from a 1120 px viewport the right column, under the
+      GlucoseProfile, at its own content's height; from 768 to 1119 px across
+      the body, under the LowEventsCard and above Meal size (§2.5, 2026-12-10
+      #694).
+    - Phone: under the LowEventsCard, in proportion with Meal size.
 
 27. **MealSizeCard** (§2.5, 2026-10-19): how far glucose climbs after meals of
     each size, over the selected window as the estimates are (§2.5, 2026-10-19
@@ -2573,8 +2582,10 @@ unless noted. Loading is a skeleton of the component's own shape.
       carbs_to, count`, `climb.median, p25, p75`, `at_3h.median, p25, p75,
       count`,
       read from `/api/explore/meal-size?days=N`.
-    - Desktop: the Overview's full width, the row after the BasalCard, at its
-      height (every row of the cards one height).
+    - Desktop: across the body at its own content's height, from a 1120 px
+      viewport 24 px under the taller of the two columns, from 768 to 1119 px
+      under the BasalCard (§2.5, 2026-12-10 #694).
+    - Phone: under the BasalCard, in proportion with it.
 29. **InsulinSummaryCard** (§2.5, 2026-10-25, locked 2026-10-26): the
     selected window's insulin as daily averages, titled "Insulin summary".
     Three blocks, each a headline row with its value at the §4.1 title size
@@ -2588,14 +2599,10 @@ unless noted. Loading is a skeleton of the component's own shape.
       `basal.units, share`, `bolus.units, share`, `boluses.count`,
       `boluses.manual.count, share`, `boluses.control_iq.count, share`,
       `carbs.grams`, read from `/api/explore/insulin?days=N`.
-    - Desktop: below Meal size, in the insulin row after the LowEventsCard
-      and before the BolusReviewCard: from a 1120 px viewport a third of the
-      row, three across, all three at one height, the row as tall as its
-      tallest card's content; from 768 to 1119 px half the row beside the
-      BolusReviewCard, at its height, under the LowEventsCard across the row.
-      The row is its own and stretches no row above it (§2.5, 2026-10-26
-      #634; amended by the operator's vote a, §2.5 2026-12-10).
-    - Phone: below the LowEventsCard, before the BolusReviewCard.
+    - Desktop: below Meal size, the first half of a row beside the
+      BolusReviewCard, from a 768 px viewport, at one height with it, the row
+      as tall as its taller card's content (§2.5, 2026-12-10 #694).
+    - Phone: below Meal size, before the BolusReviewCard.
 30. **BolusReviewCard** (§2.5, 2026-10-25, locked 2026-10-26): the selected
     window's bolus units as daily averages, titled "Bolus review (daily
     average)" on one line, the title the operator's request named (Tandem
@@ -2610,10 +2617,8 @@ unless noted. Loading is a skeleton of the component's own shape.
       override, control_iq` and `by_method.standard, extended, quick,
       control_iq`, each `units, share`, read from
       `/api/explore/insulin?days=N`.
-    - Desktop: the insulin row's last card, after the InsulinSummaryCard,
-      at its height, in the row the InsulinSummaryCard sets out: a third of
-      the row from a 1120 px viewport, half of it from 768 to 1119 px (§2.5,
-      2026-10-26 #634; amended by the operator's vote a, §2.5 2026-12-10).
+    - Desktop: below Meal size, the second half of the row the
+      InsulinSummaryCard sets out, at its height (§2.5, 2026-12-10 #694).
     - Phone: below the InsulinSummaryCard, the Overview's last card.
 31. **LowEventsCard** (§2.5, 2026-12-10, locked 2026-12-10): the
     selected window's Lows and what was eaten for them, as counts, titled
@@ -2634,12 +2639,11 @@ unless noted. Loading is a skeleton of the component's own shape.
       `answers.confirmed_rescue + carb_logged_lows`, answers and covered
       Lows, not matched Lows (§2.5);
       the change is `lows − previous.lows` as printed.
-    - Desktop: the first card of the insulin row, before the
-      InsulinSummaryCard and the BolusReviewCard: three across from a
-      1120 px viewport (357 px from 1272 px up), at the row's one height;
-      from 768 to 1119 px across the row, above the two insulin cards, at its
-      own content's height.
-    - Phone: directly above the InsulinSummaryCard.
+    - Desktop: from a 1120 px viewport the left column's last part, under
+      the metrics, 360 px wide, at its own content's height; from 768 to
+      1119 px across the body under the summary, above the BasalCard (§2.5,
+      2026-12-10 #694).
+    - Phone: the first card after the summary, above the BasalCard.
 
 **Changes**
 

@@ -358,9 +358,15 @@ export function createLive({ client, glossary, memory = null,
     const parts = ['findings', 'guidance', 'analyze-pooled', ...(held ? [] : ['trials']), 'focus'];
     const partsBegun = () => parts.map((key) => begun.get(key)).join();
     for (;;) {
-      const reading = [findings(), guidance(), pooled(), held ?? trials(), focus()];
-      const since = partsBegun();
-      const [found, guided, analysis, roster, focused] = await Promise.all(reading);
+      // A part begun again before the others land is awaited again, so the case files are read once.
+      let since;
+      let drawn;
+      do {
+        const reading = [findings(), guidance(), pooled(), held ?? trials(), focus()];
+        since = partsBegun();
+        drawn = await Promise.all(reading);
+      } while (partsBegun() !== since && begun.get('queue') === self);
+      const [found, guided, analysis, roster, focused] = drawn;
       if (begun.get('queue') !== self) return null;
       // Only the Patterns the Queue ranks open into a card; a snoozed one is a row. A habit's row, snoozed
       // or not, prints the count its case file serves.

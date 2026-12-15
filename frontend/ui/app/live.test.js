@@ -2815,3 +2815,17 @@ test('a Queue read a write\'s read superseded, then a Day write, reads the roste
   await Promise.all([retrying, snoozing]);
   assert.equal(live.answers.queue.wearer.trials.input_revision, 8, 'the roster the Day write forgot is read again');
 });
+
+test('a Queue read whose roster is read again while in flight reads its case files once (#702)', async () => {
+  const fake = fakeClient();
+  const release = slowFirst(fake.client, 'fetchVerifyTrials');
+  const live = createLive({ client: fake.client, glossary: [] });
+  const reading = live.readTab('queue');
+  await landed();
+  const retrying = live.retryTab('changes');
+  await landed();
+  release();
+  await Promise.all([reading, retrying]);
+  await landed();
+  assert.equal(fake.calls.filter((c) => c.name === 'case-preparation').length, 1, 'one preparation for one Queue read');
+});

@@ -208,8 +208,8 @@ composed from as of when it lands: a part read again before it lands has it
 composed again. The roster a Queue write's own read is composed with is the one
 the Queue holds (ADR 610), and is exempt. A composed read SHALL be marked as
 drawn from an earlier answer while any part it drew is one, whatever a later
-read of that part serves, and a superseded one SHALL read no case file and no
-active change. Once no Prompt
+read of that part serves, and one superseded before it reads its case files or
+its active change SHALL read none. Once no Prompt
 answer is in flight, the app SHALL read again every month it holds and every
 month still being read.
 

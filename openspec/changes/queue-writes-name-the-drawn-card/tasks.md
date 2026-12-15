@@ -105,6 +105,8 @@
   - a superseded read whose newer read failed begins a read of its forgotten key, and its tab settles only with it; the newest-only guard on forgetting a failed read is gone, since a superseded failure never reaches it;
   - the Queue's re-run is the plain read, so a read superseded by a Queue write's never composes with that write's held roster
 
+- [x] 3.9 Review round 4, red first in `live.test.js`: a Queue read whose part is read again while still in flight awaits its parts again before its case files, so it reads them once; the spec says a composed read superseded before it reads its case files or active change reads none
+
 ## 4. Close
 
 - [ ] 4.1 After piece 3 merges: archive the change and roll its deltas into `openspec/specs/` in the one documentation-only pull request

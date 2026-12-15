@@ -603,7 +603,9 @@ The warm pass covers exactly what the app's five tabs read (#522), lightest
 screen first (#566): the Overview's glucose profiles, its meal-size read and its
 outcomes at each window it switches between; the analysis, pooled and live; the
 findings and guidance snapshot; the Finding case-file preparation; the Trial
-roster; the analysis at the Overview's other two windows; the day navigator; and
+roster, and right after it the detail of the change the roster's admission names
+active, read as the Changes tab reads it on opening (#707); the analysis at the
+Overview's other two windows; the day navigator; and
 the model-view and timeline of the latest day with readings and the day before
 it. A fixed result a read answered from its predecessor is computed before the
 pass's next shape. Nothing the app does not read is warmed. Any
@@ -645,6 +647,17 @@ for the landing sync and computes it then (#579).
   this case: seeding is itself a committed write, so that attempt invalidates once.
   Over-invalidation costs one recompute and is accepted; under-invalidation serves
   numbers that no longer match the data
+
+#### Scenario: The active change's detail is warm after every write
+
+- **GIVEN** a store whose Trial roster names an active Trial or Focus, and a warm
+  pass that has run
+- **WHEN** the Changes tab reads that change's detail
+- **THEN** it is answered from the cache with no compute
+- **AND WHEN** a recorded-data write or a follow-up write lands
+- **THEN** the detail is dropped with every result that reads follow-up state, the
+  warm pass computes it again right after the Trial roster, and the tab's next read
+  of it is answered from the cache
 
 ### Requirement: Every write endpoint MUST invalidate the cache
 

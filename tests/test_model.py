@@ -233,6 +233,84 @@ class CarbEntryExclusionTest(unittest.TestCase):
                              <= datetime(2022, 6, 1, 5, 0, 0) for s in unknown))
 
 
+class ExclusionSpanTest(unittest.TestCase):
+    """#707: exclusion spans are looked up by bisection, and still bar exactly the
+    minutes inside any one of them, closed at both ends, however they overlap and
+    in whatever order they arrive."""
+
+    def setUp(self):
+        self.basal, self.cgm = night(1)  # flat, in-range overnight
+        self.base = [s.t for s in clean_samples(self.basal, self.cgm, [], [])]
+
+    @staticmethod
+    def _at(hh, mm):
+        return datetime(2022, 6, 1, hh, mm, 0)
+
+    def _without(self, *spans):
+        return [t for t in self.base if not any(lo <= t <= hi for lo, hi in spans)]
+
+    def _clean(self, pump=(), carbs=()):
+        return [s.t for s in clean_samples(self.basal, self.cgm, [], list(pump),
+                                           carb_entries=list(carbs))]
+
+    def test_an_event_bars_its_margins_closed_at_both_ends(self):
+        got = self._clean([PumpEvent(self._at(3, 0), "Exercise", 0)])
+        self.assertEqual(got, self._without((self._at(2, 0), self._at(4, 0))))
+        self.assertIn(self._at(1, 59), got)
+        self.assertIn(self._at(4, 1), got)
+
+    def test_a_long_event_still_bars_past_a_later_shorter_one_inside_it(self):
+        long, inside = (PumpEvent(self._at(1, 0), "Exercise", 180),
+                        PumpEvent(self._at(1, 30), "User Suspended", 0))
+        expected = self._without((self._at(0, 0), self._at(5, 0)))
+        self.assertEqual(self._clean([long, inside]), expected)
+        self.assertNotIn(self._at(3, 0), expected)
+        # Unsorted, as a caller may pass them.
+        self.assertEqual(self._clean([inside, long]), expected)
+
+    def test_no_excluded_event_and_no_entry_bars_nothing(self):
+        self.assertEqual(self._clean([PumpEvent(self._at(3, 0), "Cartridge Filled", 0)]),
+                         self.base)
+
+    def test_overlapping_null_gram_entries_bar_their_union_closed(self):
+        first = CarbEntry(self._at(1, 0), None, "unknown", "manual")
+        second = CarbEntry(self._at(1, 30), None, "unknown", "manual")
+        expected = self._without((self._at(0, 45), self._at(3, 30)))
+        self.assertEqual(self._clean(carbs=[second, first]), expected)
+        self.assertNotIn(self._at(0, 45), expected)
+        self.assertNotIn(self._at(3, 30), expected)
+        self.assertIn(self._at(0, 44), expected)
+        self.assertIn(self._at(3, 31), expected)
+
+    def test_a_logged_entry_bars_its_back_buffer_from_its_first_minute(self):
+        got = self._clean(carbs=[CarbEntry(self._at(3, 0), 20.0, "exact", "manual")])
+        self.assertNotIn(self._at(2, 45), got)
+        self.assertIn(self._at(2, 44), got)
+
+
+class WindowedSamplesTest(unittest.TestCase):
+    """#707: the filter walks only a window's minutes when it is given one, and
+    they are exactly the whole walk's minutes inside it, ``[start, end)``."""
+
+    def test_a_window_keeps_the_whole_walks_minutes_inside_it(self):
+        basal, cgm = combine(night(1), night(2))
+        pump = [PumpEvent(datetime(2022, 6, 1, 3, 0, 0), "Exercise", 20)]
+        window = CleanWindow(basal, cgm, [], pump)
+        whole = window.samples()
+        for start, end in (
+                (datetime(2022, 6, 1, 2, 0, 0), datetime(2022, 6, 1, 4, 0, 0)),
+                # Between whole minutes: the first walked is the next whole one.
+                (datetime(2022, 6, 1, 4, 10, 30), datetime(2022, 6, 2, 1, 0, 0, 1)),
+                (datetime(2022, 5, 30), datetime(2022, 6, 5)),
+                (datetime(2022, 6, 1, 3, 0, 0), datetime(2022, 6, 1, 3, 0, 0)),
+                (datetime(2022, 6, 3), datetime(2022, 6, 4))):
+            got = window.samples(start, end)
+            self.assertEqual(got, [s for s in whole if start <= s.t < end], (start, end))
+        self.assertEqual([s.t for s in window.samples(datetime(2022, 6, 1, 4, 30, 30),
+                                                      datetime(2022, 6, 1, 4, 33))],
+                         [datetime(2022, 6, 1, 4, 31), datetime(2022, 6, 1, 4, 32)])
+
+
 class ProfileRecoveryTest(unittest.TestCase):
     def test_programmed_rate_recovered_from_profile_delivery(self):
         basal = [BasalEvent(t=datetime(2022, 6, 1, 3, 0, 0),

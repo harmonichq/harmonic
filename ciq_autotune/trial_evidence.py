@@ -535,7 +535,7 @@ def comparison_coverage(readings, intervals, start, end):
 
 def _comparison_readiness(parameter, slot, block, start, end, cgm, bolus, basal, carbs,
                           snapshots, pump_events, isf, captured_members, coverage):
-    from .model import ModelConfig, clean_samples
+    from .model import CleanWindow, ModelConfig
     from .analyzers.ic import _in_block as in_block
     from .analyzers.ic_regression import analyze_ic_blocks_fuzzy
     from .outcomes import CONSENSUS_MIN_COVERAGE
@@ -559,8 +559,11 @@ def _comparison_readiness(parameter, slot, block, start, end, cgm, bolus, basal,
         relevant_snaps = [s for s in snapshots if s.captured_at <= start]
         schedule = active_schedule(relevant_snaps, "basal_rate") if relevant_snaps else []
         programmed = schedule_by_slot(schedule, cfg.slot_minutes) if schedule else {}
-        for sample in clean_samples(basal, cgm, bolus, list(pump_events), cfg, carb_entries=carbs):
-            if (start <= sample.t < end and sample.slot in slots and sample.programmed_rate is not None
+        # Only the comparison's own minutes are walked; each still reads the whole
+        # inputs, so its verdict is the one a walk of every minute gives (#707).
+        window = CleanWindow(basal, cgm, bolus, list(pump_events), cfg, carb_entries=carbs)
+        for sample in window.samples(start, end):
+            if (sample.slot in slots and sample.programmed_rate is not None
                     and (span is None or _in_block(sample.t, span))
                     and (not programmed or sample.programmed_rate == programmed.get(sample.slot))):
                 slots[sample.slot].add(sample.t.date().isoformat())

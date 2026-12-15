@@ -28,6 +28,7 @@ Safety caps and the backtest live in Phase 3 (report.py), not here.
 from __future__ import annotations
 
 import bisect
+import itertools
 import statistics
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -304,21 +305,37 @@ class CgmSeries:
         return sxy / sxx
 
 
+class _ClosedSpans:
+    """Closed spans ``[lo, hi]``, which may overlap, looked up by bisection (#707).
+
+    ``t`` is inside one exactly when some span starting at or before it reaches
+    it: the furthest reach among the spans sorted by start up to ``t``."""
+
+    def __init__(self, spans):
+        spans = sorted(spans)
+        self._starts = [lo for lo, _ in spans]
+        self._reach = list(itertools.accumulate((hi for _, hi in spans), max))
+
+    def contains(self, t: datetime) -> bool:
+        i = bisect.bisect_right(self._starts, t)
+        return i > 0 and self._reach[i - 1] >= t
+
+
 class _ExcludedWindows:
     """Time spans (event +/- margin) where minutes can never be clean."""
 
     def __init__(self, pump_events: List[PumpEvent], excluded: frozenset, margin: timedelta):
-        self.spans = []
+        spans = []
         for e in pump_events:
             if e.event_type not in excluded:
                 continue
             start = e.t
             dur = timedelta(minutes=e.duration_mins or 0.0)
-            self.spans.append((start - margin, start + dur + margin))
-        self.spans.sort()
+            spans.append((start - margin, start + dur + margin))
+        self._spans = _ClosedSpans(spans)
 
     def contains(self, t: datetime) -> bool:
-        return any(lo <= t <= hi for lo, hi in self.spans)
+        return self._spans.contains(t)
 
 
 class _CarbExclusionWindows:
@@ -348,18 +365,18 @@ class _CarbExclusionWindows:
         )
         self._guard = guard_min
         # −back clock-skew buffer, for every entry (COB reads 0 before a dose lands).
-        self._back_spans = sorted((c.t - back, c.t) for c in entries)
+        self._back_spans = _ClosedSpans((c.t - back, c.t) for c in entries)
         # NULL-gram entries: never decayed, keep the flat forward window.
-        self._flat_spans = sorted(
+        self._flat_spans = _ClosedSpans(
             (c.t - back, c.t + fwd) for c in entries if c.grams is None
         )
 
     def contains(self, t: datetime) -> bool:
-        if any(lo <= t <= hi for lo, hi in self._back_spans):
+        if self._back_spans.contains(t):
             return True
         if not self._cob.cleared_since(t, self._guard):
             return True
-        return any(lo <= t <= hi for lo, hi in self._flat_spans)
+        return self._flat_spans.contains(t)
 
 
 # --- programmed profile recovery -------------------------------------------
@@ -486,14 +503,23 @@ class CleanWindow:
             return "other"
         return None
 
-    def samples(self) -> List[CleanSample]:
-        """Every clean minute of the span and the basal delivered during it."""
+    def samples(self, start: Optional[datetime] = None,
+                end: Optional[datetime] = None) -> List[CleanSample]:
+        """Every clean minute of the span and the basal delivered during it.
+
+        Given ``start`` and ``end``, only the span's minutes in ``[start, end)``
+        are walked (#707). Each minute's verdict reads the whole inputs, never
+        another minute's, so they are exactly the whole walk's minutes there."""
         if self._span is None:
             return []
         span_start, span_end = self._span
-        samples: List[CleanSample] = []
-        t = span_start
         minute = timedelta(minutes=1)
+        t = span_start
+        if start is not None and start > span_start:
+            t += -((span_start - start) // minute) * minute
+        if end is not None:
+            span_end = min(span_end, end - timedelta(microseconds=1))
+        samples: List[CleanSample] = []
         while t <= span_end:
             if self._failure(t) is None:
                 samples.append(CleanSample(

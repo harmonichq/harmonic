@@ -1820,6 +1820,103 @@ class CacheInvalidationTest(unittest.TestCase):
 
 
 @unittest.skipUnless(_HAS_FASTAPI, "api extra not installed")
+class ChangesDetailWarmTest(unittest.TestCase):
+    """#707: the warm pass computes the active change's detail right after the
+    Trial roster, so the Changes tab's first read after any write is warm."""
+
+    def _warmed_app(self, case_name):
+        """The case's app, its worker running the real roster; ``passed`` is set
+        each time the worker finishes a whole pass."""
+        from ciq_autotune.api import create_app
+        from scripts.qa_e2e_cases import QA_CASES, materialize_case
+        database = tempfile.NamedTemporaryFile(suffix=".sqlite")
+        self.addCleanup(database.close)
+        with Store.open(database.name) as store:
+            materialize_case(store, next(case for case in QA_CASES if case.name == case_name))
+        app = create_app(db_path=database.name, token="", enable_fetch_loop=False)
+        roster, passed = app.state.recompute_roster, threading.Event()
+
+        def marked():
+            *shapes, (label, warm) = roster()
+
+            def last():
+                try:
+                    return warm()
+                finally:
+                    passed.set()
+            return (*shapes, (label, last))
+
+        async def no_delay():
+            return None
+
+        app.state.recompute_roster = marked
+        app.state.recompute_pace = no_delay
+        return app, passed
+
+    def _detail(self, client):
+        """The active change's detail, read as the Changes tab reads it."""
+        admission = client.get("/api/verify/trials").json()["admission"]
+        params = {"selected": str(admission["active_id"]), "assessment": "retained"}
+        if admission["active_kind"] == "focus":
+            params["kind"] = "focus"
+        response = client.get("/api/verify/trials", params=params)
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()
+
+    def test_the_detail_is_warmed_right_after_the_trial_roster(self):
+        from ciq_autotune.api import create_app
+        labels = [label for label, _ in create_app(
+            db_path=":memory:", token="", enable_fetch_loop=False).state.recompute_roster()]
+        self.assertEqual(labels[labels.index("verify-trials") + 1], "verify-trials-active")
+
+    def test_after_every_write_the_active_changes_detail_answers_warm(self):
+        import ciq_autotune.watched_change as watched_mod
+        for case_name in ("c3-trial", "c3-focus"):
+            with self.subTest(case=case_name):
+                app, passed = self._warmed_app(case_name)
+                builds = []
+                real = watched_mod.review_trials
+
+                def counting(*args, **kwargs):
+                    builds.append(kwargs.get("selected"))
+                    return real(*args, **kwargs)
+
+                with patch.object(watched_mod, "review_trials", counting), \
+                     TestClient(app) as client:
+                    app.state.signal_recompute()
+                    self.assertTrue(passed.wait(30), "the warm pass did not finish")
+                    warmed = len(builds)
+                    first = self._detail(client)
+                    self.assertEqual(len(builds), warmed, "the detail was not warm")
+                    self.assertIsNotNone(first["selected"])
+
+                    # A recorded-data write drops it, and the pass warms it again.
+                    passed.clear()
+                    logged = client.post("/api/carbs", json={
+                        "t": "2024-05-20 12:05:00", "grams": 8, "certainty": "exact"})
+                    self.assertEqual(logged.status_code, 200, logged.text)
+                    self.assertTrue(passed.wait(30), "the write did not re-warm")
+                    warmed = len(builds)
+                    self._detail(client)
+                    self.assertEqual(len(builds), warmed, "the detail was not re-warmed")
+
+                    # A follow-up write keeps only what reads recorded data alone; the
+                    # detail reads follow-up state, so it is dropped and warmed again.
+                    passed.clear()
+                    guidance = client.get("/api/guidance").json()
+                    subject = next(row["subject"] for row in guidance["candidates"]
+                                   if not row.get("absent"))
+                    snoozed = client.put(f"/api/guidance/preferences/{subject}", json={
+                        "generation": guidance["analysis_generation"],
+                        "state_token": _token(guidance, subject)})
+                    self.assertEqual(snoozed.status_code, 200, snoozed.text)
+                    self.assertTrue(passed.wait(30), "the follow-up write did not re-warm")
+                    warmed = len(builds)
+                    self._detail(client)
+                    self.assertEqual(len(builds), warmed, "the detail was not re-warmed")
+
+
+@unittest.skipUnless(_HAS_FASTAPI, "api extra not installed")
 class CachePreWarmTest(unittest.TestCase):
     """#424: after the hourly fetch writes, the app clears the cache and then
     pre-warms the fixed shapes the initial Diagnose load asks for, so the first

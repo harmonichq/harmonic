@@ -15,4 +15,4 @@
 ## 3. Verify
 
 - [x] 3.1 Before-and-after timings on the synthetic stores and on a read-only snapshot of the operator's store, timings only (design.md)
-- [ ] 3.2 The full pull-request gate once, on the final commit
+- [x] 3.2 The full pull-request gate once, on the final commit

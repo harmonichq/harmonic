@@ -108,6 +108,16 @@ Status: **exploring** (#481).
   across from 1120 px and across the row from 768 to 1119 px, to be put on
   the locked Overview by #692's piece 4. The operator, after replaying the
   renders: "lock it and build it" (2026-12-10).
+- **Overview restructure locked 2026-12-12** (#694, §2.5): Storybook
+  `Screens/Overview Restructure` at commit `a9de56bb`, layout A as drawn: two
+  columns to the fold from a 1120 px viewport (the window switch, the metrics
+  and Low events; the glucose profile and the basal estimate), then Meal size
+  across and the Insulin summary and Bolus review as halves; from 768 to
+  1119 px the Low events card and then the basal estimate across the body;
+  each card at its own content's height; to be built on the locked Overview by
+  #694's build piece. The operator, answering "Say 'locked' to lock layout A
+  as drawn, or tell me what to change": "go for it" (2026-12-12). The Insulin
+  summary's and the Bolus review's form stays open on #694, pending his answer.
 
 This document is the durable record of the redesign. Sections 1–3 are what the
 build will be checked against once they are approved. The appendix keeps the
@@ -2015,6 +2025,224 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
     (`SettingCard` Default, Carb Ratio); the printed suggestion equal to the
     value the Done's Plan records at the card's block start, on a store where
     the two analyses differ (the live contract test, `basal-lower-after-edit`).
+- **2026-12-10 — the Overview restructured to read at a glance on a laptop
+  (#694).** *Locked 2026-12-12 as drawn: "go for it", answering "Say 'locked'
+  to lock layout A as drawn, or tell me what to change". Both votes are
+  settled by that lock as their drawn defaults (below).* The operator
+  asked (#694) to rework the Overview's structure "so a wearer sees how they
+  are doing without scrolling on a laptop": today only the summary fits the
+  first screen, and the basal estimate, Meal size and the insulin row sit below
+  it. The structure step drew three structures from the shipped cards; the
+  operator chose A, two columns to the fold: "I don't care. Maybe A."
+  (2026-12-10). It is drawn in the component library as a mock,
+  `Screens/Overview Restructure` (`OverviewRestructure.stories.tsx`), the
+  shipped cards unchanged and framed as the app frames the Overview; a build
+  piece of #694 puts it on the screen after "locked", and §1.1, §1.3 and §4.2
+  follow then. Once locked, this entry supersedes the 2026-12-10 Low events
+  entry's (#692) rule 6 (the card on today's layout, in the insulin row) and
+  its Placement paragraph (three across from 1120 px, "Nothing above the row
+  moves", the 357 px desktop story width).
+  - **#694's other complaint stays open.** #694 also finds that the Insulin
+    summary and the Bolus review, with its Delivery method block, "do not read
+    as useful at a glance in their current form". This lock moves both cards
+    below the fold unchanged and does not answer that. It stays open on #694 as
+    a later piece, pending the operator's answer, and building this lock does
+    not close #694.
+  - **The rules** (ADR 694,
+    `openspec/changes/overview-restructure-lock/design.md`):
+    1. Only places move. Every card, the metrics, the glucose profile and the
+       window switch draw as today: no new number, word, advice, control or
+       state, and no card's form changes. One width follows from the place:
+       the window switch sits in the metrics column, so below about an 820 px
+       viewport, where that column is under 320 px, it narrows with it, to
+       280 px at 768 (today it keeps 320 px there). Kept as drawn: holding it
+       at 320 px would push it 40 px into the gap beside the column, out of
+       line with the metrics under it.
+    2. A chart keeps its height and takes its container's width (§2.2
+       Charts). The basal estimate draws at 712 px from a 1272 px viewport
+       (1120 px today) and at 560 px at 1120.
+    3. The widths the summary already uses hold: the body's 1120 px maximum,
+       the metrics column's 280 to 360 px (#650), and the 968 px body (a
+       1120 px viewport) where the Overview changes shape (ADR 692). As ADR 692
+       notes, with a classic, always-on scrollbar (about 15 px) the switch at
+       a 1120 px viewport lands about 15 px later; the stories, which draw no
+       gutter, pin it at 1120.
+  - **Desktop, from a 1120 px viewport.** Two columns to the fold. Left, the
+    metrics column, 360 px: the window switch and its date line, the metrics,
+    then the Low events card. Right, the rest of the body (560 px at 1120,
+    712 px from 1272): the glucose profile, level with the window switch, then
+    the basal estimate. Each column stacks its own parts, each card 24 px
+    under what precedes it, so neither waits on the other's rows. Beneath
+    both, 24 px below the taller column: Meal size across the body, then the
+    Insulin summary and the Bolus review as halves, one height with each
+    other, the row as tall as its taller card's content. At a 1280 × 720
+    viewport both columns end inside the first screen, the left at 668 px and
+    the right at 679 of 720, no card cut; at a 1440 × 900 viewport the same,
+    and the top 197 px of Meal size shows beneath them (`A1280`, `A1440`,
+    `A1120` at a 1120 × 720 viewport).
+  - **From 768 to 1119 px.** The basal estimate leaves the right column and
+    spans the body beneath the columns, above Meal size; the glucose profile
+    stands beside the metrics; the Low events card spans the body under the
+    summary, above the basal estimate (vote 2, locked 2026-12-12). At a
+    1024 × 768 viewport the first screen holds the summary and the Low events
+    card whole (`A1024`, `A768`).
+  - **Phone.** One column: the summary (the window switch, the metrics, the
+    glucose profile), then Low events, the basal estimate, Meal size, the
+    Insulin summary, the Bolus review, each 24 px under the last (`APhone`).
+  - **States**, each a story with a play: 14, 30 and 90 d at a 1280 × 720
+    viewport (90 d with no changes, the left column 77 px shorter); choosing
+    30 d moving the metrics, the profile, the basal estimate, Meal size, Low
+    events and the insulin cards together (`A1280Choose30`, `APhoneChoose30`);
+    No data, every card "No data" (`A1280NoData`, `APhoneNoData`); a window
+    not yet read, the profile's and every card's skeleton (`A1280Reading`,
+    `APhoneReading`); Unavailable, today's screen frame; Stale, the last
+    answers under Unavailable and Retry (`A1280Stale`, `APhoneStale`).
+    Loading keeps today's screen skeleton, three full-width blocks, not
+    reshaped into the two columns: a default this session did not choose
+    against an alternative, open to the operator (`A1280Loading`,
+    `APhoneLoading`).
+  - **Measured**, with the app's font loaded, on the synthetic stores: the
+    narrowest width each part holds with nothing wrapped, overlapped or
+    dropped, against its width at each band (the slack table in ADR 694). The
+    tightest are the Low events card's "Pre-empted lows", which wraps under
+    279 px at the wearer's 90 d (its three-digit Lows) and 265 px on the card's
+    own stores, against 360 px from 1120; and the metrics' band labels, under
+    285 px. Nothing wraps, and no legend takes a second line, from an 864 px
+    viewport up. Below it are two wraps today's Overview already has at the
+    same widths, both today's behaviour, which the restructure neither causes
+    nor cures: from 768 to 784 px the time-in-ranges bar's band labels (54–69,
+    70–180, 181–250) wrap, the metrics column being the same 280 to 284 px as
+    today's; and from 768 to 863 px the glucose profile's legend takes two
+    lines, the profile being under the 304 px it needs, as today's is.
+  - **What it cannot fit.** Stale at a 1280 × 720 viewport: the header's
+    Unavailable and Retry take 44 px, so the basal estimate's foot (its
+    legend) ends 11 px past the first screen; the left column ends at 720.
+    Stale is not only a failed read: the app also draws it while a screen is
+    drawn from answers older than the last sync, until the catch-up read
+    lands (#566). The page scrolls as it does today. No story asserts that
+    frame's fold in Stale.
+  - **The votes, locked 2026-12-12.** The operator locked layout A "as
+    drawn", whose drawn defaults were own height and across, so both are his
+    lock: vote 1 own height, vote 2 across. History: on 2026-12-10 both were
+    drawn both ways as votes pending, the drawn default of each the
+    coordinating session's call; on 2026-12-12 the stories of the options not
+    chosen (`Vote1Even`, `Vote2Left`, `Vote2Left768`) were deleted with the
+    lock, and the drawn defaults' own stories (`Vote1Own`, `Vote2Across`)
+    became `A1280Window90` and `A1024`, which draw the same. As voted:
+    1. **The columns' feet** (a 1280 × 720 viewport at 90 d). *Own* (locked): each card ends at its own content;
+       where the left column is shorter (77 px at 90 d, 11 px at 14 d) its foot
+       is ragged against the basal estimate's. *Even:* the shorter column's
+       last card stretches to the taller one's foot; the Low events card
+       carries up to 77 px of empty surface under Pre-empted lows, and in No
+       data the basal estimate's "No data" card stands 309 px tall.
+    2. **Low events from 768 to 1119 px** (a 1024 × 768 viewport and 768).
+       *Across* (locked): the card spans the body under the summary, above the basal
+       estimate, as today's 768–1119 px row draws it; no blank column, 337 px
+       to spare at 768, the same first screen at 1024 × 768; it changes width
+       and place at 1120 px; and across 872 px at 1024 the Lows value sits
+       about 760 px from its label, as in today's spanning row. *Left*
+       (structure A as first drawn): the card stays under the metrics, and the
+       right column is blank under the glucose profile, 298 px at 1024 and 288
+       at 768; at 768 the card is 280 px, 1 px wider than the wearer's 90 d
+       needs, so a larger Low count or change would wrap "Pre-empted lows".
+       Considered and not drawn: the card in the right column under the
+       profile from 768 to 1119 px, rejected for 9 px of slack at 768 (a 288 px
+       column) and for changing sides at 1120 px.
+  - **Must survive** (each shown in a render or a story's play), restating
+    the 2026-12-10 #692 piece 4 list. Items marked *amended* change with this
+    lock, their old wording kept as history; the rest stand as written:
+    - the 14 / 30 / 90 d switch moves the basal estimate, Meal size, the Low
+      events card and the insulin cards together (`Screens/Overview` choose
+      30; `Screens/Overview Restructure` `A1280Choose30`, `APhoneChoose30`);
+    - *amended:* "the basal estimate's and Meal size's rows one height, none
+      half empty, on desktop" reads "on desktop from a 1120 px viewport the
+      basal estimate under the glucose profile in the right column, and Meal
+      size across the body beneath both columns, each at its own content's
+      height; from 768 to 1119 px the basal estimate across the body above
+      Meal size" (`A1280`, `A1024`);
+    - *amended:* "the insulin row's three cards one height with each other
+      from a 1120 px viewport, the row as tall as its tallest card's content;
+      from 768 to 1119 px the Low events card across the row above, at its own
+      content's height, and the two insulin cards one height with each other"
+      reads "the Insulin summary and the Bolus review as halves beneath Meal
+      size from a 768 px viewport, one height with each other, the row as tall
+      as its taller card's content" (`A1280Below`, `A1024`, `A768`);
+    - *amended:* "the Low events card first in the insulin row" reads "the
+      Low events card under the metrics in the left column from a 1120 px
+      viewport, across the body under the summary from 768 to 1119 px, and on
+      the phone the first card after the summary" (`A1280`, `A1024`, `A768`,
+      `APhone`);
+    - *amended:* "the phone's one column in proportion, Meal size then Low
+      events then Insulin summary then Bolus review" reads "the phone's one
+      column, the summary, then Low events, the basal estimate, Meal size, the
+      Insulin summary and the Bolus review, Meal size in proportion with the
+      basal estimate" (`APhone`);
+    - the basal estimate's and Meal size's states, and the Low events card's
+      and the insulin cards' No data and skeleton (`BasalCard`,
+      `MealSizeCard`, `LowEventsCard`, `InsulinSummaryCard`,
+      `BolusReviewCard`; `A1280NoData`, `A1280Reading`);
+    - no change drawn against a null or partly recorded previous window,
+      Pre-empted lows apart from the Lows, Carbs eaten one count, and "–",
+      never 0, for the Carb log's four counts in a window it never watched
+      (`LowEventsCard` stories; the live contract test);
+    - the Overview's Stale drawing its last answers, the Low events card's
+      among them, under Unavailable and Retry (`A1280Stale`, `APhoneStale`);
+    - *amended:* "the Overview as one scrolling page, the summary its first
+      screenful" reads "the Overview as one scrolling page: on desktop from a
+      1120 px viewport, at a 1280 × 720 viewport, its first screen holds both
+      columns whole, the window switch, the metrics, the Low events card, the
+      glucose profile and the basal estimate, with no card cut, except while
+      the Overview is Stale, when the header's Unavailable and Retry push the
+      basal estimate's legend 11 px below it; on the phone the summary its
+      first screenful" (`A1280`, `A1280Stale`, `APhone`, `A1280Below`);
+    - the basal and carb ratio Setting cards with Done, Undo, Not on pump and
+      Snooze, and the Snoozed list's Restore (`Screens/Queue`);
+    - a correction-factor Trial on Changes, with its before → after and its
+      result pill (`Screens/Changes`).
+  - **The build piece** (#694's next piece, `revise` on the shipped
+    Overview), checked against this entry and nothing else:
+    1. Put layout A as locked on `OverviewScreen`: from a 1120 px viewport
+       (a 968 px body) the left column (the window switch and its date line,
+       the metrics, the Low events card) and the right (the glucose profile,
+       level with the switch, then the basal estimate), each stacking on its
+       own, every card 24 px under what precedes it and at its own content's
+       height; 24 px under the taller column, Meal size across the body at its
+       own height, then the Insulin summary and the Bolus review as halves,
+       24 px apart, one height, as tall as the taller one's content. From 768
+       to 1119 px: the switch and the metrics beside the profile, then the Low
+       events card, the basal estimate and Meal size each across the body,
+       then the halves. Phone: the summary, Low events, the basal estimate,
+       Meal size, the Insulin summary, the Bolus review. The metrics column
+       keeps `clamp(280px, 100% − 48px − 300px, 360px)` and its 48 px gap.
+       The mock's composition (`OverviewRestructure.stories.tsx`) and its
+       grid (`OverviewRestructure.css`) are the reference; move the CSS into
+       `OverviewScreen.css` and delete both mock files.
+    2. Keep every card, word, number, state and control exactly as today; the
+       Loading frame stays today's three full-width blocks; Stale and
+       Unavailable stay today's header.
+    3. Carry the mock's plays onto `Screens/Overview`, replacing the plays
+       the amended must-survive items retire (Estimates Desktop and Phone, the
+       insulin row's shapes in Tablet, Edge and Laptop, Scrolled): the first
+       screen at a 1280 × 720 viewport (both columns end inside it; not in
+       Stale); the order at 1440, 1280, 1120, 1024, 768 and the phone; the
+       24 px gaps; own content heights; the halves; Meal size in proportion on
+       the phone; nothing wrapping and the profile's legend one line from an
+       864 px viewport, only today's two wraps below it; the window switch
+       moving every card; No data, a window not yet read, Loading and Stale.
+    4. The live contract test changes only if a screen-model fact moves (none
+       is expected); the browser smoke must still draw each tab's primary
+       content.
+    5. Amend, in the same change: §1.1's Overview row only if it names a
+       place; §1.3's Overview Default cell and its Loading cell's order; and
+       §4.2's Desktop and Phone placement lines for GlucoseProfile, BasalCard,
+       MealSizeCard, InsulinSummaryCard, BolusReviewCard and LowEventsCard;
+       and the surfaces spec's placement requirements for the low events card
+       and the insulin cards, removing the mock's requirement.
+    6. Take before and after renders through the permitted offline QA serve
+       at 1440 × 900, 1280 × 720, 1120 × 720, 1024 × 768, 768 × 1024 and
+       390 × 844, synthetic stores only.
+    7. Leave #694 open: the Insulin summary's and the Bolus review's form is
+       a later piece, pending the operator's answer.
 
 ### 2.6 Deferred (not cut)
 Not built in the current screens. The engine still serves what each needs, and

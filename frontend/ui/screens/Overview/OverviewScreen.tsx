@@ -13,21 +13,18 @@
 // with no readings shows dashes for the metrics and "No data" for the bar and
 // the profile.
 //
-// One scrolling page (§2.2 Scrolling, §2.5 2026-10-14): the summary — the
-// window switch and its date line, In range, the metrics and the profile — is
-// the first screenful, and the basal estimate follows it, then the Meal size
-// card (ADR 501), each card one height (§2.5, 2026-10-20 #564), then the
-// insulin row: the Low events card (ADR 692), the Insulin summary and the
-// Bolus review (ADR 634). Phone: one column under the fixed header, above the
-// tab bar, with a shorter profile plot so the summary fits, each card under
-// the one before, Low events then Insulin summary then Bolus review.
-// Desktop: the rail and one pane, the metrics beside the profile, and beneath
-// both the basal estimate and Meal size each across a row of its own, then the
-// insulin row, never stretching the rows above it: from a 1120 px viewport its
-// three cards side by side, one height, as tall as the tallest card's content;
-// narrower, the Low events card across the row at its own content's height,
-// above the two insulin cards side by side (§2.5, 2026-10-26 #634; 2026-12-10
-// #692).
+// One scrolling page (§2.2 Scrolling), laid out as locked on 2026-12-12 (§2.5
+// 2026-12-10 #694, ADR 694), each card at its own content's height, 24 px under
+// what precedes it. Desktop, from a 1120 px viewport: two columns to the fold,
+// left the window switch and its date line, the metrics, then the Low events
+// card; right the glucose profile, level with the switch, then the basal
+// estimate; beneath both, Meal size across the body, then the Insulin summary
+// and the Bolus review as halves, one height. From 768 to 1119 px the switch
+// and the metrics beside the profile, then the Low events card, the basal
+// estimate and Meal size each across the body, then the halves. Phone: one
+// column under the fixed header, above the tab bar, with a shorter profile
+// plot so the summary fits: the summary, then Low events, the basal estimate,
+// Meal size, the Insulin summary and the Bolus review.
 //
 // The profile and the cards are read per window: choosing a window reports it
 // (`onWindow`), and until its answers land each shows its skeleton. Meal size,
@@ -175,21 +172,11 @@ export function OverviewScreen({
     </section>
   );
 
-  const estimates = (
-    <div className="ui-overview__estimates">
-      <BasalCard data={store === 'wearer' ? basalEstimate('wearer', window) : 'none'} />
-      <MealSizeCard data={mealSize(store, window)} />
-    </div>
-  );
-  // A row of its own beside the estimates' grid, so its height is its own (ADR 634), the Low events card
-  // first (ADR 692).
-  const insulin = (
-    <div className="ui-overview__insulin">
-      <LowEventsCard data={lowEvents(store, window)} />
-      <InsulinSummaryCard data={insulinSummary(store, window)} />
-      <BolusReviewCard data={bolusReview(store, window)} />
-    </div>
-  );
+  const low = <LowEventsCard data={lowEvents(store, window)} />;
+  const basal = <BasalCard data={store === 'wearer' ? basalEstimate('wearer', window) : 'none'} />;
+  const meals = <MealSizeCard data={mealSize(store, window)} />;
+  const summary = <InsulinSummaryCard data={insulinSummary(store, window)} />;
+  const review = <BolusReviewCard data={bolusReview(store, window)} />;
 
   if (layout === 'phone') {
     return (
@@ -197,7 +184,8 @@ export function OverviewScreen({
         <div className="ui-overview__head">{header}</div>
         <main className="ui-overview__main" data-scroll="page">
           <div className="ui-overview__body">
-            {control}{metrics}{glucoseProfile}{estimates}{insulin}
+            {control}{metrics}{glucoseProfile}
+            <div className="ui-overview__stack">{low}{basal}{meals}{summary}{review}</div>
           </div>
         </main>
         <NavBar layout="tabbar" selected="overview" dayCount={dayCount()} {...nav} />
@@ -210,10 +198,15 @@ export function OverviewScreen({
       <section className="ui-overview__pane" data-scroll="page">
         {header}
         <div className="ui-overview__body">
-          {control}
-          <div className="ui-overview__columns">{metrics}{glucoseProfile}</div>
-          {estimates}
-          {insulin}
+          <div className="ui-overview__top">
+            <div className="ui-overview__left">{control}{metrics}</div>
+            {low}
+            <div className="ui-overview__right">{glucoseProfile}{basal}</div>
+          </div>
+          <div className="ui-overview__below">
+            {meals}
+            <div className="ui-overview__halves">{summary}{review}</div>
+          </div>
         </div>
       </section>
     </div>

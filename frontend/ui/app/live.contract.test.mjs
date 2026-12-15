@@ -163,6 +163,11 @@ const EXPECTED = {
       '2024-06-30': [],
     },
     settings: { days: 35, segments: [{ start: 0, basal: 0.6, isf: 40, carbRatio: 10 }] },
+    // A Day write that moves the Queue (#702): False low on the over-treated low the Pattern counts takes its one
+    // rebound away, so the engine no longer admits Highs after treating lows. It is the one kind of Day write that
+    // moves a committed store: the analysis observes a Carb log entry or another answer only once recorded by its
+    // last reading (#467), and every store's readings end before today; a false low removes the readings outright.
+    dayWrite: { low: '2024-06-26 13:55:00', subject: 'pattern:highs_after_treating_lows', queue: ['setting:basal_rate'] },
   },
   // Five kinds of finding over its days: the stacking dose and the low it
   // reached, evening lows that resolve after midnight, a treated low, and an
@@ -716,4 +721,36 @@ test(`the live adapter serves each tab's model from the ${CASE} store`, async (t
     assert.equal(source.data.days, expected.settings.days);
     assert.deepEqual(values(settings.pumpProfile('wearer')).segments, expected.settings.segments);
   });
+
+  if (expected.dayWrite) {
+    // A Day write refreshes the Queue (#702), last, since it moves the store. The Queue draws as it was until it
+    // reads again; a Snooze pressed on the drawn card before then names that card's token, which the engine,
+    // once it serves its current guidance, refuses outright and records nothing for, as does its Retry; and the
+    // Queue then draws the engine's current answer.
+    await t.test('A Day write, then the Queue', async () => {
+      const { low, subject, queue: after } = expected.dayWrite;
+      const queued = () => values(queue.ranking('wearer')).map((item) => item.subject);
+      await live.readTab('queue');
+      const drawnQueue = queued();
+      assert.ok(drawnQueue.includes(subject));
+      const token = drawn(subject);
+      await live.dayWrites.answer({ detector: 'low', anchorT: low }, 'false-low');
+      assert.deepEqual(queued(), drawnQueue, 'the Queue draws as it was until it reads again');
+      // The engine recomputes behind the write, answering its labelled predecessor meanwhile (ADR 566).
+      for (let n = 0; (await client.fetchGuidance()).input_data_age; n += 1) {
+        assert.ok(n < 300, 'the engine serves its current guidance');
+        await new Promise((resolve) => { setTimeout(resolve, 1000); });
+      }
+      const superseded = (error) => error.status === 412 && error.detail?.code === 'superseded_suggestion';
+      await assert.rejects(live.queueWrites.snooze(subject, token), superseded);
+      assert.deepEqual(await live.queueWrites.retry(), [], 'its Retry re-sends the drawn token, and saves nothing');
+      assert.deepEqual(live.queueWrites.held().refused, [], 'refused again outright, it is dropped (ADR 666)');
+      const served = (await client.fetchGuidance()).candidates.find((c) => c.subject === subject);
+      assert.notEqual(served.state_token, token, 'the write moved the card');
+      assert.equal(served.preference.set_aside, false, 'nothing was recorded');
+      await live.readTab('queue');
+      assert.equal(live.behind('queue'), false);
+      assert.deepEqual(queued(), after, 'the Queue draws the engine\'s current answer');
+    });
+  }
 });

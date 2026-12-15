@@ -238,15 +238,19 @@ jobs:
           version: "0.11.25"
       - name: Sync deps (api extra, from the lockfile)
         run: uv sync --frozen --extra api
-      # The showcase: every tab's screen model from the live adapter, then the
-      # built app opening each of its five tabs in Chromium at one size.
-      - name: Contract-test the live adapter and smoke-test the app on the showcase
+      # The showcase: the built app opening each of its five tabs in Chromium at
+      # one size, then every tab's screen model from the live adapter. In that
+      # order, one after the other: the contract test's last step is a Day write,
+      # whose recompute would draw a tab stale under the browser smoke (#702).
+      # `node --test` runs files side by side, and in its own order, so each is
+      # its own run.
+      - name: Smoke-test the app and contract-test the live adapter on the showcase
         env:
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/ciq-playwright-browsers
           PLAYWRIGHT_MODULE: ${{ runner.temp }}/ciq-playwright/node_modules/playwright
         run: >-
           uv run python scripts/smoke_app.py --then
-          node --test frontend/ui/app/live.contract.test.mjs frontend/app.browser.test.mjs
+          sh -c 'node --test frontend/app.browser.test.mjs && node --test frontend/ui/app/live.contract.test.mjs'
       # Named case stores for what the showcase does not hold, in run order: an
       # active basal Trial in Changes, a maturing carb ratio Trial retained by an
       # earlier release (#554), Day findings of five kinds, a queued carb ratio,

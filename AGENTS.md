@@ -345,8 +345,9 @@ guidance and Focus list) and the Trial roster are fixed results; a predecessor's
 findings carry a generation no write admits, and every write reads the current
 findings itself (`serve_stale=False`). The roster, whose preceding write is
 usually the reader's own, waits for its current result after a write
-(`while_computing=False`) and answers its predecessor only on a crossed read. A
-warm shape or refresh a write crossed is no failure: the worker waits for the next
+(`while_computing=False`) and answers its predecessor only on a crossed read; so
+does the active change's detail, which the roster warms right after the Trial
+roster (#707). A warm shape or refresh a write crossed is no failure: the worker waits for the next
 invalidation or read, then computes what it owes. Never add a per-endpoint retry
 or fallback; route a new heavy read through `fixed()`.
 

@@ -203,7 +203,8 @@ const wrapped = (root: HTMLElement) => [...el(root, '.ui-overview__body').queryS
 const rows = (legend: Element) => new Set([...legend.children].map((key) => Math.round(box(key).top))).size;
 
 /** Two wraps today's Overview already has, at the same widths, which the
- *  restructure neither causes nor cures: the time-in-ranges bar's band labels,
+ *  restructure neither causes nor cures; each is permitted there, not required
+ *  (where the fonts fit, as on CI's Linux Chromium, neither wraps): the time-in-ranges bar's band labels,
  *  where the metrics column is under 285 px (a viewport under 785 px); and the
  *  glucose profile's legend, two rows where the profile is under 304 px (a
  *  viewport under 864 px). */
@@ -223,9 +224,11 @@ const framed: Play = async ({ canvasElement }) => {
     .toBeLessThanOrEqual(Math.max(innerHeight, Math.round(box(shot).bottom)));
   const metrics = canvasElement.querySelector('.ui-overview__metrics');
   const narrowMetrics = metrics !== null && box(metrics).width < 285 && metrics.querySelector('.ui-tir') !== null;
-  await expect(wrapped(canvasElement)).toEqual(narrowMetrics ? TODAYS_WRAPS : []);
+  const allowed = narrowMetrics ? TODAYS_WRAPS : [];
+  await expect(wrapped(canvasElement).filter((text) => !allowed.includes(text!))).toEqual([]);
   const legend = canvasElement.querySelector('.ui-profile__legend');
-  if (legend) await expect(rows(legend)).toBeLessThanOrEqual(box(shot).width >= LEGEND_ONE_ROW ? 1 : 2);
+  if (legend && box(shot).width >= LEGEND_ONE_ROW) await expect(rows(legend)).toBe(1);
+  else if (legend) await expect(rows(legend)).toBeLessThanOrEqual(2);
 };
 
 /** The Insulin summary and the Bolus review: halves side by side, 24 px apart

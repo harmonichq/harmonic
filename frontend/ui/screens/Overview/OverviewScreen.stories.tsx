@@ -170,6 +170,7 @@ const narrowed = (fold = false): Play => async (context) => {
   const [metrics, profileBox] = ['.ui-overview__metrics', '.ui-overview__profile'].map((s) => box(el(root, s)));
   const [low, basal, meals] = (['ui-low-events', 'ui-basal', 'ui-meal-size'] as const).map((name) => box(card(root, name)));
   await expect(profileBox.left).toBeGreaterThan(metrics.right);
+  await expect(Math.abs(profileBox.top - box(el(root, '.ui-overview__control')).top)).toBeLessThan(0.5);
   await gap(low.top, Math.max(metrics.bottom, profileBox.bottom));
   await expect(Math.abs(low.width - body.width)).toBeLessThan(0.5);
   await gap(basal.top, Math.max(low.bottom, profileBox.bottom));
@@ -184,11 +185,14 @@ const narrowed = (fold = false): Play => async (context) => {
 
 /** Phone: one column, the summary, then Low events, the basal estimate, Meal
  *  size, the Insulin summary, the Bolus review, each 24 px under the last, one
- *  width; Meal size in proportion with the basal estimate (#559). The tab bar
+ *  width; Meal size in proportion with the basal estimate (#559). The summary
+ *  is the page's first screenful: the profile ends inside it. The tab bar
  *  ends the screen: 64 px above the device's inset (§2.5, 2026-10-19). */
 const stacked: Play = async (context) => {
   await framed(context);
   const root = context.canvasElement;
+  await expect(box(el(root, '.ui-overview__profile')).bottom)
+    .toBeLessThanOrEqual(box(el(root, '[data-scroll="page"]')).bottom);
   const order = [box(el(root, '.ui-overview__profile')), ...CARDS.map((name) => box(card(root, name)))];
   for (let i = 1; i < order.length; i += 1) {
     await gap(order[i].top, order[i - 1].bottom);
@@ -262,6 +266,9 @@ const choose30: Play = async (context) => {
   // the 14 and 30 d windows serve different estimates.
   const basal = () => card(root, 'ui-basal').innerHTML;
   const basal14 = basal();
+  for (const part of ['time_of_day', 'meal_size', 'insulin', 'low_events']) {
+    await expect(at(`overview.wearer.${part}.14.`)).not.toBeNull();
+  }
   await userEvent.click(within(root).getByRole('button', { name: '30 d' }));
   await expect(within(root).getByRole('button', { name: '30 d' })).toHaveAttribute('aria-pressed', 'true');
   await expect(root.querySelector('[data-source="outcomes.30.metrics.tir"]')).not.toBeNull();

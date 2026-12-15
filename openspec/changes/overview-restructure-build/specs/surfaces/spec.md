@@ -1,6 +1,6 @@
-## MODIFIED Requirements
+## ADDED Requirements
 
-### Requirement: The Overview shows the low events card for its window
+### Requirement: The Overview shows the low events card for its window in its two columns
 
 The Overview SHALL show the low events card for the window it is switched to,
 reading the served low events answer for that window, at its own content's
@@ -77,7 +77,7 @@ guidance other than the one its drawn card came from.
 - **THEN** the card prints 5 with a rising change of 5 drawn as adverse, and
   "–" for the four Carb log counts
 
-#### Scenario: Three across, or spanning
+#### Scenario: Two columns to the fold on a laptop
 
 - **GIVEN** the Overview on desktop with the wearer's answers at 14 days
 - **WHEN** it renders at 1280 × 720
@@ -107,7 +107,7 @@ guidance other than the one its drawn card came from.
 - **THEN** the Overview is marked stale, and it is read again until the answer
   is current
 
-### Requirement: The Overview shows an Insulin summary and a Bolus review for its window
+### Requirement: The Overview shows an Insulin summary and a Bolus review as halves beneath Meal size
 
 The Overview SHALL show the Insulin summary and the Bolus review for the window it
 is switched to, below Meal size, reading the served insulin answer for that window.
@@ -127,7 +127,7 @@ it reads the Overview's other cards.
 - **WHEN** the person switches to 90 days
 - **THEN** the cards print the served 90-day figures
 
-#### Scenario: The insulin row does not stretch the rows above it
+#### Scenario: The halves beneath Meal size
 
 - **GIVEN** the Overview on desktop with the wearer's answers
 - **WHEN** it renders at 1280 × 720 and at 768 × 1024
@@ -142,6 +142,22 @@ it reads the Overview's other cards.
 - **THEN** both cards show "No data"
 
 ## REMOVED Requirements
+
+### Requirement: The Overview shows the low events card for its window
+
+**Reason**: Its placement, first in a row with the Insulin summary and the Bolus
+review, is superseded by the Overview restructure locked 2026-12-12 (#694, ADR
+694). Every other rule in it stands unchanged in "The Overview shows the low events card for its window in its two columns".
+
+**Migration**: None for readers or writes; the card reads the same answer.
+
+### Requirement: The Overview shows an Insulin summary and a Bolus review for its window
+
+**Reason**: Its placement, one row with the low events card, the rows above at
+one height, is superseded by the Overview restructure locked 2026-12-12 (#694,
+ADR 694). Every other rule in it stands unchanged in "The Overview shows an Insulin summary and a Bolus review as halves beneath Meal size".
+
+**Migration**: None for readers or writes; the cards read the same answer.
 
 ### Requirement: The Overview restructure's lock mock draws structure A from the shipped cards
 

@@ -105,3 +105,18 @@ change, in-process, the retained detail of the change the tab opens on.
 | Showcase (a carb ratio Trial) | 0.15 s | 0.14 s | 39.7 |
 | `delivery-basal-block` (a basal block Trial, the most clean minutes) | 0.67 s | 0.47 s | 39.7 |
 | The dense store (a basal Trial) | 0.53 s | 0.30 s | 39.7 |
+
+On a read-only snapshot of the operator's store, the first three of its fourteen
+Trials (none active when it was taken), with the machine otherwise idle (load
+average 4.4 falling to 1.5). Each detail's digest was identical before and after.
+
+| Detail | Before | After |
+|---|---|---|
+| A basal Trial | 18.22 s | 8.86 s |
+| A second basal Trial | 19.84 s | 9.07 s |
+| A carb ratio Trial | 10.20 s | 8.50 s |
+
+Profiled after the change, the clean-window filter is under a second of a basal
+detail. Most of what remains is rest-window detection over the whole history
+and parsing stored timestamps, both outside this change. The warm pass now pays
+for them in the background.

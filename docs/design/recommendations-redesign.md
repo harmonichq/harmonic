@@ -2244,7 +2244,7 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
     7. Leave #694 open: the Insulin summary's and the Bolus review's form is
        a later piece, pending the operator's answer.
 
-    Built by #694's piece 2 (`openspec/changes/overview-restructure-build/`):
+    Built by #694's piece 2 (`openspec/changes/archive/2026-12-15-overview-restructure-build/`):
     the mock is deleted, and the stories this entry names run on
     `Screens/Overview` under the same names.
 

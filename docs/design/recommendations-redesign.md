@@ -2007,7 +2007,7 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
   pooled one, and prints as its suggestion the action's value at its block
   start, the value a Done records there. Its layout, states and words are
   unchanged; the Overview's 30 d basal estimate keeps its unpooled read
-  (ADR 702, `openspec/changes/queue-writes-name-the-drawn-card/design.md`).
+  (ADR 702, `openspec/changes/archive/2026-12-15-queue-writes-name-the-drawn-card/design.md`).
   §4.2 entries 10 and 11 read as built. Their Fields sentences were, before
   this entry: SettingCard, "`analyze.basal[slot].current, recommended,
   estimate.value, estimate.lo, hi, days,
@@ -2049,7 +2049,7 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
     a later piece, pending the operator's answer, and building this lock does
     not close #694.
   - **The rules** (ADR 694,
-    `openspec/changes/overview-restructure-lock/design.md`):
+    `openspec/changes/archive/2026-12-15-overview-restructure-lock/design.md`):
     1. Only places move. Every card, the metrics, the glucose profile and the
        window switch draw as today: no new number, word, advice, control or
        state, and no card's form changes. One width follows from the place:
@@ -2244,7 +2244,7 @@ Tablet follows desktop's structure at 1180 px. Approved 2026-10-12.
     7. Leave #694 open: the Insulin summary's and the Bolus review's form is
        a later piece, pending the operator's answer.
 
-    Built by #694's piece 2 (`openspec/changes/overview-restructure-build/`):
+    Built by #694's piece 2 (`openspec/changes/archive/2026-12-15-overview-restructure-build/`):
     the mock is deleted, and the stories this entry names run on
     `Screens/Overview` under the same names.
 

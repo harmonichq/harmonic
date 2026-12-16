@@ -225,7 +225,9 @@ because recording the outcome advances that revision itself and would otherwise
 report every failed fetch as a write.
 
 The warm pass covers exactly the fixed shapes the initial Diagnose load requests,
-plus the Finding case-file preparation. Anything keyed on a date, a month, or a
+plus the Finding case-file preparation, plus, right after the Trial roster, the
+detail of the change the roster's admission names active, read as the Changes tab
+reads it on opening (#707). Anything keyed on a date, a month, or a
 user-chosen window stays lazy, so an hourly warm cannot grow without bound; selected
 case-file projections likewise stay lazy behind their warmed prepared source.
 Warming runs in the fetch loop's worker thread rather than the event loop, and one
@@ -252,6 +254,17 @@ loop.
   this case: seeding is itself a committed write, so that attempt invalidates once.
   Over-invalidation costs one recompute and is accepted; under-invalidation serves
   numbers that no longer match the data
+
+#### Scenario: The active change's detail is warm after every write
+
+- **GIVEN** a store whose Trial roster names an active Trial or Focus, and a warm
+  pass that has run
+- **WHEN** the Changes tab reads that change's detail
+- **THEN** it is answered from the cache with no compute
+- **AND WHEN** a recorded-data write or a follow-up write lands
+- **THEN** the detail is dropped with every result that reads follow-up state, the
+  warm pass computes it again right after the Trial roster, and the tab's next read
+  of it is answered from the cache
 
 ### Requirement: Invalidation is process-local, and an out-of-process write does not reach a running server
 

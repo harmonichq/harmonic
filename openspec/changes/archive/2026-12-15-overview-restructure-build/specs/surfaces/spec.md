@@ -27,8 +27,9 @@ reads what that write changed: after a Prompt answer the glucose profiles, Meal
 size, the outcomes and the analysis; after a Carb log write the insulin
 answer and the analysis. After a Prompt answer the app SHALL also read the Day
 tab's navigator and every month it read again, drawing each as it was until its
-new answer lands. A Day write SHALL NOT make the Queue send a Setting write on
-guidance other than the one its drawn card came from.
+new answer lands. A Day write SHALL also make the app read the Queue's and
+Changes' answers again when each is next shown, and a Queue write pressed on a
+card drawn before it SHALL carry that card's state token (ADR 702).
 
 #### Scenario: A Prompt answer is not drawn over
 
@@ -59,8 +60,9 @@ guidance other than the one its drawn card came from.
 - **GIVEN** the Queue has drawn a Setting card
 - **WHEN** the person answers a Prompt or writes the Carb log on the Day tab,
   and then presses Done on that card before the Queue is read again
-- **THEN** the Done carries the guidance the drawn card came from, so the
-  engine refuses it as stale rather than record another suggestion
+- **THEN** the Done carries the drawn card's state token, so the engine
+  refuses it if the write moved that card's suggestion, rather than record
+  another suggestion
 
 #### Scenario: The card follows the window switch
 

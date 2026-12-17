@@ -50,6 +50,20 @@ class FormatTest(unittest.TestCase):
         self.assertEqual(parse_t(format_t(t)), t)
         self.assertEqual(format_t(t), "2026-07-02 13:30:45")
 
+    def test_parse_t_reads_and_refuses_what_strptime_does(self):
+        # The stored shape takes a faster parser; every text reads as strptime reads it.
+        for text in ("2026-07-02 13:30:45", "2026-7-02 13:30:45", "2026-02-30 13:30:45",
+                     "2026-07-02 24:00:00", "2026-07-02T13:30:45", "2026-07-02 13:30:4 ",
+                     "\u0662\u0660\u0662\u0666-07-02 13:30:45", "2026-07-02 13:30"):
+            with self.subTest(text=text):
+                try:
+                    expected = datetime.strptime(text, "%Y-%m-%d %H:%M:%S")
+                except ValueError:
+                    with self.assertRaises(ValueError):
+                        parse_t(text)
+                else:
+                    self.assertEqual(parse_t(text), expected)
+
 
 if __name__ == "__main__":
     unittest.main()

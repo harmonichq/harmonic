@@ -1605,3 +1605,17 @@ def test_an_announced_meal_serves_its_bolus_and_no_glucose_the_analyzer_did_not_
     assert detail["verdict"] == "comparison"
     assert {key: detail["anchor"][key] for key in ("kind", "bg", "insulin", "carbs")} == {
         "kind": "completed_carb_bolus", "bg": None, "insulin": 4, "carbs": 40}
+
+
+def test_a_trace_found_by_search_is_the_trace_a_scan_finds():
+    anchor = datetime(2026, 6, 1, 12)
+    sorted_cgm = tuple(CgmReading(anchor + timedelta(minutes=minute), None if minute == 15 else 100 + minute, "EGV")
+                       for minute in range(-300, 300, 5))
+    unsorted_cgm = sorted_cgm[::-1]
+    for cgm in (sorted_cgm, unsorted_cgm, ()):
+        times = finding_case_file._cgm_times(cgm)
+        for window in ((-30, 120), (0, 0), (-500, 500)):
+            for binned in (False, True):
+                assert (finding_case_file._comparison_trace("x", anchor, cgm, window, binned=binned, times=times)
+                        == finding_case_file._comparison_trace("x", anchor, cgm, window, binned=binned))
+    assert finding_case_file._cgm_times(unsorted_cgm) is None

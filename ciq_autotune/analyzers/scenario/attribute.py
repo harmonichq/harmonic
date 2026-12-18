@@ -353,6 +353,10 @@ class AnchorVerdict:
     # exposure feed can name the dose a counted low followed (ADR 523). Not part of
     # the model view's serialized verdict.
     correction_t: Optional[datetime] = None
+    # The deepest reading of the low a Correction stacking verdict judged its stack
+    # to have driven, retained so the low it counts is the low the Lows after
+    # correcting highs Pattern counts, whichever episode holds it. Not serialized.
+    nadir_t: Optional[datetime] = None
 
     def to_dict(self) -> dict:
         payload = {
@@ -617,7 +621,7 @@ def _correction_lever(
 
     Passes *all* the episode's correction boluses to the classifier (it finds the
     stacked pair, gates the runaway chase, and outcome-gates on a later low).
-    Returns ``((lever, driver_step, stack_t), None)`` when it fires, else
+    Returns ``((lever, driver_step, stack_t, pair, nadir_t), None)`` when it fires, else
     ``(None, cs)`` — the correction-stacking verdict is the cluster's silence reason
     (or ``(None, None)`` when there aren't two corrections to judge).
     """
@@ -641,6 +645,7 @@ def _correction_lever(
             }),
             cs.stack_t,
             (cs.previous_seq_num, cs.second_seq_num),
+            cs.nadir_t,
         ), None
     return None, cs
 
@@ -899,7 +904,8 @@ def attribute(
             if (correction_result is not None and a.bolus is not None
                     and correction_result[3][1] == a.bolus.seq_num):
                 step = correction_result[1]
-                verdicts.append(AnchorVerdict("correction_stacking", True, step.text, step.evidence_tier, None))
+                verdicts.append(AnchorVerdict("correction_stacking", True, step.text, step.evidence_tier, None,
+                                              nadir_t=correction_result[4]))
             elif correction_silence is not None and a.t == last_correction_t:
                 verdicts.append(_mv("correction_stacking", correction_silence))
         retained_verdicts.append(tuple(verdicts))

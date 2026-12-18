@@ -42,6 +42,25 @@ _MILLI = 1000.0
 SEGMENT_PARAMETERS = ("basal_rate", "isf", "carb_ratio", "target_bg")
 
 
+def basal_at_pump_step(rate: float) -> float:
+    """``rate`` at the step a basal rate is programmed in: 0.001 U/h (ADR 716).
+
+    Tandem's t:slim X2 user guide: "Basal Rate Increment 0.001 at programed rates
+    equal to or greater than 0.1 units/hr".
+    """
+    return round(rate, 3)
+
+
+def carb_ratio_at_pump_step(ratio: float) -> float:
+    """``ratio`` at the step a carb ratio is programmed in (ADR 716): 0.1 g below
+    1:10, and whole grams from 1:10 up.
+
+    Tandem's t:slim X2 user guide: "Below a carb ratio of 1:10, increments can be
+    entered in 0.1 g."
+    """
+    return round(ratio, 1) if ratio < 10 else float(round(ratio))
+
+
 @dataclass(frozen=True)
 class ProfileSegment:
     """One time-of-day segment of a profile, in canonical units."""

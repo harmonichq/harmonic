@@ -66,7 +66,7 @@ from ..result import (
     plan_value,
 )
 from ..safety import _MIN_SUPPORTED_BLOCK_RUNS
-from ..settings import IsfSource, Snapshot
+from ..settings import IsfSource, Snapshot, carb_ratio_at_pump_step
 from ..uncertainty import (
     Estimate,
     estimate_pooled_ratio,
@@ -109,7 +109,8 @@ BLOCK_WINDOW_DAYS = 90
 def ic_band_excludes_programmed(row: SegmentEstimate) -> bool:
     """Whether the measured band clearly excludes the programmed ratio (a directional read)."""
     est = row.estimate
-    return est.value is not None and not est.wide and est.excludes(row.current)
+    return (est.value is not None and not est.wide
+            and est.excludes(row.current, carb_ratio_at_pump_step))
 
 
 def ic_asserts_move(block: "IcBlock") -> bool:
@@ -2740,7 +2741,8 @@ def _analyze_ic_blocks_shared(
         # The served band, closed at both ends: the same range rule basal and the
         # correction factor stage on (#489).
         band_excludes = bool(
-            est.value is not None and not est.wide and est.excludes(programmed)
+            est.value is not None and not est.wide
+            and est.excludes(programmed, carb_ratio_at_pump_step)
         )
         eligibility = {
             "runs_floor_met": effective_runs >= _MIN_SUPPORTED_BLOCK_RUNS,

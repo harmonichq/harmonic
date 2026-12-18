@@ -221,7 +221,10 @@ class ExploreExposuresTest(unittest.TestCase):
         self.assertNotEqual(low["cause_lever"], "over_treated_low")
         self.assertEqual(payload["exposures"]["lows"]["n"], 1)
 
-    def test_stack_whose_low_is_in_a_later_episode_leaves_the_pattern_unclaimed(self):
+    def test_stack_whose_low_is_in_a_later_episode_is_the_patterns_low(self):
+        # The habit counts the low its stack drove, however late in its look-ahead;
+        # the Pattern counts that same low, though a later episode holds it, so the
+        # row never reads 0 lows after a correction while its habit counts one.
         from ciq_autotune.analyzers.scenario.outcome_patterns import (
             build_outcome_patterns,
         )
@@ -253,8 +256,12 @@ class ExploreExposuresTest(unittest.TestCase):
         )
         self.assertEqual(lows[0]["t"], "2026-06-20 18:10:00")
         self.assertNotEqual(cluster[0]["ep_id"], lows[0]["ep_id"])
-        # The one low is unclaimed, so no Pattern carries it.
-        self.assertNotIn("lows_after_correcting_highs", [item["key"] for item in roster])
+        self.assertIn("correction_stacking", lows[0]["attributed_levers"])
+        self.assertEqual(lows[0]["corrections"]["correction_stacking"],
+                         "2026-06-20 14:40:00")
+        pattern = next(item for item in roster
+                       if item["key"] == "lows_after_correcting_highs")
+        self.assertEqual((pattern["k"], pattern["n"]), (1, 1))
 
     def test_a_high_an_over_treated_low_owns_is_not_uncaused(self):
         # #422: the window's only High creeps across 250 mg/dL too slowly to judge, in

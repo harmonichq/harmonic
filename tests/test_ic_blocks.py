@@ -203,6 +203,17 @@ class BlockEligibilityTest(unittest.TestCase):
         self.assertIsNone(b.guidance["action"])
         self.assertIsNotNone(b.recommended)
 
+    def test_a_band_bound_the_pump_cannot_tell_from_programmed_is_inside(self):
+        # ADR 716: the band's lower end sits above the programmed 5.0
+        # by less than the pump's 0.1 g step below 10, so at the pump's own
+        # resolution the band still contains what is programmed: the block holds.
+        b = self._alternating([11.1, 12.4])
+        self.assertEqual(b.estimate.lo, 5.0139)
+        self.assertGreater(b.recommended, 5.0)
+        self.assertFalse(b.evidence["eligibility"]["band_excludes_programmed"])
+        self.assertFalse(b.asserts_move)
+        self.assertIsNone(b.guidance["action"])
+
     def test_a_band_bound_equal_to_programmed_is_inside(self):
         # Closed bounds: the band's upper end lands exactly on the programmed 5.0.
         b = self._alternating([14.0, 11.0])

@@ -429,7 +429,11 @@ both ends — is one more condition inside each kind's one predicate: basal in
 `cap()` beside the sign verdict and in `apply_harm` for a median-deferred
 recurring-lows cut (a slot with no clean median has no range, so its full step
 stands); carb ratio as `band_excludes_programmed`.
-Never re-check the range in a reader.
+Both bounds are taken to the step the pump programs
+that setting in before the comparison (ADR 716; `settings.basal_at_pump_step`,
+`settings.carb_ratio_at_pump_step`): `excludes` takes the step as a required
+argument, so every caller names its setting's. Never re-check the range in a
+reader.
 
 `cap()`'s separate `min_directional_days` parameter (default
 `_MIN_DIRECTIONAL_DAYS = 3`) belongs to the **estimate/CI** rule in

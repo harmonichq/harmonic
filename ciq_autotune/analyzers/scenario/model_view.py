@@ -129,17 +129,33 @@ def _is_driver(anchor: Anchor, attr) -> bool:
     return anchor.t == attr.trigger_t or anchor.reach_start == attr.trigger_t
 
 
-def stacking_reached_low(anchors: Sequence[Anchor], attr) -> Optional[Anchor]:
-    """The low a Correction stacking episode's stacked doses reached: its first low
-    at or after the stacking dose, or ``None`` for any other episode.
+def stacking_reached_low(item, lows: Sequence[Anchor]) -> Optional[Anchor]:
+    """The low a Correction stacking episode's stacked doses reached, or ``None``
+    for any other episode.
 
-    The Lows after correcting highs Pattern counts this low as Correction
-    stacking's Occurrence (``explore_exposures``), and Day marks it as such.
+    It is the low whose run holds the reading the matched verdict judged, from
+    ``lows``, every episode's lows: a stack's low can trail it into a later
+    episode, and the habit counts it all the same. The Lows after correcting highs
+    Pattern counts this low as Correction stacking's Occurrence
+    (``explore_exposures``), and Day marks it as such, so the habit and the
+    Pattern count one population.
     """
+    attr = item.attribution
     if attr.lever is not Lever.CORRECTION_STACKING or attr.driver_anchor is None:
         return None
-    return min((a for a in anchors if a.kind is AnchorKind.LOW and a.t >= attr.driver_anchor.t),
-               key=lambda a: a.t, default=None)
+    verdicts = dict(zip(map(id, item.anchors.anchors), attr.anchor_verdicts))
+    nadir_t = next((v.nadir_t for v in verdicts.get(id(attr.driver_anchor), ())
+                    if v.classifier == Lever.CORRECTION_STACKING.value and v.matched
+                    and v.nadir_t is not None), None)
+    if nadir_t is None:
+        return None
+    return next((a for a in lows if a.reach_start <= nadir_t <= a.reach_end), None)
+
+
+def episode_lows(evaluated) -> List[Anchor]:
+    """Every episode's low anchors, the population a stack's reached low is from."""
+    return [a for item in evaluated.episodes for a in item.anchors.anchors
+            if a.kind is AnchorKind.LOW]
 
 
 def day_findings(evaluated, target: date_cls) -> List[dict]:
@@ -155,16 +171,18 @@ def day_findings(evaluated, target: date_cls) -> List[dict]:
     day it happened (``episodes`` keeps the resolve-day assignment).
     """
     out = []
+    lows = episode_lows(evaluated)
+    reached = {id(low) for low in (stacking_reached_low(item, lows)
+                                   for item in evaluated.episodes) if low is not None}
     for item in evaluated.episodes:
         attr = item.attribution
         retained = {id(a): verdicts for a, verdicts in zip(item.anchors.anchors, attr.anchor_verdicts)}
-        reached = stacking_reached_low(item.anchors.anchors, attr)
         for a in item.anchors.anchors:
             if a.t.date() != target:
                 continue
             levers = [attr.lever] if _is_driver(a, attr) else []
             levers += [Lever(v.classifier) for v in retained[id(a)] if v.matched]
-            if a is reached:
+            if id(a) in reached:
                 levers.append(Lever.CORRECTION_STACKING)
             if levers:
                 out.append({"t": _fmt(a.t), "kind": a.kind.value, "bg": a.bg,

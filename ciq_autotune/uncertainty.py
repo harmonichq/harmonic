@@ -86,7 +86,8 @@ class Estimate:
         ref = abs(self.value) if self.value else 1.0
         return half > _WIDE_REL_HALFWIDTH * ref
 
-    def excludes(self, value: Optional[float]) -> bool:
+    def excludes(self, value: Optional[float],
+                 at_pump_step: Callable[[float], float]) -> bool:
         """Whether this estimate's range rules ``value`` out (#489).
 
         The range is the served ``lo``/``hi`` pair, the one a reader sees, and it
@@ -94,9 +95,14 @@ class Estimate:
         no range nothing is ruled out. Each setting kind's staging predicate
         requires this of its programmed value, so a setting whose own range still
         contains what is programmed is held rather than recommended.
+
+        Both bounds are first taken to the step the pump programs that setting in
+        (``at_pump_step``, ADR 716): a bound the pump cannot tell from ``value``
+        does not rule it out. In Connor's words, "if the pump can set it, we
+        should compare versus it".
         """
         return (value is not None and self.lo is not None and self.hi is not None
-                and not (self.lo <= value <= self.hi))
+                and not (at_pump_step(self.lo) <= value <= at_pump_step(self.hi)))
 
     def to_dict(self) -> dict:
         out = {

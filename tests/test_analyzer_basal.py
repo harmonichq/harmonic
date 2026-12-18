@@ -419,6 +419,24 @@ class AnalyzeBasalTest(unittest.TestCase):
         self.assertEqual(build_tuning_levers(slots, [], slot_minutes=30)[0]
                          .impact_u_day, 0.0)
 
+    def test_a_range_bound_the_pump_cannot_tell_from_current_is_held(self):
+        # ADR 716: every night ran above the set 0.60, but six of them only by
+        # less than the pump's basal step, so the range's lower end is the set
+        # rate at the pump's own resolution and the raise holds.
+        basal, cgm = combine(*(
+            [night(d, rate=0.6004, programmed=0.6) for d in range(1, 7)]
+            + [night(d, rate=0.70, programmed=0.6) for d in range(7, 13)]
+        ))
+        slots = analyze_basal(basal, cgm, [], [], active_basal=[(0, 0.6)])
+        s = slot_at(slots, "03:00")
+
+        self.assertEqual(s.evidence["directional_support_count"], 12)
+        self.assertEqual(s.estimate.lo, 0.6004)
+        self.assertEqual(s.status, Status.INSUFFICIENT)
+        self.assertFalse(s.asserts_move)
+        self.assertIn("measured range still includes the set rate", s.annotation)
+        self.assertIsNone(s.guidance["action"])
+
     def test_supported_raise_whose_range_excludes_current_stages(self):
         basal, cgm = combine(*(
             [night(d, rate=0.70, programmed=0.6) for d in range(1, 12)]

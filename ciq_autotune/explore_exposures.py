@@ -8,7 +8,7 @@ from .analyzers.scenario.anchors import AnchorKind
 from .analyzers.scenario.evaluation import evaluate
 from .analyzers.scenario.engine import low_prompt_answers
 from .analyzers.scenario.levers import Exposure, Lever, outcome_kind, title
-from .analyzers.scenario.model_view import _build_episode_view, _fmt, stacking_reached_low
+from .analyzers.scenario.model_view import _build_episode_view, _fmt, episode_lows, stacking_reached_low
 from .analyzers.scenario.opportunities import canonical_anchor_key
 from .analyzers.scenario_config import ScenarioConfig
 from .false_low import drop_readings, false_low_span_records, spans_from_records
@@ -160,6 +160,7 @@ def build_exposures(store, *, window_days: int = 30) -> dict:
     # Cross-family attribution is therefore opportunistic: stamp a target only when
     # this feed also emitted that opportunity, and otherwise preserve the feed.
     target_attributions = []
+    lows = episode_lows(evaluated)
     for index, evaluated_episode in enumerate(evaluated.episodes):
         episode_anchors = evaluated_episode.anchors
         attribution = evaluated_episode.attribution
@@ -178,7 +179,7 @@ def build_exposures(store, *, window_days: int = 30) -> dict:
             isf=isf, scenario_config=scenario_config,
             low_answers=low_answers, evaluated=evaluated_episode,
         )
-        reached_low = stacking_reached_low(episode_anchors.anchors, attribution)
+        reached_low = stacking_reached_low(evaluated_episode, lows)
         if reached_low is not None:
             target_attributions.append(
                 ("lows", reached_low.t, attribution.lever.value,

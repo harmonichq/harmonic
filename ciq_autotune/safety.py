@@ -21,6 +21,7 @@ import math
 from dataclasses import dataclass
 from typing import Dict, Optional, Sequence
 
+from .settings import basal_at_pump_step
 from .uncertainty import Estimate
 
 # A directional recommendation needs at least this many independent days behind
@@ -220,7 +221,8 @@ def cap(current: Optional[float], suggested: Optional[float],
     direction = 1 if delta > 0 else -1
     if supported_direction is not None:
         insufficient = (supported_direction == 0 or supported_direction != direction
-                        or estimate is None or not estimate.excludes(current))
+                        or estimate is None
+                        or not estimate.excludes(current, basal_at_pump_step))
     else:
         insufficient = _insufficient(current, estimate, min_directional_days)
     if insufficient:
@@ -292,7 +294,7 @@ def apply_harm(current: Optional[float], recommended: Optional[float],
         if median is None:
             # No clean median to defer to — the one full step stands.
             target = step_floor
-        elif estimate is not None and not estimate.excludes(current):
+        elif estimate is not None and not estimate.excludes(current, basal_at_pump_step):
             # #489: the measured range still contains the set rate; hold.
             return current, Status.HARM_GATED
         else:

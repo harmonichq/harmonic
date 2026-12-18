@@ -51,6 +51,7 @@ from ..safety import (
     basal_sign_directions,
     cap,
 )
+from ..settings import basal_at_pump_step
 from ..uncertainty import Estimate, estimate_median
 
 # The magnitude below which a computed lean is not worth reporting: the safety
@@ -549,7 +550,7 @@ def analyze_basal(
         )
         range_hold = (status is Status.INSUFFICIENT
                       and supported_directions.get(s, 0) != 0
-                      and not est.excludes(current))
+                      and not est.excludes(current, basal_at_pump_step))
         # Harm layer (ADR 0038): if this slot printed an overnight fasting low, gate a
         # raise; if such lows recurred across the band, nudge it down one step. Applied
         # on top of the clean verdict and only ever toward less insulin. It overrides
@@ -576,7 +577,7 @@ def analyze_basal(
             range_hold = (status is Status.INSUFFICIENT and range_hold) or (
                 status is Status.HARM_GATED and nudged
                 and est.value is not None and est.value < current
-                and not est.excludes(current)
+                and not est.excludes(current, basal_at_pump_step)
             )
         evidence: Dict = {"points": [
             {"date": d.isoformat(),

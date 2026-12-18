@@ -164,7 +164,8 @@ const EXPECTED = {
     },
     settings: { days: 35, segments: [{ start: 0, basal: 0.6, isf: 40, carbRatio: 10 }] },
     // A Day write that moves the Queue (#702): False low on the over-treated low the Pattern counts takes its one
-    // rebound away, so the engine no longer admits Highs after treating lows. It is the one kind of Day write that
+    // rebound away, so no outcome belongs to Highs after treating lows and the engine no longer carries it (ADR 714).
+    // It is the one kind of Day write that
     // moves a committed store: the analysis observes a Carb log entry or another answer only once recorded by its
     // last reading (#467), and every store's readings end before today; a false low removes the readings outright.
     dayWrite: { low: '2024-06-26 13:55:00', subject: 'pattern:highs_after_treating_lows', queue: ['setting:basal_rate'] },
@@ -201,8 +202,9 @@ const EXPECTED = {
   // Its move strengthens the ratio, so it answers highs after meals and never
   // lows after meals (ADR 530).
   'basal-and-carb-ratio-lower': {
-    queue: ['setting:basal_rate', 'pattern:highs_after_meals', 'setting:carb_ratio'],
-    // Highs after meals is withheld, and its one member is the carb ratio: no Focus (ADR 666).
+    // No meal ran high through a cause, so Highs after meals is not carried and the carb ratio move is its
+    // own Setting card (ADR 714). No Focus is offered (ADR 666).
+    queue: ['setting:basal_rate', 'setting:carb_ratio'],
     offered: [],
     ic: { title: 'I:C', units: 'g/U', start: 0, end: 1440, current: 10, suggested: 9, estimate: 8, lo: 8, hi: 8,
       // The meal runs the estimate counts: the stat row's count and the chart's dots (ADR 523).
@@ -745,9 +747,9 @@ test(`the live adapter serves each tab's model from the ${CASE} store`, async (t
       await assert.rejects(live.queueWrites.snooze(subject, token), superseded);
       assert.deepEqual(await live.queueWrites.retry(), [], 'its Retry re-sends the drawn token, and saves nothing');
       assert.deepEqual(live.queueWrites.held().refused, [], 'refused again outright, it is dropped (ADR 666)');
+      // The write took the Pattern's one outcome, so it is not carried; a recorded Snooze would list it as absent.
       const served = (await client.fetchGuidance()).candidates.find((c) => c.subject === subject);
-      assert.notEqual(served.state_token, token, 'the write moved the card');
-      assert.equal(served.preference.set_aside, false, 'nothing was recorded');
+      assert.equal(served, undefined, 'the write moved the card, and nothing was recorded');
       await live.readTab('queue');
       assert.equal(live.behind('queue'), false);
       assert.deepEqual(queued(), after, 'the Queue draws the engine\'s current answer');

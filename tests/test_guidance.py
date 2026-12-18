@@ -81,14 +81,18 @@ class GuidanceTest(unittest.TestCase):
             ))
         self.assertEqual(rows[0], rows[1])
         self.assertEqual(
-            len([row for row in rows[0]["candidates"] if row["kind"] == "pattern"]),
-            4,
+            [row["subject"] for row in rows[0]["candidates"] if row["kind"] == "pattern"],
+            ["pattern:highs_after_meals", "pattern:highs_after_treating_lows",
+             "pattern:lows_after_correcting_highs"],
         )
 
     def test_every_pattern_publishes_named_readiness(self):
         result, _execution = _qa("showcase")
         patterns = [row for row in result["candidates"] if row["kind"] == "pattern"]
-        self.assertEqual(len(patterns), 4)
+        # Lows after meals has no low after a meal in the showcase, so it is not carried.
+        self.assertEqual([row["subject"] for row in patterns],
+                         ["pattern:highs_after_meals", "pattern:highs_after_treating_lows",
+                          "pattern:lows_after_correcting_highs"])
         for row in patterns:
             self.assertIn(row["readiness"]["verdict"], ("ready", "withheld"))
             self.assertIsInstance(row["readiness"]["count"], int)
@@ -378,11 +382,10 @@ class GuidanceTest(unittest.TestCase):
 
     def test_set_aside_subjects_the_read_no_longer_carries_keep_their_names(self):
         # ADR 451: an absent row is named from the backend's own name sources and
-        # stays set aside; a subject outside today's closed set has no name; a
-        # set-aside Pattern is never absent, because the roster serves every Pattern.
+        # stays set aside; a subject outside today's closed set has no name. A
+        # Pattern none of whose outcomes belong to it is not on the roster, so one
+        # set aside is absent and named by its roster title.
         current, _execution = _qa("basal-lower")
-        pattern = next(row for row in current["candidates"]
-                       if row["subject"] == "pattern:lows_after_correcting_highs")
 
         def aside(subject, state):
             return {"subject": subject, "decided_at": "2026-01-01 00:00:00",
@@ -393,12 +396,12 @@ class GuidanceTest(unittest.TestCase):
             "setting:isf": "Correction factor",
             "habit:correction_stacking": "Correction stacking",
             "habit:retired_lever": None,
+            "pattern:lows_after_correcting_highs": "Lows after correcting highs",
         }
         carried = {row["subject"] for row in current["candidates"]}
         self.assertFalse(carried & set(names))
         result, _execution = _qa("basal-lower", preferences=[
             *(aside(subject, {}) for subject in names),
-            aside(pattern["subject"], baseline_for(pattern)["state"]),
         ])
         rows = {row["subject"]: row for row in result["candidates"]}
         for subject, name in names.items():
@@ -406,9 +409,20 @@ class GuidanceTest(unittest.TestCase):
                 self.assertIs(rows[subject]["absent"], True)
                 self.assertEqual(rows[subject]["title"], name)
                 self.assertIs(rows[subject]["preference"]["set_aside"], True)
-        served = rows[pattern["subject"]]
+
+    def test_a_set_aside_pattern_the_roster_carries_is_served_present(self):
+        current, _execution = _qa("c3-pin")
+        pattern = next(row for row in current["candidates"]
+                       if row["subject"] == "pattern:highs_after_treating_lows")
+        result, _execution = _qa("c3-pin", preferences=[{
+            "subject": pattern["subject"], "decided_at": "2026-01-01 00:00:00",
+            "reason": "later", "comparison_version": COMPARISON_VERSION,
+            "state": baseline_for(pattern)["state"],
+        }])
+        served = next(row for row in result["candidates"]
+                      if row["subject"] == pattern["subject"])
         self.assertNotIn("absent", served)
-        self.assertEqual(served["title"], "Lows after correcting highs")
+        self.assertEqual(served["title"], "Highs after treating lows")
         self.assertIs(served["preference"]["set_aside"], True)
 
     def test_habit_returns_for_semantic_action_or_worse_owner_seriousness(self):

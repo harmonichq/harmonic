@@ -450,6 +450,9 @@ setting, not through a Pattern (ADR 499). A Pattern owns members, one rate on on
 chart; it is the subject the app prices, leads with, sets aside and follows as a
 Focus. A carb-ratio move rides only on the meal Pattern its direction answers: a
 stronger ratio on highs after meals, a weaker one on lows after meals (ADR 530).
+A Pattern exists in a window only when at least one outcome there belongs to it;
+with none it is not listed, and a carb-ratio move it would carry is served as the
+carb ratio setting itself (ADR 714).
 _Avoid_: shape, trend, theme, cluster, problem.
 
 **Concern**:

@@ -5,7 +5,7 @@ import hashlib
 import json
 from copy import deepcopy
 
-from .analyzers.scenario.outcome_patterns import _GATES, build_outcome_patterns, setting_move_fits
+from .analyzers.scenario.outcome_patterns import _GATES, _ROSTER, build_outcome_patterns, setting_move_fits
 from .analyzers.scenario.levers import Lever, title as lever_title
 from .watched_change import is_pinnable
 from .window_membership import _hhmm as _clock_label
@@ -49,13 +49,17 @@ def is_preference_subject(subject):
     return subject in _PREFERENCE_SUBJECTS
 
 
-def subject_title(subject):
-    """The served name of a setting or habit subject, else ``None``.
+# A Pattern's name, for one set aside that the roster no longer carries: the roster
+# serves a Pattern only while an outcome belongs to it.
+_PATTERN_TITLES = {f"pattern:{key}": title for key, title, *_rest in _ROSTER}
 
-    Keyed by the whole subject, never parsed from it (ADR 451). A Pattern needs no
-    name here: the outcome roster serves every Pattern present with its own title.
+
+def subject_title(subject):
+    """The served name of a setting, habit or Pattern subject, else ``None``.
+
+    Keyed by the whole subject, never parsed from it (ADR 451).
     """
-    return _MEMBER_TITLES.get(subject)
+    return _MEMBER_TITLES.get(subject) or _PATTERN_TITLES.get(subject)
 
 
 def _factual(value):

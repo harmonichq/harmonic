@@ -317,8 +317,9 @@ class DurableApiTest(unittest.TestCase):
         body = {'request_id': 'superseded-habit', 'input_revision': source['input_revision'],
                 'lever': 'missed_meal', 'subject': 'habit:missed_meal',
                 'analysis_generation': source['analysis_generation']}
+        # A token of no card this read drew: the case carries no Pattern.
         refused = self.client.post('/api/focus', headers=self.headers,
-                                   json={**body, 'state_token': tokens['pattern:highs_after_meals']})
+                                   json={**body, 'state_token': 'another-card'})
         self.assertEqual(refused.status_code, 412, refused.text)
         for missing in (body, {'lever': 'missed_meal'}):
             self.assertEqual(self.client.post('/api/focus', headers=self.headers, json=missing).status_code, 422)

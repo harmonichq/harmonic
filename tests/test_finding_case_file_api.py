@@ -117,7 +117,10 @@ class FindingCaseFileRouteTest(unittest.TestCase):
             QA_CASES, execute_case, materialize_case,
         )
 
-        qa_case = next(case for case in QA_CASES if case.name == "pattern-near-tie")
+        # Its Lows after meals Pattern is charted; its Highs after meals, with no
+        # admitted habit, is not.
+        qa_case = next(case for case in QA_CASES
+                       if case.name == "behavioral-meal-over-delivery")
         with tempfile.NamedTemporaryFile(suffix=".sqlite") as database:
             with Store.open(database.name) as store:
                 materialize_case(store, qa_case)
@@ -1042,9 +1045,8 @@ class PopulatedFindingCaseFileRouteTest(unittest.TestCase):
                 findings = client.get("/api/diagnose/findings").json()
                 prepared = client.get("/api/diagnose/finding-case-file-preparation").json()
         self.assertNotIn("finding:over_treated_low", [row["id"] for row in findings["rows"]])
-        pattern = next(item for item in findings["outcome_patterns"]
-                       if item["key"] == "highs_after_treating_lows")
-        self.assertEqual((pattern["k"], pattern["n"]), (0, 0))
+        self.assertNotIn("highs_after_treating_lows",
+                         [item["key"] for item in findings["outcome_patterns"]])
         self.assertNotIn("finding:over_treated_low", prepared["behavioral_case_headers"])
         self.assertEqual(prepared["withheld_findings"], [])
 

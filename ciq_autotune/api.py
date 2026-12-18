@@ -1068,8 +1068,9 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
         current = guidance_or_unavailable()
         if generation != current["analysis_generation"]:
             raise HTTPException(status_code=409, detail="guidance changed; read it again")
-        candidate = next((row for row in current["candidates"] if row["subject"] == subject), None)
-        if candidate is None or candidate.get("absent"):
+        # A subject of the closed set with no current candidate, a Pattern no outcome
+        # belongs to any more among them, is refused below as superseded (ADR 702).
+        if not is_preference_subject(subject):
             raise HTTPException(status_code=404, detail="unknown current guidance subject")
         with Store.open(db_path) as store:
             try:
@@ -1885,7 +1886,11 @@ def create_app(db_path: Optional[str] = None, token: Optional[str] = None,
             pattern = next((row for row in current["candidates"]
                             if row.get("subject") == f"pattern:{pattern_key}"), None)
             if pattern is None:
-                raise HTTPException(status_code=400, detail="Pattern Focus is not ready")
+                # A Pattern no outcome belongs to any more is not carried: its card
+                # drew a suggestion the engine no longer serves (ADR 702, ADR 714).
+                with Store.open(db_path) as store:
+                    raise HTTPException(status_code=412,
+                                        detail=coded_refusal(store, "superseded_suggestion"))
             members = _pinnable_pattern_members(pattern)
             if not members:
                 raise HTTPException(status_code=400, detail="Pattern Focus is not pinnable")

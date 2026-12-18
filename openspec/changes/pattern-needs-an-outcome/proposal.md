@@ -19,13 +19,15 @@ Pattern that happened zero times is not a pattern.
 - A set-aside Pattern the roster no longer carries is served as an absent row
   named by its roster title, like a set-aside setting or habit.
 - A Focus already pinned on a Pattern keeps its comparison: the follow-up read
-  counts opportunities itself and never read the roster. A new Focus on a
-  Pattern that is not carried is refused as not ready, as one on any Pattern
-  guidance does not serve is today.
+  counts opportunities itself and never read the roster.
+- A Snooze or a new Focus sent on the card of a Pattern no longer carried is
+  refused as a superseded suggestion, so the app draws the engine's current
+  answer (ADR 702).
 
 ## Impact
 
 - `ciq_autotune/analyzers/scenario/outcome_patterns.py` (the rule),
-  `ciq_autotune/guidance.py` (the absent row's name).
+  `ciq_autotune/guidance.py` (the absent row's name), `ciq_autotune/api.py`
+  (the Snooze and Focus refusals).
 - The QA catalog's literal rosters and titles lose their zero-hit Patterns; the
   findings-projection and component-library fixtures are regenerated.

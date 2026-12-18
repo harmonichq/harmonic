@@ -1298,6 +1298,31 @@ class StateTokenTest(unittest.TestCase):
         restarted = TestClient(create_app(db_path=path, token="", enable_fetch_loop=False))
         self.assertEqual(tokens(restarted), before, "a restart")
 
+    def test_a_snooze_on_a_pattern_no_longer_carried_is_refused_and_stores_nothing(self):
+        # A Pattern whose outcomes all left (a False low, say) is not on the roster,
+        # so a Snooze on its card drawn before is superseded (ADR 702, ADR 714).
+        path, client = self._client(
+            lambda store: materialize_case(store, next(c for c in QA_CASES if c.name == "behavioral-missed-meal")))
+        current = client.get("/api/guidance").json()
+        self.assertNotIn("pattern:highs_after_meals",
+                         [row["subject"] for row in current["candidates"]])
+        refused = client.put("/api/guidance/preferences/pattern:highs_after_meals", json={
+            "generation": current["analysis_generation"], "state_token": "drawn-before"})
+        self.assertEqual(refused.status_code, 412, refused.text)
+        self.assertEqual(refused.json()["detail"]["code"], "superseded_suggestion")
+        with Store.open_readonly(path) as store:
+            self.assertEqual(store.guidance_preferences(), [])
+
+    def test_a_focus_on_a_pattern_no_longer_carried_is_refused_as_superseded(self):
+        _path, client = self._client(
+            lambda store: materialize_case(store, next(c for c in QA_CASES if c.name == "behavioral-missed-meal")))
+        refused = client.post("/api/focus", json={
+            "pattern_key": "highs_after_meals", "state_token": "drawn-before",
+            "outcome_window": {"start_min": 0, "end_min": 1440}})
+        self.assertEqual(refused.status_code, 412, refused.text)
+        self.assertEqual(refused.json()["detail"]["code"], "superseded_suggestion")
+        self.assertEqual(client.get("/api/focus").json()["focuses"], [])
+
     def test_a_snooze_on_a_superseded_card_is_refused_and_stores_nothing(self):
         from scripts.qa_e2e_cases import _materialize_basal_coverage
         path, client = self._client(self._basal(0.48))

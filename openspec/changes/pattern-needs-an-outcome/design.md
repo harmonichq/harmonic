@@ -25,3 +25,8 @@ the Insights list would each need it.
    `opportunity_readiness` on its own cohort, never through the roster, so it
    keeps comparing after its Pattern leaves the roster.
 4. An unadmitted Pattern with at least one outcome is still carried, as before.
+5. A Day write can now take a Pattern off the roster (a False low on its one
+   outcome). A Snooze or Focus sent on that Pattern's card drawn before is
+   refused as `superseded_suggestion`, as ADR 702 already requires for a subject
+   with no current candidate; before, the Snooze answered 404 and the Focus 400,
+   paths no Pattern could reach while every Pattern was always carried.

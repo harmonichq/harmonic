@@ -5,6 +5,15 @@ import unittest
 from ciq_autotune.analyzers.scenario.outcome_patterns import build_outcome_patterns
 
 
+def _claimed(**families):
+    """One claimed Occurrence per lever named for each family, so every Pattern a
+    lever answers carries an outcome."""
+    return {"exposures": {family: {"n": len(levers), "occurrences": [
+        {"attributed": True, "attributed_levers": [lever], "cause_lever": lever,
+         "ep_id": f"{family}-{lever}", "t": f"2026-08-0{index + 1} 12:00:00"}
+        for index, lever in enumerate(levers)]} for family, levers in families.items()}}
+
+
 def _scenario(lever, *, price=20, k=2, n=12, lo=.1, hi=.3, action=True, basis="lower_bound"):
     return {"lever": lever, "priority": price, "admission_basis": basis,
             "confidence": {"k": k, "n": n, "lo": lo, "hi": hi},
@@ -14,7 +23,9 @@ def _scenario(lever, *, price=20, k=2, n=12, lo=.1, hi=.3, action=True, basis="l
 
 class OutcomePatternPolicyTest(unittest.TestCase):
     def test_returns_the_closed_roster_and_owns_no_deferred_lever(self):
-        roster = build_outcome_patterns({}, {"exposures": {}}, {"patterns": [], "low_confidence": []})
+        exposures = _claimed(meals=["carb_undercount", "meal_over_delivery"],
+                             lows=["over_treated_low", "correction_stacking"])
+        roster = build_outcome_patterns({}, exposures, {"patterns": [], "low_confidence": []})
         self.assertEqual([item["key"] for item in roster], [
             "highs_after_meals", "lows_after_meals", "highs_after_treating_lows",
             "lows_after_correcting_highs",
@@ -23,6 +34,14 @@ class OutcomePatternPolicyTest(unittest.TestCase):
             "habit:carb_undercount", "habit:late_bolus",
         ])
         self.assertNotIn("missed_meal", str(roster))
+
+    def test_a_pattern_no_outcome_belongs_to_is_not_carried(self):
+        exposures = _claimed(lows=["over_treated_low"])
+        exposures["exposures"]["meals"] = {"n": 33, "occurrences": [
+            {"attributed": False, "attributed_levers": [], "cause_lever": None,
+             "ep_id": f"meal-{index}", "t": "2026-08-01 12:00:00"} for index in range(33)]}
+        roster = build_outcome_patterns({}, exposures, {"patterns": [], "low_confidence": []})
+        self.assertEqual([item["key"] for item in roster], ["highs_after_treating_lows"])
 
     def test_staged_setting_wins_an_interval_near_tie(self):
         analysis = {
@@ -101,7 +120,8 @@ class OutcomePatternPolicyTest(unittest.TestCase):
                            "guidance": None}],
         }
         member = next(item for item in build_outcome_patterns(
-            analysis, {"exposures": {}}, {"patterns": [], "low_confidence": []},
+            analysis, _claimed(meals=["carb_undercount"]),
+            {"patterns": [], "low_confidence": []},
         )[0]["members"] if item["kind"] == "setting")
         self.assertIsNone(member["seriousness"])
         self.assertEqual(member["seriousness_segments"], [])

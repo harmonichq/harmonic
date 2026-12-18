@@ -691,9 +691,13 @@ class PatternOpportunityComparisonTest(unittest.TestCase):
         from ciq_autotune.explore_exposures import build_exposures
         path = self.materialize()
         with Store.open_readonly(path) as store, patch.dict(outcome_patterns._GATES, {"highs_after_meals": 25}):
-            roster = outcome_patterns.build_outcome_patterns({}, build_exposures(store), {})
+            # The roster reads its readiness from this one criterion; no meal here
+            # runs high, so the roster itself carries no meal Pattern to show it.
+            readiness = outcome_patterns.opportunity_readiness(
+                "highs_after_meals", {}, build_exposures(store))
             result = self.comparison(store)
-        self.assertEqual(roster[0]["readiness"], {"count": 24, "gate": 25, "verdict": "withheld"})
+        self.assertEqual({key: readiness[key] for key in ("count", "gate", "verdict")},
+                         {"count": 24, "gate": 25, "verdict": "withheld"})
         for readiness in result["readiness"].values():
             self.assertEqual(readiness["gate"], 25)
             self.assertFalse(readiness["criterion_met"])

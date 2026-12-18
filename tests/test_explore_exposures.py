@@ -239,11 +239,8 @@ class ExploreExposuresTest(unittest.TestCase):
                 self._seed_scenario_events(store, bolus, cgm)
                 exposures = build_exposures(store)
 
-        pattern = next(
-            item for item in build_outcome_patterns(
-                {}, exposures, {"patterns": [], "low_confidence": []},
-            )
-            if item["key"] == "lows_after_correcting_highs"
+        roster = build_outcome_patterns(
+            {}, exposures, {"patterns": [], "low_confidence": []},
         )
         cluster = exposures["exposures"]["correction_clusters"]["occurrences"]
         lows = exposures["exposures"]["lows"]["occurrences"]
@@ -256,7 +253,8 @@ class ExploreExposuresTest(unittest.TestCase):
         )
         self.assertEqual(lows[0]["t"], "2026-06-20 18:10:00")
         self.assertNotEqual(cluster[0]["ep_id"], lows[0]["ep_id"])
-        self.assertEqual((pattern["k"], pattern["n"]), (0, 1))
+        # The one low is unclaimed, so no Pattern carries it.
+        self.assertNotIn("lows_after_correcting_highs", [item["key"] for item in roster])
 
     def test_a_high_an_over_treated_low_owns_is_not_uncaused(self):
         # #422: the window's only High creeps across 250 mg/dL too slowly to judge, in

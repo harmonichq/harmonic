@@ -1185,20 +1185,42 @@ class StateTokenTest(unittest.TestCase):
                           for a in (*noon["action"], *one["action"])], [(0, 720, 9.0), (0, 780, 9.0)])
         self.assertNotEqual(noon["state_token"], one["state_token"])
 
+    @staticmethod
+    def _block_evidence(segments=None):
+        """The carb-ratio block-evidence lane, whose meal Patterns carry outcomes,
+        re-profiled at ``segments`` ((start, ratio), ...) when given."""
+        from datetime import timedelta
+        from scripts.qa_e2e_cases import _IC_BLOCK_EVIDENCE_FIRST, _ic_block_evidence_settings
+
+        def build(store):
+            materialize_case(store, next(case for case in QA_CASES
+                                         if case.name == "ic-block-evidence"))
+            if segments is not None:
+                store.upsert_settings_snapshot(
+                    datetime.combine(_IC_BLOCK_EVIDENCE_FIRST + timedelta(days=20),
+                                     datetime.min.time()).strftime("%Y-%m-%d %H:%M:%S"),
+                    _ic_block_evidence_settings(segments))
+        return build
+
     def test_a_patterns_chosen_member_action_moved_moves_its_token(self):
-        lower = self._candidates(self._carb_ratio(8.0))["pattern:highs_after_meals"]
-        raised = self._candidates(self._carb_ratio(12.0))["pattern:highs_after_meals"]
-        self.assertIsNotNone(lower["action"])
-        self.assertIsNone(raised["action"])
-        self.assertNotEqual(lower["state_token"], raised["state_token"])
+        # A morning ratio of 5.5 asserts no raise, so the Pattern chooses its habit.
+        setting = self._candidates(self._block_evidence())["pattern:lows_after_meals"]
+        habit = self._candidates(
+            self._block_evidence(((0, 5.5), (720, 6.0))))["pattern:lows_after_meals"]
+        self.assertEqual([a["recommended"] for a in setting["action"]], [5.2])
+        self.assertEqual(habit["action"]["action_id"], "habit:meal_over_delivery")
+        self.assertNotEqual(setting["state_token"], habit["state_token"])
 
     def test_a_patterns_setting_moved_moves_its_token(self):
         # The same member and action chosen, so the same Snooze baseline; only the
-        # carb ratio a Focus on the Pattern records differs.
-        nine = self._candidates(self._carb_ratio(8.0))["pattern:highs_after_meals"]
-        lower = self._candidates(self._carb_ratio(7.5))["pattern:highs_after_meals"]
-        self.assertEqual([a["recommended"] for a in (*nine["action"], *lower["action"])], [9.0, 8.8])
-        self.assertNotEqual(nine["state_token"], lower["state_token"])
+        # carb-ratio member starts a Focus on the Pattern records differ.
+        whole = self._candidates(self._block_evidence())["pattern:lows_after_meals"]
+        split = self._candidates(self._block_evidence(
+            ((0, 5.0), (360, 5.0), (720, 6.0))))["pattern:lows_after_meals"]
+        self.assertEqual([(a["recommended"], a["member_start_mins"])
+                          for a in (*whole["action"], *split["action"])],
+                         [(5.2, [0]), (5.2, [0, 360])])
+        self.assertNotEqual(whole["state_token"], split["state_token"])
 
     def test_a_write_on_a_pattern_whose_setting_moved_is_refused_and_records_nothing(self):
         """A settings capture re-records the profile with the morning carb-ratio block
@@ -1268,8 +1290,8 @@ class StateTokenTest(unittest.TestCase):
         self.assertEqual(pinned.status_code, 200, pinned.text)
         self.assertEqual(tokens(), before, "a Focus")
         guidance = client.get("/api/guidance").json()
-        snoozed = client.put("/api/guidance/preferences/pattern:highs_after_meals", json={
-            "generation": guidance["analysis_generation"], "state_token": before["pattern:highs_after_meals"]})
+        snoozed = client.put("/api/guidance/preferences/habit:missed_meal", json={
+            "generation": guidance["analysis_generation"], "state_token": before["habit:missed_meal"]})
         self.assertEqual(snoozed.status_code, 200, snoozed.text)
         self.assertEqual(tokens(), before, "a Snooze")
         # A restart answers from the derived-results file.

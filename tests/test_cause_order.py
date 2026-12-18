@@ -69,12 +69,11 @@ class MealPatternCauseOrderTest(_CaseStore):
         self.assertEqual([member["subject"] for member in row["pattern"]["members"]],
                          ["habit:carb_undercount", "habit:late_bolus", "setting:carb_ratio"])
 
-    def test_a_pattern_row_with_no_count_serves_no_causes(self):
+    def test_a_pattern_no_outcome_belongs_to_serves_no_row(self):
+        served = {row["id"] for row in self.findings["rows"]}
         for row_id in ("pattern:highs_after_treating_lows",
                        "pattern:lows_after_correcting_highs", "pattern:lows_after_meals"):
-            row = self._row(row_id)
-            self.assertIsNone(row["count_sentences"], row_id)
-            self.assertIsNone(row["cause_counts"], row_id)
+            self.assertNotIn(row_id, served)
 
     def test_each_cause_is_drawn_from_its_own_meals(self):
         self.assertEqual(self._causes(), [

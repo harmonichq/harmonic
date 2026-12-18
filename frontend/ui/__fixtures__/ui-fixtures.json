@@ -37868,48 +37868,7 @@
       },
       "cases": {},
       "findings": {
-        "outcome_patterns": [
-          {
-            "action": "carb_ratio",
-            "collapse": "remain_pattern",
-            "k": 0,
-            "key": "highs_after_meals",
-            "n": 8,
-            "subject": "pattern:highs_after_meals",
-            "title": "Highs after meals",
-            "wide": false
-          },
-          {
-            "action": null,
-            "collapse": "remain_pattern",
-            "k": 0,
-            "key": "lows_after_meals",
-            "n": 8,
-            "subject": "pattern:lows_after_meals",
-            "title": "Lows after meals",
-            "wide": false
-          },
-          {
-            "action": null,
-            "collapse": "remain_pattern",
-            "k": 0,
-            "key": "highs_after_treating_lows",
-            "n": 0,
-            "subject": "pattern:highs_after_treating_lows",
-            "title": "Highs after treating lows",
-            "wide": true
-          },
-          {
-            "action": null,
-            "collapse": "remain_pattern",
-            "k": 0,
-            "key": "lows_after_correcting_highs",
-            "n": 0,
-            "subject": "pattern:lows_after_correcting_highs",
-            "title": "Lows after correcting highs",
-            "wide": true
-          }
-        ],
+        "outcome_patterns": [],
         "rows": [
           {
             "cause_counts": null,
@@ -37984,85 +37943,6 @@
               "start_min": 0
             },
             "title": "Carb ratio 00:00 to 24:00 · lower"
-          },
-          {
-            "cause_counts": [],
-            "chips": [
-              "highs",
-              "meals"
-            ],
-            "claimed_by": null,
-            "count_sentences": [
-              {
-                "count": 0,
-                "denominator": 8,
-                "noun": "meals",
-                "outcome": "ran high",
-                "sentence": "0 of 8 meals ran high"
-              }
-            ],
-            "fold_sentences": null,
-            "id": "pattern:highs_after_meals",
-            "kind": "pattern",
-            "lever": null,
-            "members": null,
-            "parameter": null,
-            "served_as": null,
-            "span": null,
-            "title": "Highs after meals"
-          },
-          {
-            "cause_counts": null,
-            "chips": [
-              "highs"
-            ],
-            "claimed_by": null,
-            "count_sentences": null,
-            "fold_sentences": null,
-            "id": "pattern:highs_after_treating_lows",
-            "kind": "pattern",
-            "lever": null,
-            "members": null,
-            "parameter": null,
-            "served_as": null,
-            "span": null,
-            "title": "Highs after treating lows"
-          },
-          {
-            "cause_counts": null,
-            "chips": [
-              "lows",
-              "corrections"
-            ],
-            "claimed_by": null,
-            "count_sentences": null,
-            "fold_sentences": null,
-            "id": "pattern:lows_after_correcting_highs",
-            "kind": "pattern",
-            "lever": null,
-            "members": null,
-            "parameter": null,
-            "served_as": null,
-            "span": null,
-            "title": "Lows after correcting highs"
-          },
-          {
-            "cause_counts": null,
-            "chips": [
-              "lows",
-              "meals"
-            ],
-            "claimed_by": null,
-            "count_sentences": null,
-            "fold_sentences": null,
-            "id": "pattern:lows_after_meals",
-            "kind": "pattern",
-            "lever": null,
-            "members": null,
-            "parameter": null,
-            "served_as": null,
-            "span": null,
-            "title": "Lows after meals"
           }
         ]
       },
@@ -38117,62 +37997,6 @@
             "subject": "setting:carb_ratio",
             "title": "Carb ratio",
             "units": "g/U"
-          },
-          {
-            "acknowledgment": null,
-            "action": null,
-            "admitted": true,
-            "decided_at": null,
-            "kind": "pattern",
-            "priority": 91,
-            "queued": true,
-            "set_aside": false,
-            "state_token": "7d42983b8d57b049fe56b0249f156fc0d00055641e8bcbcb490aadfcbf817c53",
-            "subject": "pattern:highs_after_meals",
-            "title": "Highs after meals",
-            "units": null
-          },
-          {
-            "acknowledgment": null,
-            "action": null,
-            "admitted": false,
-            "decided_at": null,
-            "kind": "pattern",
-            "priority": 0,
-            "queued": false,
-            "set_aside": false,
-            "state_token": "36ac7c2a4673d562551e3c941d60f461c49e7dd281e43830da59481655d7ed2c",
-            "subject": "pattern:lows_after_meals",
-            "title": "Lows after meals",
-            "units": null
-          },
-          {
-            "acknowledgment": null,
-            "action": null,
-            "admitted": false,
-            "decided_at": null,
-            "kind": "pattern",
-            "priority": 0,
-            "queued": false,
-            "set_aside": false,
-            "state_token": "b49a7fe0b6a4055b50a18bf8a7cb0607fbd593dfa33c89c5327b0d1b7f33fea8",
-            "subject": "pattern:highs_after_treating_lows",
-            "title": "Highs after treating lows",
-            "units": null
-          },
-          {
-            "acknowledgment": null,
-            "action": null,
-            "admitted": false,
-            "decided_at": null,
-            "kind": "pattern",
-            "priority": 0,
-            "queued": false,
-            "set_aside": false,
-            "state_token": "b49a7fe0b6a4055b50a18bf8a7cb0607fbd593dfa33c89c5327b0d1b7f33fea8",
-            "subject": "pattern:lows_after_correcting_highs",
-            "title": "Lows after correcting highs",
-            "units": null
           }
         ]
       },
@@ -40344,26 +40168,6 @@
       "findings": {
         "outcome_patterns": [
           {
-            "action": null,
-            "collapse": "remain_pattern",
-            "k": 0,
-            "key": "highs_after_meals",
-            "n": 3,
-            "subject": "pattern:highs_after_meals",
-            "title": "Highs after meals",
-            "wide": false
-          },
-          {
-            "action": null,
-            "collapse": "remain_pattern",
-            "k": 0,
-            "key": "lows_after_meals",
-            "n": 3,
-            "subject": "pattern:lows_after_meals",
-            "title": "Lows after meals",
-            "wide": false
-          },
-          {
             "action": "habit:over_treated_low",
             "collapse": "collapse_to_member",
             "k": 1,
@@ -40478,42 +40282,6 @@
             },
             "span": null,
             "title": "Over-treated low"
-          },
-          {
-            "cause_counts": null,
-            "chips": [
-              "highs",
-              "meals"
-            ],
-            "claimed_by": null,
-            "count_sentences": null,
-            "fold_sentences": null,
-            "id": "pattern:highs_after_meals",
-            "kind": "pattern",
-            "lever": null,
-            "members": null,
-            "parameter": null,
-            "served_as": null,
-            "span": null,
-            "title": "Highs after meals"
-          },
-          {
-            "cause_counts": null,
-            "chips": [
-              "lows",
-              "meals"
-            ],
-            "claimed_by": null,
-            "count_sentences": null,
-            "fold_sentences": null,
-            "id": "pattern:lows_after_meals",
-            "kind": "pattern",
-            "lever": null,
-            "members": null,
-            "parameter": null,
-            "served_as": null,
-            "span": null,
-            "title": "Lows after meals"
           }
         ]
       },
@@ -40542,34 +40310,6 @@
             "subject": "setting:carb_ratio",
             "title": "Carb ratio",
             "units": "g/U"
-          },
-          {
-            "acknowledgment": null,
-            "action": null,
-            "admitted": false,
-            "decided_at": null,
-            "kind": "pattern",
-            "priority": 0,
-            "queued": false,
-            "set_aside": false,
-            "state_token": "36ac7c2a4673d562551e3c941d60f461c49e7dd281e43830da59481655d7ed2c",
-            "subject": "pattern:highs_after_meals",
-            "title": "Highs after meals",
-            "units": null
-          },
-          {
-            "acknowledgment": null,
-            "action": null,
-            "admitted": false,
-            "decided_at": null,
-            "kind": "pattern",
-            "priority": 0,
-            "queued": false,
-            "set_aside": false,
-            "state_token": "36ac7c2a4673d562551e3c941d60f461c49e7dd281e43830da59481655d7ed2c",
-            "subject": "pattern:lows_after_meals",
-            "title": "Lows after meals",
-            "units": null
           },
           {
             "acknowledgment": null,
@@ -42769,26 +42509,6 @@
       "findings": {
         "outcome_patterns": [
           {
-            "action": null,
-            "collapse": "remain_pattern",
-            "k": 0,
-            "key": "highs_after_meals",
-            "n": 3,
-            "subject": "pattern:highs_after_meals",
-            "title": "Highs after meals",
-            "wide": false
-          },
-          {
-            "action": null,
-            "collapse": "remain_pattern",
-            "k": 0,
-            "key": "lows_after_meals",
-            "n": 3,
-            "subject": "pattern:lows_after_meals",
-            "title": "Lows after meals",
-            "wide": false
-          },
-          {
             "action": "habit:over_treated_low",
             "collapse": "collapse_to_member",
             "k": 1,
@@ -42903,42 +42623,6 @@
             },
             "span": null,
             "title": "Over-treated low"
-          },
-          {
-            "cause_counts": null,
-            "chips": [
-              "highs",
-              "meals"
-            ],
-            "claimed_by": null,
-            "count_sentences": null,
-            "fold_sentences": null,
-            "id": "pattern:highs_after_meals",
-            "kind": "pattern",
-            "lever": null,
-            "members": null,
-            "parameter": null,
-            "served_as": null,
-            "span": null,
-            "title": "Highs after meals"
-          },
-          {
-            "cause_counts": null,
-            "chips": [
-              "lows",
-              "meals"
-            ],
-            "claimed_by": null,
-            "count_sentences": null,
-            "fold_sentences": null,
-            "id": "pattern:lows_after_meals",
-            "kind": "pattern",
-            "lever": null,
-            "members": null,
-            "parameter": null,
-            "served_as": null,
-            "span": null,
-            "title": "Lows after meals"
           }
         ]
       },
@@ -42980,34 +42664,6 @@
             "subject": "setting:carb_ratio",
             "title": "Carb ratio",
             "units": "g/U"
-          },
-          {
-            "acknowledgment": null,
-            "action": null,
-            "admitted": false,
-            "decided_at": null,
-            "kind": "pattern",
-            "priority": 0,
-            "queued": false,
-            "set_aside": false,
-            "state_token": "36ac7c2a4673d562551e3c941d60f461c49e7dd281e43830da59481655d7ed2c",
-            "subject": "pattern:highs_after_meals",
-            "title": "Highs after meals",
-            "units": null
-          },
-          {
-            "acknowledgment": null,
-            "action": null,
-            "admitted": false,
-            "decided_at": null,
-            "kind": "pattern",
-            "priority": 0,
-            "queued": false,
-            "set_aside": false,
-            "state_token": "36ac7c2a4673d562551e3c941d60f461c49e7dd281e43830da59481655d7ed2c",
-            "subject": "pattern:lows_after_meals",
-            "title": "Lows after meals",
-            "units": null
           },
           {
             "acknowledgment": null,
@@ -47748,36 +47404,6 @@
             "subject": "pattern:highs_after_meals",
             "title": "Highs after meals",
             "wide": true
-          },
-          {
-            "action": null,
-            "collapse": "remain_pattern",
-            "k": 0,
-            "key": "lows_after_meals",
-            "n": 21,
-            "subject": "pattern:lows_after_meals",
-            "title": "Lows after meals",
-            "wide": false
-          },
-          {
-            "action": null,
-            "collapse": "remain_pattern",
-            "k": 0,
-            "key": "highs_after_treating_lows",
-            "n": 0,
-            "subject": "pattern:highs_after_treating_lows",
-            "title": "Highs after treating lows",
-            "wide": true
-          },
-          {
-            "action": null,
-            "collapse": "remain_pattern",
-            "k": 0,
-            "key": "lows_after_correcting_highs",
-            "n": 0,
-            "subject": "pattern:lows_after_correcting_highs",
-            "title": "Lows after correcting highs",
-            "wide": true
           }
         ],
         "rows": [
@@ -47889,59 +47515,6 @@
             "served_as": null,
             "span": null,
             "title": "Late bolus"
-          },
-          {
-            "cause_counts": null,
-            "chips": [
-              "highs"
-            ],
-            "claimed_by": null,
-            "count_sentences": null,
-            "fold_sentences": null,
-            "id": "pattern:highs_after_treating_lows",
-            "kind": "pattern",
-            "lever": null,
-            "members": null,
-            "parameter": null,
-            "served_as": null,
-            "span": null,
-            "title": "Highs after treating lows"
-          },
-          {
-            "cause_counts": null,
-            "chips": [
-              "lows",
-              "corrections"
-            ],
-            "claimed_by": null,
-            "count_sentences": null,
-            "fold_sentences": null,
-            "id": "pattern:lows_after_correcting_highs",
-            "kind": "pattern",
-            "lever": null,
-            "members": null,
-            "parameter": null,
-            "served_as": null,
-            "span": null,
-            "title": "Lows after correcting highs"
-          },
-          {
-            "cause_counts": null,
-            "chips": [
-              "lows",
-              "meals"
-            ],
-            "claimed_by": null,
-            "count_sentences": null,
-            "fold_sentences": null,
-            "id": "pattern:lows_after_meals",
-            "kind": "pattern",
-            "lever": null,
-            "members": null,
-            "parameter": null,
-            "served_as": null,
-            "span": null,
-            "title": "Lows after meals"
           }
         ]
       },
@@ -47991,48 +47564,6 @@
             "state_token": "fefc8abe05947bc3d5748a836feec27098bf7a8120e662aad3462ffea93c7d00",
             "subject": "pattern:highs_after_meals",
             "title": "Highs after meals",
-            "units": null
-          },
-          {
-            "acknowledgment": null,
-            "action": null,
-            "admitted": false,
-            "decided_at": null,
-            "kind": "pattern",
-            "priority": 0,
-            "queued": false,
-            "set_aside": false,
-            "state_token": "36ac7c2a4673d562551e3c941d60f461c49e7dd281e43830da59481655d7ed2c",
-            "subject": "pattern:lows_after_meals",
-            "title": "Lows after meals",
-            "units": null
-          },
-          {
-            "acknowledgment": null,
-            "action": null,
-            "admitted": false,
-            "decided_at": null,
-            "kind": "pattern",
-            "priority": 0,
-            "queued": false,
-            "set_aside": false,
-            "state_token": "b49a7fe0b6a4055b50a18bf8a7cb0607fbd593dfa33c89c5327b0d1b7f33fea8",
-            "subject": "pattern:highs_after_treating_lows",
-            "title": "Highs after treating lows",
-            "units": null
-          },
-          {
-            "acknowledgment": null,
-            "action": null,
-            "admitted": false,
-            "decided_at": null,
-            "kind": "pattern",
-            "priority": 0,
-            "queued": false,
-            "set_aside": false,
-            "state_token": "b49a7fe0b6a4055b50a18bf8a7cb0607fbd593dfa33c89c5327b0d1b7f33fea8",
-            "subject": "pattern:lows_after_correcting_highs",
-            "title": "Lows after correcting highs",
             "units": null
           }
         ]
@@ -52746,36 +52277,6 @@
             "subject": "pattern:highs_after_meals",
             "title": "Highs after meals",
             "wide": true
-          },
-          {
-            "action": null,
-            "collapse": "remain_pattern",
-            "k": 0,
-            "key": "lows_after_meals",
-            "n": 21,
-            "subject": "pattern:lows_after_meals",
-            "title": "Lows after meals",
-            "wide": false
-          },
-          {
-            "action": null,
-            "collapse": "remain_pattern",
-            "k": 0,
-            "key": "highs_after_treating_lows",
-            "n": 0,
-            "subject": "pattern:highs_after_treating_lows",
-            "title": "Highs after treating lows",
-            "wide": true
-          },
-          {
-            "action": null,
-            "collapse": "remain_pattern",
-            "k": 0,
-            "key": "lows_after_correcting_highs",
-            "n": 0,
-            "subject": "pattern:lows_after_correcting_highs",
-            "title": "Lows after correcting highs",
-            "wide": true
           }
         ],
         "rows": [
@@ -52887,59 +52388,6 @@
             "served_as": null,
             "span": null,
             "title": "Late bolus"
-          },
-          {
-            "cause_counts": null,
-            "chips": [
-              "highs"
-            ],
-            "claimed_by": null,
-            "count_sentences": null,
-            "fold_sentences": null,
-            "id": "pattern:highs_after_treating_lows",
-            "kind": "pattern",
-            "lever": null,
-            "members": null,
-            "parameter": null,
-            "served_as": null,
-            "span": null,
-            "title": "Highs after treating lows"
-          },
-          {
-            "cause_counts": null,
-            "chips": [
-              "lows",
-              "corrections"
-            ],
-            "claimed_by": null,
-            "count_sentences": null,
-            "fold_sentences": null,
-            "id": "pattern:lows_after_correcting_highs",
-            "kind": "pattern",
-            "lever": null,
-            "members": null,
-            "parameter": null,
-            "served_as": null,
-            "span": null,
-            "title": "Lows after correcting highs"
-          },
-          {
-            "cause_counts": null,
-            "chips": [
-              "lows",
-              "meals"
-            ],
-            "claimed_by": null,
-            "count_sentences": null,
-            "fold_sentences": null,
-            "id": "pattern:lows_after_meals",
-            "kind": "pattern",
-            "lever": null,
-            "members": null,
-            "parameter": null,
-            "served_as": null,
-            "span": null,
-            "title": "Lows after meals"
           }
         ]
       },
@@ -52997,48 +52445,6 @@
             "state_token": "fefc8abe05947bc3d5748a836feec27098bf7a8120e662aad3462ffea93c7d00",
             "subject": "pattern:highs_after_meals",
             "title": "Highs after meals",
-            "units": null
-          },
-          {
-            "acknowledgment": null,
-            "action": null,
-            "admitted": false,
-            "decided_at": null,
-            "kind": "pattern",
-            "priority": 0,
-            "queued": false,
-            "set_aside": false,
-            "state_token": "36ac7c2a4673d562551e3c941d60f461c49e7dd281e43830da59481655d7ed2c",
-            "subject": "pattern:lows_after_meals",
-            "title": "Lows after meals",
-            "units": null
-          },
-          {
-            "acknowledgment": null,
-            "action": null,
-            "admitted": false,
-            "decided_at": null,
-            "kind": "pattern",
-            "priority": 0,
-            "queued": false,
-            "set_aside": false,
-            "state_token": "b49a7fe0b6a4055b50a18bf8a7cb0607fbd593dfa33c89c5327b0d1b7f33fea8",
-            "subject": "pattern:highs_after_treating_lows",
-            "title": "Highs after treating lows",
-            "units": null
-          },
-          {
-            "acknowledgment": null,
-            "action": null,
-            "admitted": false,
-            "decided_at": null,
-            "kind": "pattern",
-            "priority": 0,
-            "queued": false,
-            "set_aside": false,
-            "state_token": "b49a7fe0b6a4055b50a18bf8a7cb0607fbd593dfa33c89c5327b0d1b7f33fea8",
-            "subject": "pattern:lows_after_correcting_highs",
-            "title": "Lows after correcting highs",
             "units": null
           }
         ]
@@ -53665,48 +53071,7 @@
         }
       },
       "findings": {
-        "outcome_patterns": [
-          {
-            "action": null,
-            "collapse": "remain_pattern",
-            "k": 0,
-            "key": "highs_after_meals",
-            "n": 2,
-            "subject": "pattern:highs_after_meals",
-            "title": "Highs after meals",
-            "wide": false
-          },
-          {
-            "action": null,
-            "collapse": "remain_pattern",
-            "k": 0,
-            "key": "lows_after_meals",
-            "n": 2,
-            "subject": "pattern:lows_after_meals",
-            "title": "Lows after meals",
-            "wide": false
-          },
-          {
-            "action": null,
-            "collapse": "remain_pattern",
-            "k": 0,
-            "key": "highs_after_treating_lows",
-            "n": 0,
-            "subject": "pattern:highs_after_treating_lows",
-            "title": "Highs after treating lows",
-            "wide": true
-          },
-          {
-            "action": null,
-            "collapse": "remain_pattern",
-            "k": 0,
-            "key": "lows_after_correcting_highs",
-            "n": 0,
-            "subject": "pattern:lows_after_correcting_highs",
-            "title": "Lows after correcting highs",
-            "wide": true
-          }
-        ],
+        "outcome_patterns": [],
         "rows": [
           {
             "cause_counts": null,
@@ -53732,77 +53097,6 @@
             "served_as": null,
             "span": null,
             "title": "Missed / unannounced meal"
-          },
-          {
-            "cause_counts": null,
-            "chips": [
-              "highs",
-              "meals"
-            ],
-            "claimed_by": null,
-            "count_sentences": null,
-            "fold_sentences": null,
-            "id": "pattern:highs_after_meals",
-            "kind": "pattern",
-            "lever": null,
-            "members": null,
-            "parameter": null,
-            "served_as": null,
-            "span": null,
-            "title": "Highs after meals"
-          },
-          {
-            "cause_counts": null,
-            "chips": [
-              "highs"
-            ],
-            "claimed_by": null,
-            "count_sentences": null,
-            "fold_sentences": null,
-            "id": "pattern:highs_after_treating_lows",
-            "kind": "pattern",
-            "lever": null,
-            "members": null,
-            "parameter": null,
-            "served_as": null,
-            "span": null,
-            "title": "Highs after treating lows"
-          },
-          {
-            "cause_counts": null,
-            "chips": [
-              "lows",
-              "corrections"
-            ],
-            "claimed_by": null,
-            "count_sentences": null,
-            "fold_sentences": null,
-            "id": "pattern:lows_after_correcting_highs",
-            "kind": "pattern",
-            "lever": null,
-            "members": null,
-            "parameter": null,
-            "served_as": null,
-            "span": null,
-            "title": "Lows after correcting highs"
-          },
-          {
-            "cause_counts": null,
-            "chips": [
-              "lows",
-              "meals"
-            ],
-            "claimed_by": null,
-            "count_sentences": null,
-            "fold_sentences": null,
-            "id": "pattern:lows_after_meals",
-            "kind": "pattern",
-            "lever": null,
-            "members": null,
-            "parameter": null,
-            "served_as": null,
-            "span": null,
-            "title": "Lows after meals"
           }
         ]
       },
@@ -53844,62 +53138,6 @@
             "state_token": "367f0933e5c1e80a204960b183f515cbda993c85879a9c63f361cc0457bf3519",
             "subject": "habit:missed_meal",
             "title": "Missed / unannounced meal",
-            "units": null
-          },
-          {
-            "acknowledgment": null,
-            "action": null,
-            "admitted": false,
-            "decided_at": null,
-            "kind": "pattern",
-            "priority": 0,
-            "queued": false,
-            "set_aside": false,
-            "state_token": "36ac7c2a4673d562551e3c941d60f461c49e7dd281e43830da59481655d7ed2c",
-            "subject": "pattern:highs_after_meals",
-            "title": "Highs after meals",
-            "units": null
-          },
-          {
-            "acknowledgment": null,
-            "action": null,
-            "admitted": false,
-            "decided_at": null,
-            "kind": "pattern",
-            "priority": 0,
-            "queued": false,
-            "set_aside": false,
-            "state_token": "36ac7c2a4673d562551e3c941d60f461c49e7dd281e43830da59481655d7ed2c",
-            "subject": "pattern:lows_after_meals",
-            "title": "Lows after meals",
-            "units": null
-          },
-          {
-            "acknowledgment": null,
-            "action": null,
-            "admitted": false,
-            "decided_at": null,
-            "kind": "pattern",
-            "priority": 0,
-            "queued": false,
-            "set_aside": false,
-            "state_token": "b49a7fe0b6a4055b50a18bf8a7cb0607fbd593dfa33c89c5327b0d1b7f33fea8",
-            "subject": "pattern:highs_after_treating_lows",
-            "title": "Highs after treating lows",
-            "units": null
-          },
-          {
-            "acknowledgment": null,
-            "action": null,
-            "admitted": false,
-            "decided_at": null,
-            "kind": "pattern",
-            "priority": 0,
-            "queued": false,
-            "set_aside": false,
-            "state_token": "b49a7fe0b6a4055b50a18bf8a7cb0607fbd593dfa33c89c5327b0d1b7f33fea8",
-            "subject": "pattern:lows_after_correcting_highs",
-            "title": "Lows after correcting highs",
             "units": null
           }
         ]
@@ -54526,48 +53764,7 @@
         }
       },
       "findings": {
-        "outcome_patterns": [
-          {
-            "action": null,
-            "collapse": "remain_pattern",
-            "k": 0,
-            "key": "highs_after_meals",
-            "n": 2,
-            "subject": "pattern:highs_after_meals",
-            "title": "Highs after meals",
-            "wide": false
-          },
-          {
-            "action": null,
-            "collapse": "remain_pattern",
-            "k": 0,
-            "key": "lows_after_meals",
-            "n": 2,
-            "subject": "pattern:lows_after_meals",
-            "title": "Lows after meals",
-            "wide": false
-          },
-          {
-            "action": null,
-            "collapse": "remain_pattern",
-            "k": 0,
-            "key": "highs_after_treating_lows",
-            "n": 0,
-            "subject": "pattern:highs_after_treating_lows",
-            "title": "Highs after treating lows",
-            "wide": true
-          },
-          {
-            "action": null,
-            "collapse": "remain_pattern",
-            "k": 0,
-            "key": "lows_after_correcting_highs",
-            "n": 0,
-            "subject": "pattern:lows_after_correcting_highs",
-            "title": "Lows after correcting highs",
-            "wide": true
-          }
-        ],
+        "outcome_patterns": [],
         "rows": [
           {
             "cause_counts": null,
@@ -54593,77 +53790,6 @@
             "served_as": null,
             "span": null,
             "title": "Missed / unannounced meal"
-          },
-          {
-            "cause_counts": null,
-            "chips": [
-              "highs",
-              "meals"
-            ],
-            "claimed_by": null,
-            "count_sentences": null,
-            "fold_sentences": null,
-            "id": "pattern:highs_after_meals",
-            "kind": "pattern",
-            "lever": null,
-            "members": null,
-            "parameter": null,
-            "served_as": null,
-            "span": null,
-            "title": "Highs after meals"
-          },
-          {
-            "cause_counts": null,
-            "chips": [
-              "highs"
-            ],
-            "claimed_by": null,
-            "count_sentences": null,
-            "fold_sentences": null,
-            "id": "pattern:highs_after_treating_lows",
-            "kind": "pattern",
-            "lever": null,
-            "members": null,
-            "parameter": null,
-            "served_as": null,
-            "span": null,
-            "title": "Highs after treating lows"
-          },
-          {
-            "cause_counts": null,
-            "chips": [
-              "lows",
-              "corrections"
-            ],
-            "claimed_by": null,
-            "count_sentences": null,
-            "fold_sentences": null,
-            "id": "pattern:lows_after_correcting_highs",
-            "kind": "pattern",
-            "lever": null,
-            "members": null,
-            "parameter": null,
-            "served_as": null,
-            "span": null,
-            "title": "Lows after correcting highs"
-          },
-          {
-            "cause_counts": null,
-            "chips": [
-              "lows",
-              "meals"
-            ],
-            "claimed_by": null,
-            "count_sentences": null,
-            "fold_sentences": null,
-            "id": "pattern:lows_after_meals",
-            "kind": "pattern",
-            "lever": null,
-            "members": null,
-            "parameter": null,
-            "served_as": null,
-            "span": null,
-            "title": "Lows after meals"
           }
         ]
       },
@@ -54713,62 +53839,6 @@
             "state_token": "367f0933e5c1e80a204960b183f515cbda993c85879a9c63f361cc0457bf3519",
             "subject": "habit:missed_meal",
             "title": "Missed / unannounced meal",
-            "units": null
-          },
-          {
-            "acknowledgment": null,
-            "action": null,
-            "admitted": false,
-            "decided_at": null,
-            "kind": "pattern",
-            "priority": 0,
-            "queued": false,
-            "set_aside": false,
-            "state_token": "36ac7c2a4673d562551e3c941d60f461c49e7dd281e43830da59481655d7ed2c",
-            "subject": "pattern:highs_after_meals",
-            "title": "Highs after meals",
-            "units": null
-          },
-          {
-            "acknowledgment": null,
-            "action": null,
-            "admitted": false,
-            "decided_at": null,
-            "kind": "pattern",
-            "priority": 0,
-            "queued": false,
-            "set_aside": false,
-            "state_token": "36ac7c2a4673d562551e3c941d60f461c49e7dd281e43830da59481655d7ed2c",
-            "subject": "pattern:lows_after_meals",
-            "title": "Lows after meals",
-            "units": null
-          },
-          {
-            "acknowledgment": null,
-            "action": null,
-            "admitted": false,
-            "decided_at": null,
-            "kind": "pattern",
-            "priority": 0,
-            "queued": false,
-            "set_aside": false,
-            "state_token": "b49a7fe0b6a4055b50a18bf8a7cb0607fbd593dfa33c89c5327b0d1b7f33fea8",
-            "subject": "pattern:highs_after_treating_lows",
-            "title": "Highs after treating lows",
-            "units": null
-          },
-          {
-            "acknowledgment": null,
-            "action": null,
-            "admitted": false,
-            "decided_at": null,
-            "kind": "pattern",
-            "priority": 0,
-            "queued": false,
-            "set_aside": false,
-            "state_token": "b49a7fe0b6a4055b50a18bf8a7cb0607fbd593dfa33c89c5327b0d1b7f33fea8",
-            "subject": "pattern:lows_after_correcting_highs",
-            "title": "Lows after correcting highs",
             "units": null
           }
         ]
@@ -96261,16 +95331,6 @@
             "subject": "pattern:highs_after_treating_lows",
             "title": "Highs after treating lows",
             "wide": false
-          },
-          {
-            "action": null,
-            "collapse": "remain_pattern",
-            "k": 0,
-            "key": "lows_after_correcting_highs",
-            "n": 5,
-            "subject": "pattern:lows_after_correcting_highs",
-            "title": "Lows after correcting highs",
-            "wide": false
           }
         ],
         "rows": [
@@ -96453,24 +95513,6 @@
             "served_as": null,
             "span": null,
             "title": "Meal over-delivery"
-          },
-          {
-            "cause_counts": null,
-            "chips": [
-              "lows",
-              "corrections"
-            ],
-            "claimed_by": null,
-            "count_sentences": null,
-            "fold_sentences": null,
-            "id": "pattern:lows_after_correcting_highs",
-            "kind": "pattern",
-            "lever": null,
-            "members": null,
-            "parameter": null,
-            "served_as": null,
-            "span": null,
-            "title": "Lows after correcting highs"
           }
         ]
       },
@@ -96567,20 +95609,6 @@
             "state_token": "51cdb54dde9c588c444b264487982489da8d8193eb3a272125eb78e96b9a85b4",
             "subject": "pattern:highs_after_treating_lows",
             "title": "Highs after treating lows",
-            "units": null
-          },
-          {
-            "acknowledgment": null,
-            "action": null,
-            "admitted": false,
-            "decided_at": null,
-            "kind": "pattern",
-            "priority": 0,
-            "queued": false,
-            "set_aside": false,
-            "state_token": "b49a7fe0b6a4055b50a18bf8a7cb0607fbd593dfa33c89c5327b0d1b7f33fea8",
-            "subject": "pattern:lows_after_correcting_highs",
-            "title": "Lows after correcting highs",
             "units": null
           },
           {

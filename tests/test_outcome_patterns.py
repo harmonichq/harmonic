@@ -113,14 +113,12 @@ class ScopedPatternPopulationTest(unittest.TestCase):
         evening_population, evening_patterns = outcome_window_population(
             {}, exposures, scenarios, WindowQuery.clock(18 * 60, 20 * 60),
         )
-        afternoon = next(row for row in afternoon_patterns if row['key'] == 'highs_after_meals')
         evening = next(row for row in evening_patterns if row['key'] == 'highs_after_meals')
 
         self.assertEqual([row['ep_id'] for row in afternoon_population['exposures']['meals']['occurrences']],
                          ['inside-afternoon'])
-        self.assertEqual([row['subject'] for row in afternoon['members']], [])
-        self.assertEqual((afternoon['k'], afternoon['n']), (0, 1))
-        self.assertEqual(afternoon['readiness'], {'count': 1, 'gate': 12, 'verdict': 'withheld'})
+        # The afternoon's one meal belongs to no cause, so the Pattern is not there.
+        self.assertNotIn('highs_after_meals', [row['key'] for row in afternoon_patterns])
         self.assertEqual([row['ep_id'] for row in evening_population['exposures']['meals']['occurrences']],
                          ['outside-evening'])
         self.assertEqual([(row['subject'], row['k']) for row in evening['members']],
@@ -256,11 +254,12 @@ class ScopedPatternMembershipTest(unittest.TestCase):
     def test_an_unadmitted_pattern_joins_the_window_its_outcome_lands_in(self):
         low = {
             "ep_id": "afternoon-low", "t": "2026-08-01 15:00:00", "kind": "low",
-            "attributed": False, "attributed_levers": [], "cause_lever": None,
-            "cause_title": None, "outcome_minute": 15 * 60,
+            "attributed": True, "attributed_levers": ["over_treated_low"],
+            "cause_lever": "over_treated_low", "cause_title": "Over-treated low",
+            "outcome_minute": 15 * 60,
         }
         exposures = {"exposures": {"lows": {
-            "n": 1, "attributed": 0, "clean": 1, "occurrences": [low],
+            "n": 1, "attributed": 1, "clean": 0, "occurrences": [low],
         }}}
         inside = self._roster({}, exposures, (14 * 60, 16 * 60))
         self.assertEqual(inside["highs_after_treating_lows"]["admission_route"], "none")
@@ -286,7 +285,7 @@ class SplitMealIdentityTest(unittest.TestCase):
         patterns = {p["key"]: p for p in build_outcome_patterns({}, exposures, scenarios)}
         undercount = next((p for p in scenarios["patterns"] + scenarios["low_confidence"]
                            if p["lever"] == "carb_undercount"), None)
-        return exposures["exposures"]["meals"], patterns["highs_after_meals"], undercount
+        return exposures["exposures"]["meals"], patterns.get("highs_after_meals"), undercount
 
     def test_a_top_up_ten_minutes_after_the_meal_is_one_meal(self):
         meals, highs, undercount = self._serve(gap=10)
@@ -300,7 +299,8 @@ class SplitMealIdentityTest(unittest.TestCase):
     def test_a_split_meal_is_judged_on_its_summed_carbs_and_dose(self):
         meals, highs, _ = self._serve(gap=10, peak=210.0)
 
-        self.assertEqual((highs["k"], highs["n"]), (0, 14))
+        self.assertEqual(meals["n"], 14)
+        self.assertIsNone(highs)
         self.assertFalse([o for o in meals["occurrences"]
                           if "carb_undercount" in o["attributed_levers"]])
 
@@ -332,12 +332,13 @@ class LateBolusOutcomeTest(unittest.TestCase):
                 exposures = build_exposures(store)
                 scenarios = build_scenarios(store).to_dict()
         patterns = {p["key"]: p for p in build_outcome_patterns({}, exposures, scenarios)}
-        return exposures["exposures"]["meals"]["occurrences"], patterns["highs_after_meals"]
+        return exposures["exposures"]["meals"]["occurrences"], patterns.get("highs_after_meals")
 
     def test_late_meals_that_stayed_in_range_did_not_run_high(self):
         meals, highs = self._serve(165.0)
 
-        self.assertEqual((highs["k"], highs["n"]), (0, 14))
+        self.assertEqual(len(meals), 14)
+        self.assertIsNone(highs)
         self.assertFalse([o for o in meals if "late_bolus" in o["attributed_levers"]])
 
     def test_late_meals_that_ran_above_the_line_still_count(self):
@@ -461,7 +462,6 @@ class PatternUncertainTest(unittest.TestCase):
 
     def test_a_pattern_outside_the_queue_is_uncertain_only_without_a_range(self):
         cases = (
-            (0, 0, True),    # no opportunities: no range at all
             (2, 2, False),   # thin, but nothing is admitted to be uncertain about
             (5, 50, False),  # broad range, same
         )
@@ -471,6 +471,32 @@ class PatternUncertainTest(unittest.TestCase):
                 self.assertEqual((pattern['k'], pattern['n']), (k, n))
                 self.assertEqual(pattern['admission_route'], 'none')
                 self.assertIs(pattern['wide'], wide)
+
+
+class ZeroHitPatternTest(unittest.TestCase):
+    """A Pattern none of whose window's outcomes belong to it is not carried."""
+
+    def test_lows_with_no_correction_cause_carry_no_lows_after_correcting_highs(self):
+        roster = PatternUncertainTest._roster(write_over_treated_lows, count=3)
+
+        self.assertEqual((roster["highs_after_treating_lows"]["k"],
+                          roster["highs_after_treating_lows"]["n"]), (3, 3))
+        self.assertNotIn("lows_after_correcting_highs", roster)
+
+    def test_a_scoped_window_whose_lows_none_belong_to_drops_the_pattern(self):
+        low = {
+            "ep_id": "afternoon-low", "t": "2026-08-01 15:00:00", "kind": "low",
+            "attributed": False, "attributed_levers": [], "cause_lever": None,
+            "cause_title": None, "outcome_minute": 15 * 60,
+        }
+        exposures = {"exposures": {"lows": {
+            "n": 33, "attributed": 0, "clean": 33, "occurrences": [low] * 33,
+        }}}
+        _population, roster = outcome_window_population(
+            {}, exposures, {"patterns": [], "low_confidence": []},
+            WindowQuery.clock(14 * 60, 16 * 60),
+        )
+        self.assertEqual(roster, [])
 
 
 def _claim(t, **severity):

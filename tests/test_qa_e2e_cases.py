@@ -119,9 +119,9 @@ class QaE2ECasesTest(unittest.TestCase):
                 )
 
             patterns = {row["key"]: row for row in projection["outcome_patterns"]}
+            # Only the Patterns an outcome belongs to are carried.
             self.assertEqual(set(patterns), {
-                "highs_after_meals", "lows_after_meals", "highs_after_treating_lows",
-                "lows_after_correcting_highs",
+                "highs_after_meals", "highs_after_treating_lows",
             })
             headers = wrap(prepared)["behavioral_case_headers"]
             rows_by_id = {row["id"]: row for row in projection["rows"]}
@@ -335,43 +335,39 @@ class QaE2ECasesTest(unittest.TestCase):
                 row = _execution(case).analysis["ic_blocks"][0]
                 self.assertEqual(row["recommended"], recommendation)
 
-    def test_a_carb_ratio_move_rides_only_on_the_meal_pattern_its_direction_fits(self):
-        # ADR 530: a strengthening move (lower g/U) answers highs after meals and a
-        # weakening one (higher g/U) lows after meals; neither rides on the other.
+    def test_a_carb_ratio_move_with_no_meal_claimed_is_its_own_setting(self):
+        # A meal Pattern none of whose meals a cause claims is not carried, so a
+        # carb ratio move it would have carried (ADR 530) is served as the Carb
+        # ratio Setting itself, with the same moves, as basal is.
         strengthen = [{"start_min": 0, "end_min": 1440, "direction": "lower", "recommended": 9.0}]
         weaken = [{"start_min": 0, "end_min": 1440, "direction": "raise", "recommended": 11.0}]
         expected = {
-            "ic-lower": {"pattern:highs_after_meals": (strengthen, "ic:0"),
-                         "pattern:lows_after_meals": (None, None)},
-            "ic-raise": {"pattern:highs_after_meals": (None, None),
-                         "pattern:lows_after_meals": (weaken, "ic:0")},
-            "ic-split-directions": {
-                "pattern:highs_after_meals": (
-                    [{"start_min": 0, "end_min": 720, "direction": "lower", "recommended": 9.0}],
-                    "ic:0"),
-                "pattern:lows_after_meals": (
-                    [{"start_min": 720, "end_min": 1440, "direction": "raise", "recommended": 13.5}],
-                    "ic:720"),
-            },
+            "ic-lower": (strengthen, ["ic:0"]),
+            "ic-raise": (weaken, ["ic:0"]),
+            "ic-split-directions": ([
+                {"start_min": 0, "end_min": 720, "direction": "lower", "recommended": 9.0},
+                {"start_min": 720, "end_min": 1440, "direction": "raise", "recommended": 13.5},
+            ], ["ic:0", "ic:720"]),
         }
-        for name, patterns in expected.items():
-            case = next(case for case in QA_CASES if case.name == name)
-            execution = _execution(case)
-            guidance = build_guidance(analysis=execution.analysis,
-                                      exposures=execution.exposures,
-                                      scenarios=execution.scenarios)
-            candidates = {row["subject"]: row for row in guidance["candidates"]}
-            rows = {row["id"]: row for row in execution.findings["whole_day"]["rows"]}
-            for subject, (actions, anchor) in patterns.items():
-                with self.subTest(case=name, subject=subject):
-                    served = candidates[subject]["action"]
-                    self.assertEqual(
-                        None if served is None else [
-                            {key: row[key] for key in
-                             ("start_min", "end_min", "direction", "recommended")}
-                            for row in served],
-                        actions)
-                    self.assertEqual(rows[subject]["anchored_by"], anchor)
+        for name, (actions, setting_rows) in expected.items():
+            with self.subTest(case=name):
+                case = next(case for case in QA_CASES if case.name == name)
+                execution = _execution(case)
+                guidance = build_guidance(analysis=execution.analysis,
+                                          exposures=execution.exposures,
+                                          scenarios=execution.scenarios)
+                candidates = {row["subject"]: row for row in guidance["candidates"]}
+                self.assertNotIn("pattern:highs_after_meals", candidates)
+                self.assertNotIn("pattern:lows_after_meals", candidates)
+                self.assertEqual(guidance["selected"]["subject"], "setting:carb_ratio")
+                self.assertEqual(
+                    [{key: row[key] for key in
+                      ("start_min", "end_min", "direction", "recommended")}
+                     for row in candidates["setting:carb_ratio"]["action"]],
+                    actions)
+                rows = execution.findings["whole_day"]["rows"]
+                self.assertEqual([row["id"] for row in rows], setting_rows)
+                self.assertTrue(all(row["anchored_by"] is None for row in rows))
 
 
 def _case_test(case):

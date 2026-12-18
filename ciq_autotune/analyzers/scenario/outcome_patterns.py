@@ -3,9 +3,12 @@
 This module composes published source verdicts.  It deliberately does not run a
 classifier, re-price a Lever, manufacture a shared support population, or infer
 an uncertainty interval that a setting owner withheld.
-A clock-scoped roster carries a Pattern only when its outcomes land in the window
-(:func:`pattern_in_window`). Every Pattern carries at least one pinnable habit
-(ADR 499): a Pattern only a setting could answer is that setting counted twice.
+A roster carries a Pattern only when at least one outcome in its window belongs
+to it (ADR 714): a Pattern none of whose outcomes its rate levers claim is not a
+Pattern there, however many opportunities it had. A clock-scoped roster also needs
+its outcomes to land in the window (:func:`pattern_in_window`). Every Pattern
+carries at least one pinnable habit (ADR 499): a Pattern only a setting could
+answer is that setting counted twice.
 """
 
 from __future__ import annotations
@@ -259,22 +262,25 @@ def cause_order(exposures: dict, family: str,
 
 def build_outcome_patterns(analysis: dict, exposures: dict, scenarios: dict, *,
                            scoped_population: bool = False) -> list[dict]:
-    """Return the closed four-pattern roster from already-published source outputs.
+    """Return the four-pattern roster from already-published source outputs.
 
     A Pattern's count is its family's Occurrences its rate levers claim. Both
-    correction levers contribute the low opportunity attributed to them.
+    correction levers contribute the low opportunity attributed to them. A
+    Pattern whose count is zero is left out of the roster (ADR 714).
     """
     from ...guidance import _source_candidates as guidance_candidates
 
     roster = []
     candidate_rows = guidance_candidates(analysis, exposures, scenarios)
     for key, title, habit_levers, rate_levers, setting, family in _ROSTER:
+        k = len(credited_claims(exposures, family, rate_levers))
+        if not k:
+            continue
         members = _habit_members(scenarios, habit_levers,
                                  exposures=exposures if scoped_population else None,
                                  family=family) + _setting_member(
             analysis, candidate_rows, setting, key,
         )
-        k = len(credited_claims(exposures, family, rate_levers))
         n = ((exposures.get("exposures") or {}).get(family) or {}).get("n", 0)
         count_status = (None if k <= n else {
             "status": "inconsistent_counts", "k": k, "n": n,

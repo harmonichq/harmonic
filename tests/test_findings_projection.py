@@ -634,10 +634,10 @@ class PatternProjectionTest(unittest.TestCase):
                         if pattern["key"] == "highs_after_meals")
 
         whole = highs_after_meals(WindowQuery.whole_day())
-        scoped = highs_after_meals(WindowQuery.clock(720, 840))
+        scoped = highs_after_meals(WindowQuery.clock(6 * 60, 12 * 60))
         self.assertEqual((whole["k"], whole["n"], whole["wide"]), (1, 3, False))
         self.assertEqual(scoped["admission_route"], "setting_staging")
-        self.assertEqual((scoped["k"], scoped["n"], scoped["wide"]), (0, 1, False))
+        self.assertEqual((scoped["k"], scoped["n"], scoped["wide"]), (1, 1, False))
 
     def test_chartability_reads_admitted_members_and_rate_family_not_claimed_rows(self):
         projection = FindingsProjection(
@@ -692,7 +692,8 @@ class PatternProjectionTest(unittest.TestCase):
                     self.result["rows"].index(pattern_row) + 1 + len(claimed),
                 )))
 
-        query = WindowQuery.clock(*AFTERNOON)
+        # 06:00-12:00 holds one meal, which ran high, so Highs after meals is served there.
+        query = WindowQuery.clock(6 * 60, 12 * 60)
         scoped = self.projection.project(query)
         scoped_exposures, _roster = outcome_window_population(
             self.projection._analysis, self.projection._exposures,
@@ -841,10 +842,12 @@ class PatternProjectionTest(unittest.TestCase):
             "highs_after_treating_lows": "lows",
             "lows_after_correcting_highs": "lows",
         }
-        for key, noun in nouns.items():
-            pattern = rows[key]["pattern"]
+        self.assertEqual(set(rows), {pattern["key"] for pattern in roster})
+        for key, row in rows.items():
+            noun = nouns[key]
+            pattern = row["pattern"]
             self.assertEqual(
-                rows[key]["headline"],
+                row["headline"],
                 f"{pattern['title']} in {pattern['k']} of {pattern['n']} {noun}",
             )
 
@@ -891,7 +894,8 @@ class ScopedPatternMembershipTest(unittest.TestCase):
         whole = {row["id"]: row for row in projection.project(WindowQuery.whole_day())["rows"]}
         scoped = projection.project(WindowQuery.clock(0, DAY_MINUTES))["rows"]
         by_id = {row["id"]: row for row in scoped}
-        self.assertIn("pattern:lows_after_meals", by_id)
+        # Lows after meals has no low after a meal, so it is not served.
+        self.assertNotIn("pattern:lows_after_meals", by_id)
         self.assertIn("pattern:lows_after_correcting_highs", by_id)
         for lever in ("correction_stacking", "correction_on_iob"):
             with self.subTest(lever=lever):
@@ -1086,13 +1090,9 @@ class PreparedFromStoreTest(unittest.TestCase):
             analysis={"window_days": 30}, exposures={}, scenarios={},
         )
         result = projection.project(WindowQuery.whole_day())
-        self.assertEqual([row["kind"] for row in result["rows"]],
-                         ["pattern"] * 4)
-        self.assertEqual(
-            [pattern["key"] for pattern in result["outcome_patterns"]],
-            ["highs_after_meals", "lows_after_meals", "highs_after_treating_lows",
-             "lows_after_correcting_highs"],
-        )
+        # No outcome belongs to any Pattern, so none is carried.
+        self.assertEqual(result["rows"], [])
+        self.assertEqual(result["outcome_patterns"], [])
         self.assertEqual(result["window"]["scoped"], False)
         self.assertEqual(result["findings_window"]["days"], 30)
 

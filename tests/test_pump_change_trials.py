@@ -97,6 +97,21 @@ class PumpChangeTrialTest(unittest.TestCase):
         self.assertEqual(trial["changed_at"], CHANGE.strftime(_FMT))
         self.assertEqual(roster["admission"]["active_id"], trial["id"])
 
+    def test_reads_that_repeat_the_profile_change_nothing(self):
+        # A fetch captures the profile each time, so most reads repeat the one before.
+        before, after = PumpSettings(1, (_profile(1, _FLAT),)), PumpSettings(1, (_profile(1, _BASAL_BLOCK),))
+        self._read(FIRST_READ, before)
+        for hour in range(1, 24):
+            self._read(FIRST_READ + timedelta(hours=hour), before)
+        self._read(CHANGE, after)
+        for hour in range(1, 24):
+            self._read(CHANGE + timedelta(hours=hour), after)
+
+        trial = self._only_trial(self._roster())
+        self.assertEqual((trial["parameter"], trial["slot"]), ("basal_rate", "06:00"))
+        self.assertEqual((trial["before"], trial["after"]), (0.6, 0.75))
+        self.assertEqual(trial["changed_at"], CHANGE.strftime(_FMT))
+
     def test_an_edit_to_an_inactive_profile_is_not_a_trial(self):
         active = _profile(1, _FLAT)
         self._read(FIRST_READ, PumpSettings(1, (active, _profile(2, _FLAT))))

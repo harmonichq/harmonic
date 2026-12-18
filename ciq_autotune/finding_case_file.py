@@ -1,6 +1,7 @@
 """Snapshot-bound preparation and projection for Diagnose Finding case files."""
 from __future__ import annotations
 
+from bisect import bisect_left, bisect_right
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -444,8 +445,9 @@ def _trace_cohort(anchors, cgm, window, *, episodes):
     and, for the Pattern, each episode's readings when there are few."""
     start = window[0]
     drawn = []
+    times = _cgm_times(cgm)
     for anchor in anchors:
-        trace = _comparison_trace(anchor.strftime(FMT), anchor, cgm, window, binned=True)
+        trace = _comparison_trace(anchor.strftime(FMT), anchor, cgm, window, binned=True, times=times)
         if any(start <= point["minute"] <= start + _TRACE_LEAD_MIN
                for point in trace["trace"]["cgm"]):
             drawn.append(trace)
@@ -865,12 +867,23 @@ def _trace(member, lever, cgm):
         for row in cgm if lo <= row.t <= hi and row.bg is not None]}}
 
 
-def _comparison_trace(occurrence_id, anchor, cgm, window, *, binned=False):
+def _cgm_times(cgm):
+    """The readings' times, for :func:`_comparison_trace` to find a window by search
+    instead of a scan of every reading; ``None`` when they are not in time order."""
+    times = [row.t for row in cgm]
+    return times if all(a <= b for a, b in zip(times, times[1:])) else None
+
+
+def _comparison_trace(occurrence_id, anchor, cgm, window, *, binned=False, times=None):
     """One occurrence's readings in the window. A Pattern trace, ``binned`` into
     five-minute points, also keeps the readings within half a point outside it,
     which round to its first and last points, so those draw from every episode
     as their neighbours do (#668). The event comparison is not binned: its
-    counts, support and readiness read the window's own readings."""
+    counts, support and readiness read the window's own readings.
+
+    A caller drawing many traces over one ``cgm`` passes its :func:`_cgm_times`;
+    the window's readings are then the slice between its bounds, the same
+    readings in the same order as the scan."""
     before, after = window
     lo = anchor + timedelta(minutes=before)
     hi = anchor + timedelta(minutes=after)
@@ -879,6 +892,8 @@ def _comparison_trace(occurrence_id, anchor, cgm, window, *, binned=False):
         # one half a point past the window's end is left out.
         lo -= timedelta(minutes=2.5)
         hi += timedelta(minutes=2.5) - timedelta(microseconds=1)
+    if times is not None:
+        cgm = cgm[bisect_left(times, lo):bisect_right(times, hi)]
     return {"id": occurrence_id, "trace": {"cgm": [
         {"t": row.t.strftime(FMT),
          "minute": round((row.t - anchor).total_seconds() / 60, 1), "bg": row.bg}
@@ -973,11 +988,12 @@ def _event(lever, roster, claimed_ids, cgm, bolus, source_window_days, basal=())
     window = _comparison_window(lever, roster)
     policy = policy_for(lever)
     cohorts = _event_cohorts(lever, roster, claimed_ids, cgm, bolus, source_window_days, basal)
-    comparison_traces = [_comparison_trace(occurrence_id, t, cgm, window)
+    times = _cgm_times(cgm)
+    comparison_traces = [_comparison_trace(occurrence_id, t, cgm, window, times=times)
                          for occurrence_id, t in cohorts.comparison]
-    matched_traces = [_comparison_trace(occurrence_id, t, cgm, window)
+    matched_traces = [_comparison_trace(occurrence_id, t, cgm, window, times=times)
                       for occurrence_id, t in cohorts.matched]
-    near_traces = [_comparison_trace(occurrence_id, t, cgm, window)
+    near_traces = [_comparison_trace(occurrence_id, t, cgm, window, times=times)
                    for occurrence_id, t in cohorts.near]
     matched_cohort = event_comparison.project_cohort("matched", matched_traces, window)
     near_cohort = event_comparison.project_cohort("nearly_matched", near_traces, window)

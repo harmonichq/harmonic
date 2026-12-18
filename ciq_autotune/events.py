@@ -20,7 +20,21 @@ _TS_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 
 def parse_t(s: str) -> datetime:
-    """Parse a stored wall-clock timestamp string into a naive ``datetime``."""
+    """Parse a stored wall-clock timestamp string into a naive ``datetime``.
+
+    A read parses every stored time, and ``strptime`` is the costliest step of
+    it. Text with the stored shape's separators goes through ``fromisoformat``
+    first, which reads ``YYYY-MM-DD HH:MM:SS`` the same way over ten times
+    faster; whatever it refuses goes through ``strptime`` as before, which
+    raises on what it does not accept either."""
+    # Hour 24 too goes to strptime: newer Pythons' fromisoformat reads 24:00:00 as the
+    # next midnight, which strptime refuses.
+    if (len(s) == 19 and s[10] == " " and s[4] == "-" and s[7] == "-" and s[13] == ":"
+            and s[16] == ":" and s[11:13] < "24"):
+        try:
+            return datetime.fromisoformat(s)
+        except ValueError:
+            pass
     return datetime.strptime(s, _TS_FORMAT)
 
 

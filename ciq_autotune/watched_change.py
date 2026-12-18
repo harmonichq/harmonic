@@ -433,6 +433,10 @@ def _pump_changes(snapshots) -> List[_Switch]:
     snaps = sorted(snapshots or [], key=lambda s: s.captured_at)
     out: List[_Switch] = []
     for prev, cur in zip(snaps, snaps[1:]):
+        # Most captures repeat the one before (a fetch captures the profile each
+        # time); equal settings switch nothing and move no block.
+        if prev.settings == cur.settings:
+            continue
         switched = prev.settings.active_idp != cur.settings.active_idp
         old = (cur.settings.by_idp(prev.settings.active_idp) if switched
                else prev.settings.active())
